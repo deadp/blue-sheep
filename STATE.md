@@ -30,6 +30,6 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 30-11-2026: six chapters replace the five acts (field still `state.act`); winning the Golden Fleece at the show ends the story, free play after.
 
 ## Next action
-`Finish v3 Phase 7 step C (A and B are done); each is done only when npm test, typecheck and npm run probe pass and the screenshots are checked. Then ask the user to pick a cloud wool variant.`
+`Merge this local line of work into origin/complete-game. 30-11-2026: this clone was 26 commits behind origin (which already has the six chapters, PRs #2 to #33) when the work below was done, so it sits on branch phase7-local-30-11, not complete-game. Keep from it: step A (A&P show, item and wool-type orders, Signature knit, Golden Fleece checklist; verified by full probe), the render speed pass (draw on demand, probe Chrome on 4 CPUs; verified by full probe) and the Golden Fleece entry and ending from step B. Drop step B's own chapter ladder in favour of origin's. Step B's final full probe was not finished. A trial merge shows 20 conflicts.`
 
 Last updated: 30-11-2026
