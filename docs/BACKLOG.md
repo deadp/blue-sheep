@@ -34,11 +34,8 @@ Follow-ups from Phase 7 step A (not started; decisions the owner may want a say 
   seeds 1 and 5 now stall in act 1 with a flock fixed at two blue doses and inbreeding near 0.5 while holding thousands of coins: the
   existing "flock fixed on the wrong alleles" weakness, reached because the item orders shift the random draws (with item orders
   switched off the seed replays the old run exactly). Step C: make `flockLacksBlue` notice a flock fixed below true blue.
-- Probe environment (found 29-11-2026, pre-existing: the pre-change tree fails the same way): swiftshader renders the act-3 walk view at
-  about 0.9 fps (`world.mjs` perf note; dressing's auto-lite measures 865 ms frames), and a panel with portraits keeps the page's main
-  thread busy for over 5 s, so `waitPanel(name)` with its 5 s default times out while `body[data-panel]` already holds the right name.
-  The full `npm run probe` fails panels, ui, life, dressing, tutorial and lessons that way, on the old code too. `show.mjs` waits 40 s for
-  its panels, as `rare.mjs` does. Needs a look at the world's cost in software GL (and perhaps the waits) before the full probe can be green.
+- Probe environment (found 29-11-2026; fixed 30-11-2026, see Done "Software GL performance"): the full probe timed out on the
+  act-3 world in SwiftShader. `show.mjs` and `rare.mjs` still wait 40 s for their panels; they no longer need to.
 - Probe robustness (changed in step A, because the show shifts the random draws): `rare.mjs` sells a spare sheep when the farm is full
   and plans both the carrier pair and the steel ewe with the carrier ram (the old single-pair loop hit "no room" and then a 1-in-13 dry run);
   `breedlooks.mjs` sells a grown sheep when it can't afford the market sheep it buys.
@@ -91,20 +88,24 @@ Follow-ups from Phase 2, pigment colours (not started):
 - Oracle money runs high late (median end 1088, p90 ~7800 when the ending is late); revisit with the wool store
   and two clips a year (Phase 4, §15 item 3).
 
-Follow-ups from the world dressing pass (not started):
-- The flock is now the biggest cost at play zoom (wool locks: ~75k triangles and ~40 draws for 13 sheep in
-  the home-paddock view, plus their shadow pass). Candidates: a cheaper shadow proxy per sheep,
-  distance-based lock detail, merging each sheep's head into its body mesh.
+Follow-ups from the world dressing pass (perf items measured 30-11-2026; SwiftShader on 4 CPUs, act 3, 1280×800, full detail,
+one frame 360 ms: flock ~135 ms (its fleece shader ~60, its ~66k triangles + shadow pass the rest), terrain ~75 (fill), shadows ~70
+(receiving ~50, the shadow map ~20), grass ~50 (triangles), props ~20, sky/clear ~30):
+- Not done: a cheaper shadow proxy per sheep (the sheep's shadow pass is only ~13 ms, and a proxy changes the self-shadow on the
+  fleece); merging each sheep's meshes; fewer fleece triangles (at play zoom an ortho camera draws every sheep the same size, so
+  "distance" detail would be a zoom-level detail, and fewer shell segments change the outline).
 - Runtime auto-lite keeps what was built (terrain resolution, tuft count, wool-lock detail, antialias); only a
   fresh world (the Detail setting, `?lite=1`) gets the full lite build. Rebuilding the flock's wool at lite
   detail on the switch would help slow machines further.
 - The locked lands draw as whole-area instanced meshes (their bounding spheres span the land), so rank grass
-  and scrub on the flats and far bank are often drawn off screen; tile them like the pasture tufts.
+  and scrub on the flats and far bank are often drawn off screen; tile them like the pasture tufts (~10-35 ms at act 3).
+- Motion on is still slow in software GL on a busy box (act 3 ~1.5 s a frame with all 6 CPUs, 0.39 s on 4); the probe pins
+  Chrome to 4 CPUs. Real GPUs are not affected.
 - Ambient life is cosmetic only: birds don't land on the woolshed benches or react to the farmer; the bird
   helpers phase (§8/§15 item 7) can reuse the perches (`FarmBuild.perches`).
 
 Follow-ups from the world pass (not started):
-- Performance in software GL: see the dressing follow-ups above (terrain tiles done in the dressing pass).
+- Performance in software GL: see the dressing follow-ups above (terrain tiles done in the dressing pass; the 30-11-2026 pass in Done).
 - Birds at the woolshed stations (the three benches stand empty), the bush-edge perches and the rushy corner /
   terraces as real expansions arrive with their phases (§9, §15 item 7).
 - The farmer stays put at night; he could walk home to the homestead for the sleep transition.
@@ -202,6 +203,17 @@ existing saves), then implementation in phases, each probe-verified.
 - **Sheep redesign** (user, 2026-09-27): revisit sheep models after v3; the cute pass was "a good improvement".
 
 ## Done
+
+- Software GL performance (30-11-2026; the full `npm run probe` passes again). Where a frame went was measured per subsystem
+  (hide one kind, time `render` + a pixel read-back, on 4 CPUs) and the fixes keep the look: (1) with reduced motion the world draws
+  only when something changes, and `__game.settled()` (CONTRACTS §6) lets probes wait for a drawn frame before a screenshot;
+  (2) the fleece shader's four slope samples share one pass over the Worley cells (same pixels within one level; the fleece's cost
+  halves); (3) under reduced motion the flock settles round the farmer at once instead of redrawing for 8 frames at boot;
+  (4) `weldVertices` replaces three's string-keyed `mergeVertices` (same meshes, unit test) and the farm tiler reads raw arrays;
+  (5) the probe runs Chrome on at most 4 CPUs: SwiftShader waits for one worker per CPU per draw, and with anything else on the box
+  a frame took 4-5x longer on all 6 (`PROBE_CPUS=all` to compare). Act 3, full, 1280×800, 4 CPUs: a frame 426 -> 360 ms, boot to
+  `data-ready` 7.8 -> 4.5 s (nomotion; 17 s -> 5.5 s on all 6 CPUs); season 0: 284 -> 256 ms, 5.7 -> 3.4 s; lite act 3 169 -> 133 ms.
+  Full `npm run probe`: all 18 steps pass in 26.5 min.
 
 - v3 Phase 7 step A, the A&P show, item orders, the Signature knit and the Golden Fleece checklist (DESIGN-v3 §10.2-10.4, §15 item 33;
   CONTRACTS §15; see git log): `core/show.ts` (replaces `core/fair.ts`: a sheep class and a craft class each autumn, classes fixed a year
