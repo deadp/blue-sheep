@@ -1672,7 +1672,7 @@ export class WorldView {
     const { rig, geos } = e;
     const d = geos.dims;
     // cloud wool is so light the sheep floats a finger's width off the grass, bobbing gently
-    const lift = e.ws.fantasy === "cloud" ? (0.1 + (this.reduced ? 0 : Math.sin(this.time * 1.7 + e.phase) * 0.035)) * d.rootScale : 0;
+    const lift = e.ws.fantasy === "cloud" ? (0.22 + (this.reduced ? 0 : Math.sin(this.time * 1.7 + e.phase) * 0.05)) * d.rootScale : 0;
     e.lift = lift;
     if (rig.shadow) rig.shadow.position.y = 0.03 - lift / Math.max(0.001, rig.root.scale.x);
     rig.root.position.set(e.x, groundY(e.x, -e.z) + lift, e.z);
@@ -1932,7 +1932,7 @@ export class WorldView {
       }
     }
     this.flockCtx.night = this.night;
-    this.sheepMats.update(this.time, this.night);
+    this.sheepMats.update(this.time, this.night, this.reduced);
     this.flockCtx.farmer = this.walkerOn() ? { x: this.farmer.x, z: this.farmer.z, moving: Math.hypot(this.farmer.vx, this.farmer.vz) > 0.5 } : null;
     // the farmer, brushing and the reveal keep real time even when frames are slow (software GL): small substeps
     const raw = this.lastRaw < 0 ? 0 : Math.min(0.25, (now - this.lastRaw) / 1000);
