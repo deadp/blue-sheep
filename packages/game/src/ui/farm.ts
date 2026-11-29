@@ -1,11 +1,11 @@
-/** Market (buy, sell, visiting ram), vet and fair panels. */
+/** Market (buy, sell, visiting ram) and vet panels. (The A&P show panel is ui/show.ts.) */
 import {
-  lambRoom, FAIR_LABEL, FAIR_PRIZES, PET_NAME, TEST_LOCI, UPGRADES, VET_FEE, buyPrice, feedPerHead, fondnessOf, forecastUpgrade, hasUpgrade, isPetId, upgradeBlocked, upgradeOffered, canBreed, factsFor, forecastFair, forecastVet, forecastVisitor, forecastScreen, rareFactsFor, screenOpen, wasScreened, RARE_SCREEN_FEE,
-  fleeceWords, isAdult, oddsLabel, seasonLabel, sheepValue, wasTested, woolOf, yearOf,
+  lambRoom, PET_NAME, TEST_LOCI, UPGRADES, VET_FEE, buyPrice, feedPerHead, fondnessOf, forecastUpgrade, hasUpgrade, isPetId, upgradeBlocked, upgradeOffered, canBreed, factsFor, forecastVet, forecastVisitor, forecastScreen, rareFactsFor, screenOpen, wasScreened, RARE_SCREEN_FEE,
+  fleeceWords, sheepValue, wasTested, woolOf, yearOf,
   type CrossForecast, type GameState, type Sheep,
 } from "../core/index.js";
 import { litterRow, litterWords } from "./forecast.js";
-import { ageWords, breedWords, woolTypeTag, chip, dot, esc, has, heartMeter, learnMeter, learnWord, numbersOn, oddsScale, pigmentDots, pips, portrait, sexMark, swatch, traitWords, woolSwatch, rareWoolTag, LEARN_SCALE, LOCUS_FRIENDLY, RARE_FRIENDLY } from "./util.js";
+import { ageWords, breedWords, woolTypeTag, chip, dot, esc, has, heartMeter, learnMeter, learnWord, numbersOn, pigmentDots, portrait, sexMark, swatch, traitWords, woolSwatch, rareWoolTag, LEARN_SCALE, LOCUS_FRIENDLY, RARE_FRIENDLY } from "./util.js";
 import { btn, head, icon, more, nm, tag, type IconName } from "./felt/index.js";
 import type { View } from "./view.js";
 import { crossCached } from "./cache.js";
@@ -118,7 +118,7 @@ export function marketHtml(state: GameState, view: View): string {
   const flock = state.flock.map((id) => state.sheep[id]!).map((s) => {
     const planned = state.plans[s.id] || Object.values(state.plans).includes(s.id);
     const entered = state.fair.entry === s.id;
-    return `<li>${chip(state, s)} <span class="meta">${esc(ageWords(state, s))}${planned ? " · planned (would be cancelled)" : ""}${entered ? " · entered for the fair" : ""}</span>
+    return `<li>${chip(state, s)} <span class="meta">${esc(ageWords(state, s))}${planned ? " · planned (would be cancelled)" : ""}${entered ? " · entered for the A&P show" : ""}</span>
       ${btn(`Sell · ${sheepValue(s, state.season)}`, { kind: "ghost", icon: "coin", cls: "small", data: { sell: s.id } })}</li>`;
   }).join("");
   return `<div class="panel-head">${head("store", "Market", 2)}<div class="tags">${tag(String(state.money), { icon: "coin", tone: "butter", title: "Your coins" })}${tag(`room for ${room}`, { icon: "fence", tone: room ? "sage" : "rose", title: "Room in your fields" })}</div></div>
@@ -192,38 +192,4 @@ function screenRow(state: GameState, view: View, s: Sheep): string {
     <div class="v-fore" title="${esc(fv.text)}">${learnMeter(val, learnWord(val), { label: "how much you'd learn", compact: true })}</div>
     <div class="v-act">${btn(`Screen · ${RARE_SCREEN_FEE}`, { kind: "secondary", icon: "vet", data: { screen: s.id }, disabled: state.money < RARE_SCREEN_FEE, title: fv.text })}</div>
   </div>`;
-}
-
-// ---- Fair -------------------------------------------------------------------
-
-export function fairHtml(state: GameState, view: View): string {
-  if (!has(state, "fair")) return `${head("rosette", "Village fair", 2)}<p>The fairground is quiet. The village fair will invite you once your wool is known.</p>`;
-  const cat = state.fair.category;
-  const when = state.fair.nextSeason - state.season;
-  const eligible = state.flock.map((id) => state.sheep[id]!).filter((s) => isAdult(s, state.fair.nextSeason));
-  const scored = eligible.map((s) => ({ s, f: forecastFair(state, s.id) })).sort((a, b) => b.f.pWin - a.f.pWin || b.f.pPlace - a.f.pPlace);
-  const entry = state.fair.entry ? state.sheep[state.fair.entry] : undefined;
-  const row = ({ s, f }: (typeof scored)[number], i: number) => {
-    const on = entry?.id === s.id;
-    const trait = traitWords(state, s).find((t) => (cat === "fine" ? t.label === "Wool" : cat === "heavy" ? t.label === "Fleece" : cat === "big" ? t.label === "Build" : false))?.text ?? `${woolOf(s).word}${s.phenotype["pattern"] === "spotted" ? ", spotted" : ""}`;
-    return `<div class="fair-row ${on ? "on" : ""}" title="${esc(f.text)}">
-      ${portrait(view, s, "sm")}
-      <div class="f-name">${chip(state, s)}<div class="meta">${esc(trait)}</div></div>
-      <div class="f-odds"><div class="f-odd"><span class="f-lbl">${icon("rosette", "inl")} Win</span> ${pips(state, f.pWin, `First place: ${oddsLabel(f.pWin)}`, true)}</div><div class="f-odd"><span class="f-lbl">${icon("star", "inl")} Top 3</span> ${pips(state, f.pPlace, `Top three: ${oddsLabel(f.pPlace)}`, true)}</div></div>
-      <div class="f-act">${on ? btn("Withdraw", { kind: "ghost", data: { enter: "none" } }) : btn("Enter", { kind: i === 0 && !entry ? "primary" : "secondary", data: { enter: s.id }, title: f.text })}</div>
-    </div>`;
-  };
-  // The three best chances (and your entry) first; everyone else behind "more".
-  const top = scored.filter((x, i) => i < 3 || x.s.id === entry?.id);
-  const rest = scored.filter((x) => !top.includes(x));
-  const list = top.map(row).join("") + (rest.length ? more("fair-rest", `Other sheep (${rest.length})`, `<div class="fair-rows">${rest.map((x, i) => row(x, i + 3)).join("")}</div>`) : "");
-  const hist = state.fair.history.slice(-5).reverse().map((h) =>
-    `<li><span class="when">${esc(seasonLabel(h.season))}</span> ${esc(FAIR_LABEL[h.category])}: ${h.place ? `${esc(h.entryName ?? "")} came ${h.place === 1 ? `first ${icon("rosette", "inl")}` : h.place === 2 ? "second" : h.place === 3 ? "third" : `${h.place}th`}${h.prize ? ` (+${h.prize} coins)` : ""}` : "no entry"}</li>`).join("");
-  return `${head("rosette", "Village fair", 2)}
-    <div class="fair-banner">${icon("rosette", "xl")}<div><div class="big">${esc(FAIR_LABEL[cat])}</div>
-      <div class="tags">${tag(when <= 0 ? "judging this season" : `${esc(seasonLabel(state.fair.nextSeason))}`, { icon: "calendar", tone: "sky" })}${tag(FAIR_PRIZES.join(" · "), { icon: "coin", tone: "butter", title: "Prizes for first to third" })}</div></div>
-      <div class="f-entry"><span class="lbl">Entry</span> ${entry ? chip(state, entry) : `<span class="meta">none yet</span>`}</div></div>
-    ${list ? `<div class="fair-scale meta">${icon("dice", "inl")} Chances: ${oddsScale()}</div><div class="fair-rows">${list}</div>` : `<p class="meta">No sheep will be grown up in time.</p>`}
-    ${hist ? more("fair-past", "Past fairs", `<ul class="plain">${hist}</ul>`) : ""}
-    `;
 }

@@ -1,6 +1,6 @@
 /** Shed board (goal, plans, orders, announcements, diary) and the orders panel. */
 import {
-  FAIR_LABEL, MAX_ACCEPTED_ORDERS, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
+  MAX_ACCEPTED_ORDERS, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
@@ -34,7 +34,9 @@ function upcoming(state: GameState): { icon: IconName; text: string }[] {
   if (has(state, "fair")) {
     const when = state.fair.nextSeason - state.season;
     const entry = state.fair.entry ? state.sheep[state.fair.entry]?.name : null;
-    out.push({ icon: "rosette", text: `Fair ${when <= 0 ? "this season" : `in ${seasonLabel(state.fair.nextSeason)}`}: ${FAIR_LABEL[state.fair.category].toLowerCase()}. ${entry ? `${entry} is entered.` : "No entry yet."}` });
+    const item = state.fair.item != null ? itemsOf(state).find((i) => i.id === state.fair.item) : undefined;
+    const entered = [entry, item ? `your ${itemName(item.kind).toLowerCase()}` : null].filter(Boolean);
+    out.push({ icon: "rosette", text: `A&P show ${when <= 0 ? "this season" : `in ${seasonLabel(state.fair.nextSeason)}`}: ${classLabel(sheepClass(state)).toLowerCase()}, and ${classLabel(craftClass(state)).toLowerCase()}. ${entered.length ? `Entered: ${entered.join(" and ")}.` : "No entries yet."}` });
   }
   // What the calendar brings next (core/pacing.ts), so nothing arrives out of the blue.
   const soon = nextDated(state);
@@ -86,6 +88,7 @@ export function boardHtml(state: GameState, _view: View): string {
 // ---- Orders -----------------------------------------------------------------
 
 function orderIcon(o: Order): string {
+  if (o.kind === "item") return `<span class="o-icon" data-order-item="${esc(o.item ?? "")}" title="${esc(itemName(o.item ?? ""))}">${icon(recipeOf(o.item ?? "")?.bench === "felt" ? "hand" : recipeOf(o.item ?? "")?.bench === "weave" ? "board" : "pencil", "lg")}</span>`;
   if (o.kind === "wool") return `<span class="o-icon">${icon("yarn", "lg")}</span>`;
   if (o.kind === "horns") return `<span class="o-icon">${icon("ram", "lg")}</span>`;
   return `<span class="o-icon" data-order-colour="${esc(o.colour ?? "")}">${swatch(hex(o.colour ?? "white"), `big ${o.band ?? ""}`)}</span>`;

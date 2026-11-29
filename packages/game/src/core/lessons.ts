@@ -237,18 +237,18 @@ export const LESSONS: readonly LessonDef[] = [
     ],
   },
   {
-    id: "fair", title: "The village fair", steps: [
-      opens("fair", "fairground", "The fair", [
-        "The village fair comes round every autumn, and you're invited!",
-        "Open the <b>Fair</b> (🎪) to see what the judges want.",
+    id: "fair", title: "The A&P show", steps: [
+      opens("show", "fairground", "The A&P show", [
+        "The A&P show comes round every autumn, and you're invited!",
+        "Open the <b>Show</b> (🎪) to see what the judges want.",
       ]),
       {
         id: "odds", title: "Your chances", ack: "Got it",
-        say: (_s, v) => at(v, "fair") ? [
-          "The banner says this year's prize. For each sheep, the pips show its chance of first place and of the top three.",
-          "Enter one before the fair: you can change your mind until then.",
-        ] : ["Open the Fair (🎪) to see this year's prize."],
-        point: (_s, v) => (at(v, "fair") ? { sel: ["#overlay .fair-banner"] } : { hud: "fair", spot: "fairground" }),
+        say: (_s, v) => at(v, "show") ? [
+          "Two classes a year: one for a sheep and one for something from the woolshed. The pips show each entry's chance of first place and of the top three.",
+          "Enter before the show: you can change your mind until then.",
+        ] : ["Open the Show (🎪) to see this year's classes."],
+        point: (_s, v) => (at(v, "show") ? { sel: ["#overlay .fair-banner"] } : { hud: "show", spot: "fairground" }),
       },
     ],
   },

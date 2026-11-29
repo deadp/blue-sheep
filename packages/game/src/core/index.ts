@@ -3,7 +3,7 @@ export * from "./types.js";
 export * from "./config.js";
 export {
   species, seasonLabel, seasonOfYear, yearOf, ageOf, isAdult, isIll, canBreed, flockSheep, pedigreeOf, genomeOf,
-  newGame, serialize, deserialize, OldSaveError, nextFairSeason, fairCategoryFor, unlocksUpTo, addLog, marketSize,
+  newGame, serialize, deserialize, OldSaveError, nextFairSeason, unlocksUpTo, addLog, marketSize,
 } from "./state.js";
 export { advanceSeason, renameSheep, twinChance } from "./sim.js";
 export { planMating, unplanMating, plannedPairings, ramLoad, ramAvailable, lambRoom, overCap, growingLambs } from "./breeding.js";
@@ -15,7 +15,7 @@ export {
 } from "./rare.js";
 export {
   woolOf, woolFromPhenotype, dressWool, colourFields, setColour, isTrueBlue, isColoured, bandRank, woolMatches, targetWords, woolPricePerKg,
-  colourValue, colourShowScore, BANDS, PASTEL_NAMES, HUE_NAMES, type Wool, type Band, type ColourTarget,
+  colourValue, colourShowScore, woolInSeason, POHUTUKAWA_SEASON, BANDS, PASTEL_NAMES, HUE_NAMES, type Wool, type Band, type ColourTarget,
 } from "./colour.js";
 export {
   buyUpgrade, forecastUpgrade, upgradeBlocked, upgradeOffered, upgradeDef, hasUpgrade, upgradeCapBonus, feedPerHead, chanceWords, type UpgradeForecast,
@@ -29,8 +29,18 @@ export {
 export { hasCat, catCatch, miceCost, miceNow, miceComingText, MICE_ANNOUNCE } from "./mice.js";
 export {
   acceptOrder, declineOrder, forecastOrder, forecastOrderFor, sheepMatchesOrder, orderBoardLimit, orderTarget, colourChanceBySample,
+  itemsForOrder, orderableItems, itemCountWords, postItemOrder,
 } from "./orders.js";
-export { enterFair, forecastFair, fairScore, fairOdds, fieldMean } from "./fair.js";
+export {
+  SHEEP_CLASSES, CRAFT_CLASSES, CRAFT_CLASS_ITEMS, PUREBRED, nextShowSeason, showClassesFor, scheduleShow, showClasses, sheepClass, craftClass,
+  craftClassReachable, classLabel, classBlurb, rosetteLabel, resultLabel, showSheepScore, showItemQ, showItemScore, fieldMean, fairOdds, fairText,
+  forecastShowSheep, forecastFair, forecastShowItem, showSheepEntrants, showItemEntrants, enterFair, enterShowSheep, enterShowItem, judgeShow,
+  type ShowForecast,
+} from "./show.js";
+export {
+  RAINBOW, goldenOpen, plantRainbowSheep, giveSignatureKnit, plantGoldenFixture, rainbowFamilies, assignRainbow, rareFleecesThisYear, goldenFleeceStatus, forecastGoldenFleece,
+  type GoldenStatus, type GoldenForecast,
+} from "./golden.js";
 export { hireVisitingRam, forecastVisitor } from "./visitor.js";
 export { announceText, eventPool, ownedDogs, predatorRisk, dogGuardChance, foxGuard, type Predator } from "./events.js";
 export {
@@ -78,7 +88,7 @@ export { isShearingSeason, clipKg, storeCap, storeOf, autoSellOn, boomColourNow,
 export {
   recipeOf, itemName, craftOn, jobsOf, itemsOf, fibreOf, patternsOf, patternList, patternHint, benchTier, benchCapacity, benchOwned,
   benchBonus, handsLevel, handsWord, sigmaAt, routeFor, jobKg, stageUnits, sourceOf, allSources, qualityFactors, qualityBase, evenFactor,
-  starsOf, starsWord, qualityWord, itemPrice, forecastJob, projectFinish, queueJob, cancelJob, sellItem, sellItems, forecastItemSale,
-  craftSeason, updatePatterns, onCraftArrives, giftFleece, STOCK_KINDS,
+  starsOf, starsWord, qualityWord, itemPrice, itemValue, pQualityAtLeast, bredColours, bandSource, forecastJob, projectFinish, queueJob, cancelJob, sellItem, sellItems, forecastItemSale,
+  craftSeason, updatePatterns, onCraftArrives, giftFleece, giveItem, STOCK_KINDS,
   type JobForecast, type JobPlan, type Source, type PatternState, type ItemSaleForecast, type QFactors,
 } from "./craft.js";

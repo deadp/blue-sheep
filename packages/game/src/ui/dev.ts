@@ -6,7 +6,7 @@
  */
 import "./styles.css";
 import {
-  acceptOrder, advanceSeason, buySheep, declineOrder, enterFair, hireVisitingRam, planMating, sellSheep, vetScreen, vetTest,
+  acceptOrder, advanceSeason, buySheep, declineOrder, enterFair, enterShowItem, hireVisitingRam, planMating, sellSheep, vetScreen, vetTest,
   type GameState, type Goal,
 } from "../core/index.js";
 import { fixtures } from "./fixtures.js";
@@ -59,6 +59,7 @@ const overlay = new Overlay((d) => {
     else if (d["accept"]) acceptOrder(state, d["accept"]);
     else if (d["decline"]) declineOrder(state, d["decline"]);
     else if (d["enter"]) enterFair(state, d["enter"] === "none" ? null : d["enter"]);
+    else if (d["enteritem"]) enterShowItem(state, d["enteritem"] === "none" ? null : Number(d["enteritem"]));
     else if (d["sleep"]) { view.report = advanceSeason(state); view.panel = "report"; }
     else if (d["toggle"]) view.reducedMotion = !view.reducedMotion;
     else toast(`(dev) action ${JSON.stringify(d)}`);

@@ -1,7 +1,7 @@
 /** Deterministic game states at different points of the story, for UI tests and the dev preview. Uses only core actions. */
 import {
   ACTS, advanceSeason, acceptOrder, buyPrice, buySheep, canBreed, deserialize, enterAct, grantUnlock, greetAnimal, lambRoom, newGame, ownedPets, planMating, rankCandidates, sellSheep,
-  seasonOfYear, serialize, sheepValue, hireVisitingRam, enterFair, isAdult,
+  seasonOfYear, serialize, sheepValue, hireVisitingRam, enterFair, showSheepEntrants,
   type GameState, type SeasonReport,
 } from "../core/index.js";
 
@@ -64,7 +64,7 @@ export function fixtures(seed = 7): Fixture[] {
   toAct(a3, 3);
   let r3 = greedySeason(a3);
   r3 = greedySeason(a3);
-  const eligible = a3.flock.find((id) => isAdult(a3.sheep[id]!, a3.fair.nextSeason));
+  const eligible = showSheepEntrants(a3)[0]?.sheep.id;
   if (eligible) enterFair(a3, eligible);
   out.push({ name: "act3", state: clone(a3), report: r3 });
 

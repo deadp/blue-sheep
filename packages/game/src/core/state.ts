@@ -7,10 +7,10 @@ import { colourInputFromPhenotype, sheep3, woolColour } from "@blue-sheep/geneti
 import { marketBreeds } from "./breeds.js";
 import { colourFields } from "./colour.js";
 import {
-  ACTS, ADULT_AGE, EWE_BREED_MAX_AGE, FAIR_CATEGORIES, FAIR_SEASON, MARKET_BLUE_FREQ, MARKET_SIZE, MARKET_SIZE_YEAR1, SEASONS, START_MONEY,
+  ACTS, ADULT_AGE, EWE_BREED_MAX_AGE, FAIR_SEASON, MARKET_BLUE_FREQ, MARKET_SIZE, MARKET_SIZE_YEAR1, SEASONS, START_MONEY,
 } from "./config.js";
 import { EWE_NAMES, RAM_NAMES } from "./names.js";
-import type { ActNumber, FairCategory, GameState, Phenotype, Sex, Sheep, SheepOrigin, Unlock } from "./types.js";
+import type { ActNumber, GameState, Phenotype, Sex, Sheep, SheepOrigin, Unlock } from "./types.js";
 
 /** The v3 species: pigment colour (W mask, red/yellow/blue doses, pale), spots, horns, fleece traits. */
 export const species: Species = sheep3.sheep3;
@@ -168,10 +168,6 @@ export function sampleFounderSheep(state: GameState, rng: Rng, sex: Sex, born: n
   throw new Error("could not sample a founder that isn't true blue");
 }
 
-export function fairCategoryFor(season: number): FairCategory {
-  return FAIR_CATEGORIES[yearOf(season) % FAIR_CATEGORIES.length]!;
-}
-
 /** First autumn at or after `season`. */
 export function nextFairSeason(season: number): number {
   const s = season - seasonOfYear(season) + FAIR_SEASON;
@@ -211,14 +207,17 @@ export function newGame(seed: number): GameState {
     acceptedOrders: [],
     orderHistory: [],
     nextOrderId: 1,
-    fair: { nextSeason: fairSeason, category: fairCategoryFor(fairSeason), entry: null, history: [] },
+    // The A&P show (core/show.ts): its classes are chosen when the show arrives (grantUnlock "fair").
+    fair: { nextSeason: fairSeason, entry: null, item: null, history: [] },
     visitingRam: null,
     hiredRam: null,
     events: [],
     pendingEvent: null,
     ending: null,
-    stats: { lambsBorn: 0, bluesBorn: 0, coinsEarned: 0, discoveries: 0, fairsWon: 0, ordersFilled: 0, ordersFailed: 0,
-      shearingsSold: 0, itemTypesSold: [], firstFantasyFleeceSeason: null },
+    stats: {
+      lambsBorn: 0, bluesBorn: 0, coinsEarned: 0, discoveries: 0, fairsWon: 0, ordersFilled: 0, ordersFailed: 0,
+      shearingsSold: 0, itemTypesSold: [], firstFantasyFleeceSeason: null, showFirsts: 0, showPlaced: 0, signatureBest: null,
+    },
     upgrades: [],
     care: {},
     mice: null,
@@ -358,6 +357,10 @@ export function deserialize(json: string): GameState {
     st.stats.shearingsSold ??= 0;
     if (!Array.isArray(st.stats.itemTypesSold)) st.stats.itemTypesSold = [];
     st.stats.firstFantasyFleeceSeason ??= null;
+    // The A&P show (Phase 7): an older save's fair entry and counters.
+    if (st.fair.item === undefined) st.fair.item = null;
+    const k = st.stats;
+    k.showFirsts ??= k.fairsWon; k.showPlaced ??= k.fairsWon; k.signatureBest ??= null;
     return st;
   }
   if (raw["version"] === 1 || raw["version"] === 2) throw new OldSaveError(raw["version"]);

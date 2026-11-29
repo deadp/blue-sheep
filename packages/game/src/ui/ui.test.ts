@@ -18,6 +18,9 @@ const VOCAB = new Set([
   "detail",
   // not actions: HUD pieces (for the overlap probe) and "more" folds (kept open across re-renders)
   "hud-piece", "more",
+  // the A&P show: an item entry (action), markers on classes, rows, results, the Golden Fleece checklist, item orders, ribbons
+  "enteritem", "show-class", "class-id", "show-sheep", "show-item", "show-result", "place", "show-seen", "golden", "pieces",
+  "golden-piece", "met", "family", "has", "golden-forecast", "order-item", "ribbon",
   // the sheep card's compact "what you know" line
   "know",
   // not actions: markers on the care box, the animal card and improvement cards (for probes and styles)
@@ -239,12 +242,12 @@ describe("panel content", () => {
     expect(h).not.toMatch(/>\s*(W|Dl|S|P|R1|R2|U1|U2|Y1|Y2)\s*</);
   });
 
-  it("fair lists eligible sheep with forecasts and an enter button", () => {
+  it("the A&P show lists eligible sheep with forecasts and an enter button", () => {
     const s = fx("act3").state;
-    const h = renderPanel(s, view({ panel: "fair" }));
+    const h = renderPanel(s, view({ panel: "show" }));
     expect(h).toContain("data-enter=");
     expect(h).toContain('class="meter2 odds');
-    expect(renderPanel(fx("fresh").state, view({ panel: "fair" }))).not.toContain("data-enter");
+    expect(renderPanel(fx("fresh").state, view({ panel: "show" }))).not.toContain("data-enter");
   });
 
   it("codex concepts are short, unlock by act and never use notation", () => {
@@ -449,7 +452,7 @@ describe("presentation", () => {
 
   it("odds meters share one labelled style with scale words", () => {
     const s = fx("act3").state;
-    const f = renderPanel(s, view({ panel: "fair" }));
+    const f = renderPanel(s, view({ panel: "show" }));
     for (const w of ODDS_SCALE) expect(f).toContain(`>${w}<`);
     expect(f).toContain('role="meter"');
     const vet = renderPanel(fx("act3").state, view({ panel: "vet" }));

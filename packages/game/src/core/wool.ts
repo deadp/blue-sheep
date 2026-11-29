@@ -77,11 +77,11 @@ export function fleeceWords(s: Pick<Sheep, "phenotype">, numbers: boolean): Flee
 
 export type ItemId =
   | "socks" | "babyShawl" | "beanie" | "mittens" | "gumbootSocks" | "scarf" | "lopapeysa" | "bushShirt" | "rug" | "slippers" | "teaCosy" | "dryerBalls"
-  | "steelGloves" | "cloudSocks" | "glowScarf" | "pauaShawl" | "christmasJersey" | "southerlyShirt";
+  | "steelGloves" | "cloudSocks" | "glowScarf" | "pauaShawl" | "christmasJersey" | "southerlyShirt" | "signatureKnit";
 
 export const ITEM_IDS: ItemId[] = [
   "socks", "babyShawl", "beanie", "mittens", "gumbootSocks", "scarf", "lopapeysa", "bushShirt", "rug", "slippers", "teaCosy", "dryerBalls",
-  "steelGloves", "cloudSocks", "glowScarf", "pauaShawl", "christmasJersey", "southerlyShirt",
+  "steelGloves", "cloudSocks", "glowScarf", "pauaShawl", "christmasJersey", "southerlyShirt", "signatureKnit",
 ];
 
 /** Suitability factors: ideal 1.0, good 0.8, poor 0.55, not allowed 0. */
@@ -96,6 +96,8 @@ const SUIT_ROWS: Record<ItemId, [number, number, number, number, number, number,
   // fantasy items: the rare fleece is the point, so every wool type can be made into them
   steelGloves: [G, G, I, G, G, G, I], cloudSocks: [I, I, G, P, P, G, G], glowScarf: [I, I, G, G, P, G, G],
   pauaShawl: [G, G, G, I, P, G, G], christmasJersey: [P, G, G, G, P, I, G], southerlyShirt: [P, G, I, G, G, G, I],
+  // the show piece: a jersey, so the jersey wools suit it best (no carpet wool)
+  signatureKnit: [I, I, G, G, N, I, G],
 };
 const ORDER: WoolType[] = ["fine", "medium", "strong", "lustre", "carpet", "lopi", "crossbred"];
 

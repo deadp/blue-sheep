@@ -1,6 +1,7 @@
-/** Debug fast-forward for `?act=N`: a real game played with a greedy policy, then nudged into act N. */
+/** Debug fast-forward for `?act=N`: a real game played with a greedy policy, then nudged into chapter N (core index 0-5). */
 import {
-  ACTS, LESSONS, RARE_IDS, giftFleece, enterAct, grantUnlock, hireVisitingRam, enterFair, isAdult, makeLot, newGame, plantRareSheep, seasonOfYear,
+  ACTS, LESSONS, RARE_IDS, giftFleece, enterAct, grantUnlock, hireVisitingRam, enterFair, makeLot, newGame, plantRareSheep, seasonOfYear,
+  plantGoldenFixture, showSheepEntrants,
   updateDiscoveries, updatePatterns, type RareId,
   type ActNumber, type GameState, type SeasonReport,
 } from "./core/index.js";
@@ -10,10 +11,13 @@ export interface FastForward { state: GameState; report: SeasonReport | null }
 
 /**
  * Deterministic for a seed. Plays a few greedy seasons so the flock has lambs, pedigree, orders and
- * (from act 2) fair history, entering each act on the way so its panels have something to show.
+ * (from chapter index 3) A&P show history, entering each chapter on the way so its panels have something to show.
+ * `act` is the core index (the design's ch0-ch5, "Chapter N+1" to the player); larger values mean the last chapter.
+ * `golden`: the Golden Fleece fixture, one show away from winning (a rainbow, a Signature knit, and a rare-wool sheep with its
+ * fleece in the store: steel unless `rare` names others).
  */
-export function fastForward(seed: number, act: number, rare?: string): FastForward {
-  const target = Math.max(0, Math.min(4, Math.floor(act))) as ActNumber;
+export function fastForward(seed: number, act: number, rare?: string, golden = false): FastForward {
+  const target = Math.max(0, Math.min(ACTS.length - 1, Math.floor(Number.isFinite(act) ? act : 0))) as ActNumber;
   const s = newGame(seed);
   if (target === 0) return { state: s, report: null };
   let r: SeasonReport = greedySeason(s);
@@ -24,12 +28,12 @@ export function fastForward(seed: number, act: number, rare?: string): FastForwa
     if (s.act < a) enterAct(s, a as ActNumber, undefined, { grant: true });
     else for (const u of ACTS[a]!.unlocks) grantUnlock(s, u, { fixture: true });
     r = greedySeason(s);
-    if (a === 2) {
+    if (a === 3) {
       r = greedySeason(s);
-      const eligible = s.flock.find((id) => isAdult(s.sheep[id]!, s.fair.nextSeason));
+      const eligible = showSheepEntrants(s)[0]?.sheep.id;
       if (eligible && !s.fair.entry) { try { enterFair(s, eligible); } catch { /* not open */ } }
     }
-    if (a === 3) {
+    if (a === 4) {
       for (let i = 0; i < 4 && seasonOfYear(s.season) !== 0; i++) r = greedySeason(s);
       if (s.visitingRam && s.money >= s.visitingRam.fee) { try { hireVisitingRam(s); } catch { /* ignore */ } }
     }
@@ -38,13 +42,23 @@ export function fastForward(seed: number, act: number, rare?: string): FastForwa
   if (s.unlocks.includes("craft") && !(s.store ?? []).length) giftFleece(s);
   // `?rare=steel` (or "steel,cloud"; "all"): a grown sheep showing that rare wool, its carrier parents on record, and one
   // of its fleeces in the store (so a job in that wool can be queued).
-  const wanted = (rare === "all" ? RARE_IDS : (rare ?? "").split(",")).filter((x): x is RareId => (RARE_IDS as string[]).includes(x));
+  const wanted = (rare === "all" ? RARE_IDS : (rare ?? (golden ? "steel" : "")).split(",")).filter((x): x is RareId => (RARE_IDS as string[]).includes(x));
   for (const id of wanted) {
     const sheep = plantRareSheep(s, id);
     if (s.unlocks.includes("craft")) (s.store ??= []).push(makeLot(s, sheep, s.season));
   }
   if (wanted.length) { updatePatterns(s); updateDiscoveries(s); }
-  // Everything up to act N at once, without lessons (a lesson started on the way is dropped).
+  // Planted sheep never push the fixture over its cap (the trader would take one at the next sleep).
+  s.flockCap = Math.max(s.flockCap, s.flock.length);
+  // `?golden=1`: a full rainbow (one grown sheep per colour) and a Signature knit, for the Golden Fleece checklist.
+  // With the rare sheep's fleece in the store, that is all three pieces; coins for the feed so no stored fleece is sold for it, and no
+  // accepted colour order that could take a rainbow sheep away before the show.
+  if (golden) {
+    plantGoldenFixture(s); updatePatterns(s); updateDiscoveries(s);
+    s.money = Math.max(s.money, 600);
+    for (const id of [...s.acceptedOrders]) { const o = s.orders.find((x) => x.id === id); if (o && o.kind !== "item") { o.status = "open"; s.acceptedOrders = s.acceptedOrders.filter((x) => x !== id); } }
+  }
+  // Everything up to chapter N at once, without lessons (a lesson started on the way is dropped).
   s.lesson = null;
   s.lessonsDone = LESSONS.filter((l) => s.unlocks.includes(l.id)).map((l) => l.id);
   return { state: s, report: r };

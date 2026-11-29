@@ -15,9 +15,12 @@
  */
 import type { Rng } from "@blue-sheep/genetics";
 import {
-  BENCH_CAP, BENCH_SIGMA, BENCH_UPGRADES, GIFT_FLEECE, HANDS_AT, HANDS_TRIM, MAX_JOBS, RECIPES, STOCK_KG, WASH_YIELD,
+  BENCH_CAP, BENCH_SIGMA, BENCH_UPGRADES, GIFT_FLEECE, HANDS_AT, HANDS_TRIM, MAX_JOBS, RECIPES, RIBBON_PRICE, SIGNATURE_ACT, SIGNATURE_BAND_KG,
+  SIGNATURE_COLOURS, SIGNATURE_MIN_I, STOCK_KG, WASH_YIELD,
   type BenchName, type Recipe,
 } from "./config.js";
+import { woolOf } from "./colour.js";
+import { HUE_FAMILIES } from "@blue-sheep/genetics";
 import { demandLevel, demandMult, itemKey, lowerDemand, projectDemand, sellRun } from "./demand.js";
 import { storeOf } from "./woolstore.js";
 import { rareDef, rareWoolsOf } from "./rare.js";
@@ -144,12 +147,14 @@ export function qualityWord(stars: number): string {
   return ["", "poor", "plain", "good", "fine", "superb"][stars]!;
 }
 
-/** Coins an item of quality q fetches with its meter at d (one unit). */
-export function itemPrice(kind: string, q: number, d: number): { coins: number; after: number; mult: number } {
+/** Coins an item of quality q fetches with its meter at d (one unit); an item with a show ribbon fetches RIBBON_PRICE more. */
+export function itemPrice(kind: string, q: number, d: number, ribbon = false): { coins: number; after: number; mult: number } {
   const r = recipeOf(kind)!;
   const run = sellRun(d, 1, r.step);
-  return { coins: Math.max(1, Math.round(r.base * (0.5 + q / 100) * run.mult)), after: run.after, mult: run.mult };
+  return { coins: Math.max(1, Math.round(r.base * (0.5 + q / 100) * run.mult * (ribbon ? RIBBON_PRICE : 1))), after: run.after, mult: run.mult };
 }
+/** What one finished item fetches now (its ribbon counted). */
+export const itemValue = (state: GameState, it: Item): number => itemPrice(it.kind, it.q, demandLevel(state, itemKey(it.kind)), !!it.ribbon).coins;
 
 // ---- Patterns -----------------------------------------------------------------------------------------------------
 
@@ -167,12 +172,32 @@ function ownedTypes(state: GameState): { types: Set<string>; minMicrons: number;
   return { types, minMicrons, fantasy };
 }
 
+/**
+ * The Signature knit's colours (DESIGN-v3 §6.2): the colour families (red, orange, yellow, green, blue, purple) shown at strength
+ * SIGNATURE_MIN_I or more by living sheep bred on the farm, in rainbow order.
+ */
+export function bredColours(state: GameState): string[] {
+  const have = new Set<string>();
+  for (const s of flockSheep(state)) {
+    if (s.origin !== "bred") continue;
+    const w = woolOf(s);
+    if ((HUE_FAMILIES as string[]).includes(w.family) && w.intensity >= SIGNATURE_MIN_I) have.add(w.family);
+  }
+  return HUE_FAMILIES.filter((f) => have.has(f));
+}
+
 /** Why a pattern isn't known yet, in plain words, or null when its conditions hold. */
 export function patternHint(state: GameState, item: ItemId): string | null {
   const made = state.craft?.made ?? 0, spun = state.craft?.spun ?? 0, own = ownedTypes(state);
   // A fantasy item is learned as soon as you have its rare wool (shorn, or on a grown sheep).
   const fantasy = recipeOf(item)?.fantasy;
   if (fantasy) return own.fantasy.has(fantasy) ? null : `Needs ${rareDef(fantasy)?.name.toLowerCase() ?? "a rare wool"}.`;
+  if (item === "signatureKnit") {
+    if (state.act < SIGNATURE_ACT) return "Old Tom will show you this one later.";
+    const n = bredColours(state).length;
+    if (n < SIGNATURE_COLOURS) return `Breed ${SIGNATURE_COLOURS - n} more strong colour${SIGNATURE_COLOURS - n === 1 ? "" : "s"} of your own.`;
+    return own.fantasy.size ? null : "Needs a rare wool for the band.";
+  }
   const need = (n: number, what = "item"): string | null => (made >= n ? null : `Finish ${n - made} more ${what}${n - made === 1 ? "" : "s"}.`);
   switch (item) {
     case "socks": return null;
@@ -200,6 +225,7 @@ export function updatePatterns(state: GameState): { item: string; why: string }[
     gumbootSocks: "A strong fleece in the shed.", mittens: "You can spin and knit.", slippers: "Your felting hands have grown steady.",
     scarf: "Plenty of yarn spun.", babyShawl: "A very fine fleece to knit.", lopapeysa: "A double-coated sheep to work with.",
     bushShirt: "A loom and a strong fleece.", rug: "A loom and a carpet fleece.",
+    signatureKnit: "Three colours of your own breeding, and a rare wool for the band.",
   };
   for (const r of RECIPES) {
     if (known.includes(r.id) || patternHint(state, r.id) !== null) continue;
@@ -230,6 +256,15 @@ export function giftFleece(state: GameState): void {
   });
 }
 
+/**
+ * The rare wool a Signature knit's band would be taken from: the rare-wool source with the most wool (SIGNATURE_BAND_KG needed;
+ * from the body's own source only if it holds enough for both). Null when the shed has none.
+ */
+export function bandSource(state: GameState, bodyKey: string, bodyKg: number): Source | null {
+  const opts = allSources(state).filter((x) => x.mat.fantasy && x.mat.kg + 1e-9 >= SIGNATURE_BAND_KG + (x.key === bodyKey ? bodyKg : 0));
+  return opts.sort((a, b) => b.mat.kg - a.mat.kg || a.key.localeCompare(b.key))[0] ?? null;
+}
+
 // ---- Forecast -----------------------------------------------------------------------------------------------------
 
 export interface JobPlan { item: string; source: string }
@@ -254,6 +289,15 @@ export interface JobForecast {
 }
 
 const Z90 = 1.2816;
+
+/**
+ * The chance a job comes out at quality q or better, from the band the player was shown (its 10th to 90th percentile; a normal
+ * spread around the middle, logistic approximation). Used by item orders and the Golden Fleece forecast.
+ */
+export function pQualityAtLeast(lo: number, hi: number, q: number): number {
+  const mid = (lo + hi) / 2, sd = Math.max(0.5, (hi - lo) / (2 * Z90));
+  return 1 / (1 + Math.exp(-1.702 * (mid - q) / sd));
+}
 
 interface Sim { route: CraftStage[]; left: number }
 
@@ -296,6 +340,10 @@ export function forecastJob(state: GameState, plan: JobPlan): JobForecast {
   if (r && woolSuit(src.mat.type as WoolType, r.id) === 0) return bad("This wool can't be made into that.");
   if (r?.fantasy && src.mat.fantasy !== r.fantasy) return bad(`${r.name} needs ${rareDef(r.fantasy)?.name.toLowerCase() ?? "a rare wool"}.`);
   if (r?.needs && !hasUpgrade(state, r.needs)) return bad(`${r.name} needs ${r.needs === "drumCarder" ? "a drum carder" : "an upgrade"} first.`);
+  if (r?.band) {
+    if (bredColours(state).length < SIGNATURE_COLOURS) return bad(`${r.name} needs ${SIGNATURE_COLOURS} strong colours of your own breeding in the flock.`);
+    if (!bandSource(state, src.key, kg)) return bad(`${r.name} needs a little rare wool in the shed for its band.`);
+  }
   const seasons = projectFinish(state, { route, left: stageUnits(plan.item, route[0]!), item: plan.item });
   const finish = state.season + seasons;
   if (stock) {
@@ -321,6 +369,36 @@ export function forecastJob(state: GameState, plan: JobPlan): JobForecast {
 
 // ---- Actions ----------------------------------------------------------------------------------------------------
 
+/** Take kg of wool from a fleece lot or stock fibre (a lot or fibre that is used up leaves the shed). */
+function takeWool(state: GameState, key: string, kg: number): void {
+  const [k, id] = key.split(":");
+  if (k === "lot") {
+    const lot = storeOf(state).find((l) => l.id === id)!;
+    const frac = kg / lot.clean;
+    lot.greasy = Math.round(lot.greasy * (1 - frac) * 100) / 100;
+    lot.clean = Math.round((lot.clean - kg) * 100) / 100;
+    if (lot.clean < 0.05) state.store = storeOf(state).filter((l) => l.id !== lot.id);
+  } else {
+    const f = fibreOf(state).find((x) => x.id === id)!;
+    f.kg = Math.round((f.kg - kg) * 100) / 100;
+    if (f.kg < 0.05) state.fibre = fibreOf(state).filter((x) => x.id !== f.id);
+  }
+}
+
+/** Give wool back to the shed (a cancelled job): a lot's wool returns to the store as a small lot, a batt or yarn as stock. */
+function giveBack(state: GameState, m: Material, from: "lot" | "batt" | "yarn"): void {
+  if (from === "lot") {
+    const n = state.nextLot ?? 1;
+    state.nextLot = n + 1;
+    (state.store ??= []).push({ id: `L${n}`, sheep: "", name: m.name, season: state.season, greasy: Math.round((m.kg / (WASH_YIELD[m.type] ?? 0.7)) * 100) / 100, clean: m.kg, type: m.type, family: m.family, word: m.word, hex: m.hex, microns: m.microns, intensity: m.intensity, rate: m.rate ?? 5, fond: m.fond, staple: m.staple, ...(m.fantasy ? { fantasy: m.fantasy } : {}) });
+  } else {
+    const fid = state.nextFibre ?? 1;
+    state.nextFibre = fid + 1;
+    const { from: _f, ...mat } = m as Material & { from?: string };
+    (state.fibre ??= []).push({ ...mat, id: `F${fid}`, form: from });
+  }
+}
+
 /** Queue a job: takes the wool from the lot or the stock at once. */
 export function queueJob(state: GameState, plan: JobPlan): Job {
   const fc = forecastJob(state, plan);
@@ -328,22 +406,20 @@ export function queueJob(state: GameState, plan: JobPlan): Job {
   const src = sourceOf(state, plan.source)!;
   const kg = fc.kg;
   const mat: Material = { ...src.mat, kg };
-  if (src.key.startsWith("lot:")) {
-    const lot = storeOf(state).find((l) => l.id === src.mat.lot)!;
-    const frac = kg / lot.clean;
-    lot.greasy = Math.round(lot.greasy * (1 - frac) * 100) / 100;
-    lot.clean = Math.round((lot.clean - kg) * 100) / 100;
-    if (lot.clean < 0.05) state.store = storeOf(state).filter((l) => l.id !== lot.id);
-  } else {
-    const f = fibreOf(state).find((x) => x.id === src.key.split(":")[1])!;
-    f.kg = Math.round((f.kg - kg) * 100) / 100;
-    if (f.kg < 0.05) state.fibre = fibreOf(state).filter((x) => x.id !== f.id);
+  takeWool(state, src.key, kg);
+  // The Signature knit's band: a little rare wool from the shed.
+  let band: Job["band"];
+  if (recipeOf(plan.item)?.band) {
+    const b = bandSource(state, src.key, 0)!;
+    band = { ...b.mat, kg: SIGNATURE_BAND_KG, from: b.from };
+    takeWool(state, b.key, SIGNATURE_BAND_KG);
   }
   const id = state.nextJob ?? 1;
   state.nextJob = id + 1;
   const job: Job = {
     id, item: plan.item, route: fc.route, left: stageUnits(plan.item, fc.route[0]!), started: false, from: src.from, spins: src.from === "yarn" || fc.route.includes("spin"), queued: state.season, mat,
     seen: { starsLo: fc.starsLo, starsHi: fc.starsHi, coinsLo: fc.coinsLo, coinsHi: fc.coinsHi, qLo: Math.round(fc.qLo), qHi: Math.round(fc.qHi), finish: fc.finish },
+    ...(band ? { band } : {}),
   };
   (state.jobs ??= []).push(job);
   addLog(state, `Woolshed: ${itemName(plan.item).toLowerCase()} from ${src.label}, ready in about ${fc.seasons} seasons.`);
@@ -356,17 +432,9 @@ export function cancelJob(state: GameState, id: number): void {
   if (!j) throw new Error("That job isn't in the queue.");
   if (j.started) throw new Error("It's already been started — it can't be cancelled now.");
   state.jobs = jobsOf(state).filter((x) => x.id !== id);
-  const n = state.nextLot ?? 1;
-  state.nextLot = n + 1;
-  const m = j.mat;
-  if (j.from === "lot") {
-    // Nothing has been done to it: the wool goes back to the store as a lot.
-    (state.store ??= []).push({ id: `L${n}`, sheep: "", name: m.name, season: state.season, greasy: Math.round((m.kg / (WASH_YIELD[m.type] ?? 0.7)) * 100) / 100, clean: m.kg, type: m.type, family: m.family, word: m.word, hex: m.hex, microns: m.microns, intensity: m.intensity, rate: m.rate ?? 5, fond: m.fond, staple: m.staple, ...(m.fantasy ? { fantasy: m.fantasy } : {}) });
-  } else {
-    const fid = state.nextFibre ?? 1;
-    state.nextFibre = fid + 1;
-    (state.fibre ??= []).push({ ...m, id: `F${fid}`, form: j.from });
-  }
+  // Nothing has been done to it: the wool goes back (a lot's wool to the store as a lot), and so does a Signature knit's band.
+  giveBack(state, j.mat, j.from);
+  if (j.band) giveBack(state, j.band, j.band.from);
 }
 
 /** Sell one finished item. Returns the coins. */
@@ -374,8 +442,9 @@ export function sellItem(state: GameState, id: number): number {
   const it = itemsOf(state).find((x) => x.id === id);
   if (!it) throw new Error("That isn't in the shed.");
   const key = itemKey(it.kind);
-  const p = itemPrice(it.kind, it.q, demandLevel(state, key));
+  const p = itemPrice(it.kind, it.q, demandLevel(state, key), !!it.ribbon);
   state.items = itemsOf(state).filter((x) => x.id !== id);
+  if (state.fair.item === id) state.fair.item = null;
   lowerDemand(state, key, recipeOf(it.kind)!.step);
   state.money += p.coins;
   state.stats.coinsEarned += p.coins;
@@ -386,7 +455,7 @@ export function sellItem(state: GameState, id: number): number {
 
 /** Sell every item of a kind, best first. */
 export function sellItems(state: GameState, kind: string): { n: number; coins: number } {
-  const all = itemsOf(state).filter((i) => i.kind === kind).sort((a, b) => b.q - a.q);
+  const all = itemsOf(state).filter((i) => i.kind === kind).sort((a, b) => b.q - a.q || a.id - b.id);
   let coins = 0;
   for (const it of all) coins += sellItem(state, it.id);
   return { n: all.length, coins };
@@ -395,10 +464,10 @@ export function sellItems(state: GameState, kind: string): { n: number; coins: n
 export interface ItemSaleForecast { coins: number; before: number; after: number; n: number }
 /** "After you sell" for n items of a kind (best first). */
 export function forecastItemSale(state: GameState, kind: string, n?: number): ItemSaleForecast {
-  const all = itemsOf(state).filter((i) => i.kind === kind).sort((a, b) => b.q - a.q).slice(0, n ?? 999);
+  const all = itemsOf(state).filter((i) => i.kind === kind).sort((a, b) => b.q - a.q || a.id - b.id).slice(0, n ?? 999);
   const before = demandLevel(state, itemKey(kind));
   let d = before, coins = 0;
-  for (const it of all) { const p = itemPrice(kind, it.q, d); coins += p.coins; d = p.after; }
+  for (const it of all) { const p = itemPrice(kind, it.q, d, !!it.ribbon); coins += p.coins; d = p.after; }
   return { coins, before, after: d, n: all.length };
 }
 
@@ -442,8 +511,10 @@ export function craftSeason(state: GameState, rng: Rng, t: number): CraftReport 
     const q = Math.max(0, Math.min(100, Math.round(qualityBase(f) + rng.normal() * sigmaAt(state, st as BenchName))));
     const id = state.nextItem ?? 1;
     state.nextItem = id + 1;
-    const item: Item = { id, kind: j.item, q, stars: starsOf(q), season: t + 1, hex: j.mat.hex, family: j.mat.family, word: j.mat.word, type: j.mat.type, seen: j.seen, ...(j.mat.fantasy ? { fantasy: j.mat.fantasy } : {}) };
+    const fantasy = j.band?.fantasy ?? j.mat.fantasy;
+    const item: Item = { id, kind: j.item, q, stars: starsOf(q), season: t + 1, hex: j.mat.hex, family: j.mat.family, word: j.mat.word, type: j.mat.type, seen: j.seen, ...(fantasy ? { fantasy } : {}) };
     (state.items ??= []).push(item);
+    if (r.band) state.stats.signatureBest = Math.max(state.stats.signatureBest ?? 0, q);
     state.craft = { made: (state.craft?.made ?? 0) + 1, spun: state.craft?.spun ?? 0 };
     rep.done.push({ item, name: r.name });
     addLog(state, `Woolshed: ${r.name.toLowerCase()} finished, ${starsWord(item.stars)}.`);
@@ -459,6 +530,16 @@ export function craftPatterns(state: GameState, rep: CraftReport | null): CraftR
   const r = rep ?? { done: [], stock: [], advanced: [], newPatterns: [] };
   r.newPatterns = fresh;
   return r;
+}
+
+/** A finished item in the shed (fixtures, tests and the probe's debug hook): white medium wool, at quality q. */
+export function giveItem(state: GameState, kind: string, q: number, extra: Partial<Item> = {}): Item {
+  if (!recipeOf(kind)) throw new Error(`no such item: ${kind}`);
+  const id = state.nextItem ?? 1;
+  state.nextItem = id + 1;
+  const it: Item = { id, kind, q, stars: starsOf(q), season: state.season, hex: "#f3efe6", family: "white", word: "snow-white", type: "medium", seen: null, ...extra };
+  (state.items ??= []).push(it);
+  return it;
 }
 
 export type { SeenForecast };

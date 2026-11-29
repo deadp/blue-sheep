@@ -1,6 +1,6 @@
-/** The season report: lambs next to the forecast the player saw, money, orders, fair, event, discoveries, act advance. */
+/** The season report: lambs next to the forecast the player saw, money, orders, the A&P show, event, discoveries, act advance. */
 import {
-  FAIR_LABEL, LONG_SHOT, MICE_ANNOUNCE, fractionWords, itemName, PET_NAME, paceStep, rareDef, rareWoolOf, seasonLabel, woolOf, type CrossForecast, type GameState, type SeasonReport, type Sheep,
+  LONG_SHOT, resultLabel, rosetteLabel, MICE_ANNOUNCE, fractionWords, itemName, PET_NAME, paceStep, rareDef, rareWoolOf, seasonLabel, woolOf, type CrossForecast, type GameState, type SeasonReport, type Sheep,
 } from "../core/index.js";
 import { lambTile, litterLooks } from "./forecast.js";
 import { forecastMark, lambTier } from "./ceremony.js";
@@ -150,6 +150,17 @@ export function reportHtml(state: GameState, view: View): string {
     const pats = cr.newPatterns.map((p) => `<div class="dcard sparkle new-pattern" data-new-pattern="${esc(p.item)}"><div class="d-top">${icon("sparkle", "inl")} New pattern: ${esc(itemName(p.item))}!</div><div class="meta">${esc(p.why)}</div></div>`).join("");
     blocks.push(`${head("yarn", "The woolshed")}${done ? `<div class="dcards">${done}</div>` : ""}${steps.length ? `<ul class="plain">${steps.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}${pats ? `<div class="dcards">${pats}</div>` : ""}`);
   }
+  // The A&P show: each class's result next to the forecast the player saw for the entry.
+  const shows = r.showResults ?? [];
+  if (shows.length) {
+    const cards = shows.map((fr) => {
+      return `<div class="dcard show-result ${fr.place === 1 ? "sparkle" : ""}" data-show-result="${esc(fr.cls?.kind ?? "sheep")}" data-place="${fr.place ?? 0}">
+        <div class="d-top">${icon("rosette", "inl")} ${esc(resultLabel(fr))}${fr.prize ? ` <b>+${fr.prize}</b>` : ""}</div>
+        ${fr.seen ? `<div class="meta" data-show-seen>${icon("dice", "inl")} You expected: ${esc(fr.seen.text)}</div>` : `<div class="meta">No entry this year.</div>`}
+        <div>${esc(fr.text)}</div></div>`;
+    }).join("");
+    blocks.push(`${head("rosette", "The A&P show")}<div class="dcards">${cards}</div>`);
+  }
   const money = (i: IconName, v: string, label: string, cls = "") => `<div class="money ${cls}">${icon(i)}<b>${v}</b><span>${label}</span></div>`;
   const lines: string[] = [];
   const li = (cls: string, i: IconName, html: string) => lines.push(`<li class="${cls}">${icon(i, "inl")}<span>${html}</span></li>`);
@@ -164,10 +175,7 @@ export function reportHtml(state: GameState, view: View): string {
   }
   if (r.mice) li(`${r.mice.cat ? "good" : "bad"} ev-mice`, "mouse", `${esc(r.mice.text)}${r.mice.wool + r.mice.feed ? ` <b>−${r.mice.wool + r.mice.feed}</b>` : ""}`);
   for (const o of r.orderResults) li(o.outcome === "filled" ? "good" : "bad", o.outcome === "filled" ? "mail" : "heartBroken", `${esc(cap(o.text))}${o.reward ? ` <b>+${o.reward}</b>` : ""}`);
-  if (r.fairResult) {
-    const fr = r.fairResult;
-    li(fr.place === 1 ? "good" : "", "rosette", `${esc(FAIR_LABEL[fr.category])}: ${esc(fr.text)}${fr.prize ? ` <b>+${fr.prize}</b>` : ""}`);
-  }
+
   if (r.event) {
     const k = r.event.kind;
     const i: IconName = k === "fox" ? "fox" : k === "wolf" ? "wolf" : k === "hardWinter" ? "snow" : "coin";

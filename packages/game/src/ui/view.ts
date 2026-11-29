@@ -3,11 +3,21 @@ import type { Goal, SeasonReport } from "../core/index.js";
 
 export type PanelName =
   | "title" | "help" | "sheep" | "forecast" | "board" | "orders" | "market" | "vet"
-  | "fair" | "codex" | "tree" | "report" | "ending" | "settings" | "animal" | "woolshed";
+  | "show" | "codex" | "tree" | "report" | "ending" | "settings" | "animal" | "woolshed";
 
 export const PANEL_NAMES: PanelName[] = [
-  "title", "help", "sheep", "forecast", "board", "orders", "market", "vet", "fair", "codex", "tree", "report", "ending", "settings", "animal", "woolshed",
+  "title", "help", "sheep", "forecast", "board", "orders", "market", "vet", "show", "codex", "tree", "report", "ending", "settings", "animal", "woolshed",
 ];
+
+/** Old panel names still accepted in deep links and `open` actions: the village fair became the A&P show. */
+export const PANEL_ALIASES: Readonly<Record<string, PanelName>> = { fair: "show" };
+
+/** A panel name from a deep link or an action (aliases resolved), or null when there is no such panel. */
+export function panelNamed(name: string | null | undefined): PanelName | null {
+  if (!name) return null;
+  const n = PANEL_ALIASES[name] ?? name;
+  return (PANEL_NAMES as string[]).includes(n) ? (n as PanelName) : null;
+}
 
 export interface View {
   panel: PanelName | null;

@@ -18,7 +18,7 @@
  * ending (to time the first rare fleece beyond it). blind.ts/oracle.ts also take SEEDS=n and FROM=first seed.
  */
 import {
-  acceptOrder, advanceSeason, buyPrice, buySheep, canBreed, currentAct, enterFair, fairScore, flockSheep,
+  acceptOrder, advanceSeason, buyPrice, buySheep, canBreed, currentAct, enterFair, enterShowItem, showSheepScore, sheepClass, showSheepEntrants, showItemEntrants, flockSheep,
   forecastOrder, isAdult, isEnding, lambRoom, markEndingShown, newGame, pedigreeOf, planMating, ramAvailable, RAM_CAPACITY,
   sellSheep, hireVisitingRam, ageOf, buyUpgrade, upgradeBlocked, upgradeDef, greetAnimal, giveTreat, treatBlocked,
   ownedPets, fondnessOf, hasUpgrade, brushAnimal, woolOf, FINE_REF, feedPerHead, isShearingSeason, rareWoolOf,
@@ -98,7 +98,7 @@ function keepValue(g: GameState, b: Brain, s: Sheep): number {
   if (act >= 2) v += act >= 4 ? -coarse(fin(s)) * 1.2 : (FINE_REF - fin(s)) * 0.6;
   if (act >= 4 && w.name === "blue") v += 8; // the registry counts blue sheep: never trade them for finer non-blues
   if (act >= 4) v -= s.inbreeding * 30;
-  if ((act === 3 && g.fair.category !== "rare") || wantsFirst(g)) v += fairScore(s, g.fair.category) * 1.5;
+  if ((act === 3 || wantsFirst(g)) && g.unlocks.includes("fair") && sheepClass(g).id !== "rare") { const sc = showSheepScore(g, s, sheepClass(g)); if (sc !== null) v += sc * 1.5; }
   if (s.rosettes.length) v += 1;
   // Rare wools (act 3 on, when the screen is open): a sheep showing one is worth keeping, and so is a likely carrier.
   if (act >= 3 && !process.env["NORARE"]) v += (rareWoolOf(s) ? (wantsFantasy(g) ? 10 : 6) : 0) + Math.min(1, b.carrier?.(g, s) ?? 0) * (wantsFantasy(g) ? 6 : 4);
@@ -122,7 +122,7 @@ export function matingScore(g: GameState, b: Brain, ewe: Sheep, ram: Sheep, cach
   if (act >= 3 && !process.env["NORARE"]) v += (c.rare ?? 0) * (wantsFantasy(g) ? 30 : 15);
   for (const id of g.acceptedOrders) {
     const o = g.orders.find((x) => x.id === id);
-    if (!o || o.kind === "wool") continue;
+    if (!o || o.kind === "wool" || o.kind === "item") continue;
     let p = 1;
     if (o.colour) p *= c.pOrder(o);
     if (o.horns) p *= c.horns[o.horns] ?? 0;
@@ -140,12 +140,16 @@ function manageOrders(g: GameState): void {
   }
 }
 
+/** The A&P show: the best sheep for the sheep class and the best matching item, if any, for the craft class. */
 function manageFair(g: GameState): void {
   if (!g.unlocks.includes("fair") || g.fair.nextSeason !== g.season) return;
-  const pool = flockSheep(g).filter((s) => isAdult(s, g.fair.nextSeason));
-  const best = pool.sort((a, b) => fairScore(b, g.fair.category) - fairScore(a, g.fair.category))[0];
-  if (best) enterFair(g, best.id);
+  const best = showSheepEntrants(g)[0];
+  if (best) enterFair(g, best.sheep.id);
+  const item = showItemEntrants(g)[0];
+  if (item) enterShowItem(g, item.item.id);
 }
+
+const showPrize = (r: { showResults: { prize: number }[] }): number => r.showResults.reduce((t, x) => t + x.prize, 0);
 
 function breedingEwes(g: GameState): Sheep[] {
   return flockSheep(g).filter((s) => s.sex === "ewe" && canBreed(s, g.season));
@@ -370,11 +374,11 @@ export async function play(seed: number, b: Brain, maxSeasons = 60): Promise<Run
     const add = (k: string, v: number) => { ledger[k] = (ledger[k] ?? 0) + v; };
     add("wool", r.income);
     if (g.season - 1 >= 8 && g.season - 1 <= 15) rev2["raw"] = (rev2["raw"] ?? 0) + r.income;
-    if (g.season - 1 >= 8 && g.season - 1 <= 11) { rev["raw"] = (rev["raw"] ?? 0) + r.income; rev["orders"] = (rev["orders"] ?? 0) + r.orderResults.reduce((t, o) => t + o.reward, 0); rev["fair"] = (rev["fair"] ?? 0) + (r.fairResult?.prize ?? 0); } add("feed", -r.feed); add("fondWool", r.fondBonus); add("miceLoss", -((r.mice?.wool ?? 0) + (r.mice?.feed ?? 0)));
+    if (g.season - 1 >= 8 && g.season - 1 <= 11) { rev["raw"] = (rev["raw"] ?? 0) + r.income; rev["orders"] = (rev["orders"] ?? 0) + r.orderResults.reduce((t, o) => t + o.reward, 0); rev["fair"] = (rev["fair"] ?? 0) + showPrize(r); } add("feed", -r.feed); add("fondWool", r.fondBonus); add("miceLoss", -((r.mice?.wool ?? 0) + (r.mice?.feed ?? 0)));
     add("foxWolfLambs", r.event && (r.event.kind === "fox" || r.event.kind === "wolf") && !r.event.saved && r.event.sheep ? -1 : 0); add("orderPay", r.orderResults.reduce((t, o) => t + o.reward, 0));
-    add("fairPay", r.fairResult?.prize ?? 0); add("autoSold", r.autoSold.reduce((t, a) => t + a.price, 0));
+    add("fairPay", showPrize(r)); add("autoSold", r.autoSold.reduce((t, a) => t + a.price, 0));
     money.push(g.money);
-    if (process.env["MONEY"]) console.log(g.season, g.act, "money", g.money, "wool", r.income, "feed", r.feed, "orders", r.orderResults.reduce((t, o) => t + o.reward, 0), "fair", r.fairResult?.prize ?? 0, "auto", r.autoSold.reduce((t, a) => t + a.price, 0), "flock", g.flock.length, "log", g.log.filter((l) => l.season === g.season - 1 && l.text.startsWith("Sold")).map((l) => l.text.match(/(\d+) coins/)?.[1]).join(","));
+    if (process.env["MONEY"]) console.log(g.season, g.act, "money", g.money, "wool", r.income, "feed", r.feed, "orders", r.orderResults.reduce((t, o) => t + o.reward, 0), "fair", showPrize(r), "auto", r.autoSold.reduce((t, a) => t + a.price, 0), "flock", g.flock.length, "log", g.log.filter((l) => l.season === g.season - 1 && l.text.startsWith("Sold")).map((l) => l.text.match(/(\d+) coins/)?.[1]).join(","));
     if (r.actAdvanced) actSeason[r.actAdvanced.act] = g.season;
     if (firstTrueBlue === null && r.lambs.some((l) => woolOf(l).trueBlue)) firstTrueBlue = g.season;
     if (firstRareLamb === null && r.lambs.some((l) => rareWoolOf(l))) firstRareLamb = g.season;

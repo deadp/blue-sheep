@@ -395,6 +395,23 @@ ul.past li { display: flex; gap: 8px; align-items: center; }
 .f-odds { display: grid; gap: 3px; }
 .f-odd { display: flex; align-items: center; gap: 6px; }
 .f-lbl { width: 66px; font: 800 12px/1 var(--f-ui); color: var(--ink-soft); display: inline-flex; align-items: center; gap: 3px; }
+/* A&P show: one block per class, and the Golden Fleece checklist */
+.show-class, .golden { margin-top: 14px; display: grid; gap: 8px; }
+.sc-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.sc-head .big { font: 400 21px/1.1 var(--f-hand); }
+.sc-head .f-entry .lbl, .gf-forecast .lbl { font: 800 12px/1 var(--f-ui); color: var(--ink-soft); }
+.sb-note { max-width: 200px; text-align: right; }
+.item-row .swatch.big { justify-self: center; }
+.golden { padding: 12px 16px; border-radius: 22px; --tone: var(--felt-butter); background: var(--tone); outline: 2px dashed rgba(183, 110, 95, .35); outline-offset: -6px; }
+.golden-list { display: grid; gap: 8px; }
+.golden-list li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 8px; align-items: start; }
+.gf-tick { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(120, 100, 90, .15); color: var(--ink-soft); }
+.gf-tick.ok { background: var(--felt-sage); color: var(--ink); }
+.gf-rainbow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.gf-sw { display: grid; justify-items: center; gap: 2px; min-width: 56px; }
+.gf-sw .gf-nm { font: 700 12px/1.1 var(--f-ui); max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-sw:not(.on) .swatch { opacity: .35; outline: 2px dashed rgba(80, 60, 50, .45); outline-offset: 2px; }
+.gf-forecast { display: grid; gap: 4px; }
 
 /* ---------- codex ---------- */
 .concepts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

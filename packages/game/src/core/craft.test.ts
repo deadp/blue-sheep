@@ -218,3 +218,49 @@ describe("craft: patterns and determinism", () => {
     expect(a.rng).toEqual(b.rng);
   });
 });
+
+describe("the Signature knit (DESIGN-v3 §6.2)", () => {
+  it("is learned from the last chapter (index 5) with three strong colours of your own breeding and a rare wool; it takes a band of that wool", async () => {
+    const { fastForward } = await import("../debug.js");
+    const { bredColours, cancelJob, forecastJob, patternHint, queueJob, storeOf: store, updatePatterns: learn, SIGNATURE_BAND_KG, rainbowFamilies } = await import("./index.js");
+    const g = fastForward(7, 5, "steel", true).state;
+    g.patterns = (g.patterns ?? []).filter((p) => p !== "signatureKnit");
+    const act = g.act;
+    g.act = 4;
+    expect(patternHint(g, "signatureKnit")).toMatch(/later/);
+    g.act = act;
+    // The rainbow fixture sheep were bought in: not your own breeding yet.
+    for (const s of Object.values(g.sheep)) if (g.flock.includes(s.id) && rainbowFamilies(s).length) s.origin = "founder";
+    const own = bredColours(g).length;
+    if (own < 3) expect(patternHint(g, "signatureKnit")).toMatch(/Breed/);
+    const fams = new Set<string>();
+    for (const s of g.flock.map((id) => g.sheep[id]!)) {
+      const f = rainbowFamilies(s)[0];
+      if (f && !fams.has(f) && fams.size < 3) { fams.add(f); s.origin = "bred"; }
+    }
+    expect(bredColours(g).length).toBeGreaterThanOrEqual(3);
+    expect(patternHint(g, "signatureKnit")).toBeNull();
+    learn(g);
+    expect(g.patterns).toContain("signatureKnit");
+    // Body from an ordinary fleece; the band comes from the steel fleece.
+    const plain = store(g).find((l) => !l.fantasy && l.clean >= 0.9);
+    const steel = store(g).find((l) => l.fantasy === "steel")!;
+    expect(plain).toBeDefined();
+    const steelKg = steel.clean;
+    const f = forecastJob(g, { item: "signatureKnit", source: `lot:${plain!.id}` });
+    expect(f.ok).toBe(true);
+    const job = queueJob(g, { item: "signatureKnit", source: `lot:${plain!.id}` });
+    expect(job.band?.fantasy).toBe("steel");
+    expect(store(g).find((l) => l.id === steel.id)!.clean).toBeCloseTo(steelKg - SIGNATURE_BAND_KG, 5);
+    // Cancelled: the band goes back too.
+    const lots = store(g).length;
+    cancelJob(g, job.id);
+    expect(store(g).length).toBe(lots + 2);
+    // No rare wool in the shed: refused, in words.
+    g.store = store(g).filter((l) => !l.fantasy);
+    g.fibre = (g.fibre ?? []).filter((x) => !x.fantasy);
+    const no = forecastJob(g, { item: "signatureKnit", source: `lot:${store(g).find((l) => l.clean >= 0.9)!.id}` });
+    expect(no.ok).toBe(false);
+    expect(no.why).toMatch(/rare wool/);
+  });
+});
