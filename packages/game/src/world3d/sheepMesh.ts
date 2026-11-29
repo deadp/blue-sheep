@@ -4,9 +4,8 @@
 // articulated parts: instanced flock-wide in the world (parts.ts), real
 // meshes in portraits (buildFullRig). SheepPose drives both.
 import * as THREE from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GeoBatch, mat, type V3 } from "./builder.js";
+import { GeoBatch, mat, weldVertices, type V3 } from "./builder.js";
 import { hashString, mulberry32 } from "./rng.js";
 import { woolHex } from "./palette.js";
 import type { WorldSheep } from "./types.js";
@@ -187,7 +186,7 @@ function shadeByHeight(geo: THREE.BufferGeometry, y0: number, y1: number, lo: nu
 /** Weld a merged, vertex-coloured geometry so it shades smoothly (soft wool rather than facets). */
 export function smoothGeo(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   geo.deleteAttribute("normal");
-  const g = mergeVertices(geo, 1e-4);
+  const g = weldVertices(geo, 1e-4);
   g.computeVertexNormals();
   g.computeBoundingBox();
   g.computeBoundingSphere();
