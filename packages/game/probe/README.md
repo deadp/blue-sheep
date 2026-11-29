@@ -29,6 +29,10 @@ therefore adds `detail=full` to every query that doesn't already say `detail=` o
 `lite=`, so screenshots are stable. Pass `detail=lite` / `lite=1` / `detail=auto`
 explicitly to test the other modes.
 
+With `nomotion=1` the world draws a frame only when something changes. `GamePage.screenshot`
+awaits `__game.settled()` first (the current state drawn and on screen); call `g.settle()` before
+any `g.page.screenshot(...)` you take yourself.
+
 ## Steps
 
 - **smoke.mjs**: boots `?seed=7&fresh=1&nomotion=1` (`01-boot.png`). Opens the
@@ -140,7 +144,7 @@ Defined in `docs/CONTRACTS.md` §6. In short:
 
 1. Create `probe/<name>.mjs` that exports a `Step`, i.e. `{ name, run(ctx) }`.
    `ctx.newPage()` returns a `GamePage` (`boot`, `act`, `state`, `waitPanel`,
-   `waitState`, `screenshot`, `assertNoErrors`). Use `ctx.artifact(path)` and
+   `waitState`, `settle`, `screenshot`, `assertNoErrors`). Use `ctx.artifact(path)` and
    `ctx.note(text)` to add lines to the summary. Throw `ProbeError` to fail.
 2. End the file with `if (isMain(import.meta.url)) runSteps([step]);`.
 3. Register it in `ALL` in `run.mjs`.

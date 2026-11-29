@@ -662,7 +662,7 @@ discovery/concept cards.
   fast-forwarded to act N with a fixture flock (debug), `&rare=<id>[,<id>…]|all` (with `?act=N`, debug: a grown sheep that
   shows that rare wool — `steel` `cloud` `glow` `paua` `pohutukawa` `southerly` — its carrier parents on record, and one of
   its fleeces in the store; §14), `?nomotion=1` disable
-  animation, `?fresh=1` clear save, `?lite=1` the cheaper world (no shadows, fewer tufts and wool locks, pixel
+  animation (the world then draws a frame only when something changes, see `settled()` below), `?fresh=1` clear save, `?lite=1` the cheaper world (no shadows, fewer tufts and wool locks, pixel
   ratio 1; same as `?detail=lite`), `?detail=auto|full|lite` pin the world's detail for this page (overrides the
   setting), `?move=walk|pan` override the saved walk/pan setting (`localStorage["blue-sheep-move-mode"]`).
   `?fleece=e|0|old|a|b|c|d` (debug, world3d/fleece.ts) picks the base fleece look: the default is `e` (soft lumpy felted shell with a per-pixel curl / staple-lock shader); `0` or `old` is the previous lock-bubble fleece; `a`-`d` are the comparison experiments; `&steelv=0..3` picks the steel coil pattern (default 2).
@@ -673,7 +673,7 @@ discovery/concept cards.
   detail (like Calm motion). On auto, when the world reports `onAutoLite`, the Auto button reads "Auto · lite" and
   the player is told once, ever: toast "Switched to a lighter look for smoother play — change in Settings"
   (`localStorage["blue-sheep-autolite-told"]`); later boots may switch again, silently.
-- **Probe hook**: `window.__game = { state(): GameState, act(action: Action): void, snapshot(): WorldSnapshot, version: string }`
+- **Probe hook**: `window.__game = { state(): GameState, act(action: Action): void, snapshot(): WorldSnapshot, settled(): Promise<void>, version: string }`
   where `Action` mirrors the core actions:
   `{type:"plan", ewe, ram} | {type:"sleep"} | {type:"buy", id} | {type:"sell", id} | {type:"sellLot", id} | {type:"sellLots", wool} | {type:"autoSell", on} | {type:"test", id, locus} | {type:"screen", id} | {type:"accept", id} | {type:"enter", id} | {type:"hire"} | {type:"upgrade", id} | {type:"treat", id} | {type:"brush", id} | {type:"newGame", seed} | {type:"open", panel, id?, tab?} | {type:"close"} | {type:"tutorial", op:"start"|"ack"|"skip", seed?} | {type:"lesson", op:"ack"|"skip"}`.
   Opening an own sheep's card (`open` sheep) or an animal's card (`open` animal with a PetId) greets it
@@ -685,6 +685,13 @@ discovery/concept cards.
   holds `"<id>:<step>"` while a lesson is shown, or `""`.
   Also sets `document.body.dataset.ready = "1"` when the first frame has
   rendered and `document.body.dataset.panel = <open panel name or "">`.
+  `settled()` resolves once the world has drawn a frame showing the current state and the browser has had the
+  next animation frame to put it on screen. With reduced motion (`?nomotion=1` or the Calm motion setting) the
+  world draws only when something changes (a snapshot, the camera, hover, a resize, an animation still playing
+  out such as hearts or a night fade, or auto detail still measuring), so a probe awaits `settled()` before a
+  screenshot (`GamePage.screenshot` does) instead of relying on a frame every tick. `data-ready` is set after the
+  first `settled()`. `WorldView.invalidate()` asks for a frame; `debug.world().frames` counts main-view frames drawn,
+  and its `calls`/`triangles` are the last main-view frame's (portraits use the same renderer).
   `window.__game.debug.world()` (not contract) returns `WorldView.debugStats()` for probes.
   Also (not contract): `debug.lastSound()` (the last bleat's voice params, `steps`, `played`, `reason`
   = `muted | locked | no-audio | busy`), `debug.voiceOf(id)` and `async debug.renderVoice(id | VoiceInput,

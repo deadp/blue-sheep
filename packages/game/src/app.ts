@@ -219,7 +219,8 @@ export class App {
     this.exposeHook();
     // Ready after the first frame and the felt fonts (so screenshots never catch a fallback face).
     const fonts = (document as { fonts?: FontFaceSet }).fonts;
-    const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => { document.body.dataset.ready = "1"; }));
+    // (settled: the world has drawn a frame of this state and it is on screen; with reduced motion it draws on demand)
+    const ready = () => void this.world.settled().then(() => requestAnimationFrame(() => { document.body.dataset.ready = "1"; }));
     if (fonts) void Promise.race([fonts.load("16px 'Patrick Hand'").then(() => fonts.load("700 16px Nunito")), new Promise((r) => setTimeout(r, 1500))]).then(ready, ready);
     else ready();
   }
@@ -1212,6 +1213,11 @@ export class App {
       state: () => this.state,
       act: (a: Action) => this.act(a),
       snapshot: () => this.snapshot(),
+      /**
+       * Resolves once the world has drawn a frame showing the current state and it is on screen. With reduced
+       * motion the world draws only when something changes, so probes await this before a screenshot.
+       */
+      settled: () => this.world.settled(),
       version: VERSION,
       /** The tutorial's current step ({ step, id, done }), or null for a game without one. */
       tutorial: () => { const t = tutorialInfo(this.state); return t ? { ...t } : null; },
