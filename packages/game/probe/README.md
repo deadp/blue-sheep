@@ -8,7 +8,7 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → ui → life → world → dressing → voices → tutorial → lessons → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → world → dressing → voices → tutorial → lessons → video; summary table; exit 1 on any failure |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
 | `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
@@ -93,10 +93,17 @@ therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the 
   quality 100 come from `__game.debug.giveItem`; the best sheep and one twin are entered by real clicks; sleeping to the show gives two
   `[data-show-result]` cards whose `[data-show-seen]` quotes the forecast the player saw for each entry; a placed item wears a ribbon
   and its Sell price is 1.2× its twin's (±1 coin). An item order (`__game.debug.itemOrder`) is accepted by a click, shows on the board
-  with its forecast, and fills from stock at the next turn. Then `?act=4&rare=steel&golden=1`: the Golden Fleece checklist shows three
+  with its forecast, and fills from stock at the next turn. Then `?act=5&rare=steel&golden=1`: the Golden Fleece checklist shows three
   ticks and six filled swatches; selling the sheep that stands for a colour (until no other can) leaves two. Shots: `show-sheep`,
   `show-craft`, `show-craft-1024`, `show-report`, `show-ribbon`, `order-item-letters`, `order-item-board`, `show-golden`,
   `show-golden-1024`, `show-golden-two`. `panels.mjs` has `show` and `show-golden`.
+- **chapters.mjs**: the six chapters and the Golden Fleece ending (DESIGN-v3 Phase 7, step B; CONTRACTS §16). `?act=N` is the chapter's
+  core index (0–5; the player reads "Chapter N+1"). Rules: six stops in the HUD and on the board; at `?act=4` no Golden Fleece class and
+  the entry is refused; the vet's rare-gene screen is absent at `?act=2` and offered at `?act=3`; on `?act=5&golden=1` the collection is
+  entered by a real click (the entry keeps the forecast shown), Next season never ends the game before show day, the show-day report's
+  Golden Fleece card and then the ending panel quote that forecast, `state.ending` is set on show day, and after "Keep farming" the HUD
+  goal is the endless one and a further season brings no second ending. Shots: `chapters-board`, `golden-entry`, `golden-entered`,
+  `golden-report`, `ending`, `endless-hud`, `gate-show-ch5`, `gate-vet-ch3`.
 - **dressing.mjs**: the world dressing pass (DESIGN-v3 §15 item 27). Six fixed views at 1280×800 (boot walk
   view, home paddock with the flock, woolshed, creek/bush edge, winter, pan overview), full and lite, into
   `out/dressing/` with `perf.json` (draw calls, triangles, the world's `__game.debug.breakdown()`). Asserts lite

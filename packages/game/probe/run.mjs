@@ -1,4 +1,4 @@
-// Probe entry point. `node probe/run.mjs [step...]` — no args = smoke, play, panels, colour, breeds, breedlooks, woolstore, craft, rare, show, ui, life, world, dressing, voices, tutorial, lessons, video.
+// Probe entry point. `node probe/run.mjs [step...]` — no args = smoke, play, panels, colour, breeds, breedlooks, woolstore, craft, rare, show, chapters, ui, life, world, dressing, voices, tutorial, lessons, video.
 // Builds once (unless PROBE_NO_BUILD=1), serves on a fresh port, prints a summary, exits non-zero on failure.
 import { runSteps } from "./lib/harness.mjs";
 import { smoke } from "./smoke.mjs";
@@ -19,11 +19,12 @@ import { woolstore } from "./woolstore.mjs";
 import { craft } from "./craft.mjs";
 import { rare } from "./rare.mjs";
 import { show } from "./show.mjs";
+import { chapters } from "./chapters.mjs";
 import { fleece } from "./fleece.mjs";
 import { steel } from "./steel.mjs";
 import { cloud } from "./cloud.mjs";
 
-const ALL = { smoke, play, panels, colour, breeds, breedlooks, woolstore, craft, rare, show, ui, life, world, dressing, voices, tutorial, lessons, video };
+const ALL = { smoke, play, panels, colour, breeds, breedlooks, woolstore, craft, rare, show, chapters, ui, life, world, dressing, voices, tutorial, lessons, video };
 /** Steps run only by name (not part of `npm run probe`): the fleece style comparison sheets (experimental `?fleece=`). */
 const OPTIONAL = { fleece, steel, cloud };
 const names = process.argv.slice(2);

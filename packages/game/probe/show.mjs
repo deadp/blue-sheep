@@ -5,7 +5,7 @@
 //     that quotes the forecast the player saw for each entry, word for word.
 //  3. An item placed 1st to 3rd wears a ribbon and its price is 1.2x its unribboned twin's (to the coin).
 //  4. An accepted item order fills from stock at the next turn (the item leaves the shed, the reward is paid).
-//  5. With `?act=4&rare=steel&golden=1` (a steel sheep with its fleece, a full rainbow, a Signature knit) the Golden Fleece checklist
+//  5. With `?act=5&rare=steel&golden=1` (the last chapter) (a steel sheep with its fleece, a full rainbow, a Signature knit) the Golden Fleece checklist
 //     shows three ticks; selling the one sheep of a colour shows two.
 // Shots: show-sheep, show-craft, show-craft-1024, show-report, show-ribbon, order-item-letters, order-item-board, show-golden,
 // show-golden-1024, show-golden-two.
@@ -155,7 +155,7 @@ async function showAndRibbon(ctx) {
 async function golden(ctx) {
   const g = await ctx.newPage();
   try {
-    await g.boot("?seed=7&fresh=1&nomotion=1&act=4&rare=steel&golden=1&panel=show");
+    await g.boot("?seed=7&fresh=1&nomotion=1&act=5&rare=steel&golden=1&panel=show");
     await g.waitPanel("show", 40_000);
     await g.page.waitForTimeout(150);
     const ticks = () => g.page.evaluate(() => document.querySelectorAll('#overlay [data-golden] [data-golden-piece][data-met="1"]').length);
