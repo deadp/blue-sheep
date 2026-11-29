@@ -6,7 +6,7 @@
 //  - the vet's rare-gene screen forecasts the six genes, charges 20 coins, and then reveals them: all six genes are on record for the
 //    carrier parent, listed on the panel with the facts the records already held (it carries steel), and the forecast falls to nothing;
 //  - the parents' carrier facts are on the sheep card in words (no genotype letters);
-//  - a carrier pair soon has a steel lamb: the report names it with Old Tom's line, the lamb is in the flock showing steel, and the
+//  - known carriers (the carrier pair, and the steel ewe with the carrier ram) soon have a steel lamb: the report names it with Old Tom's line, the lamb is in the flock showing steel, and the
 //    codex still says one of six (steel was already seen).
 // The looks of all six wools (`rare=all`): materials and lift in `debugStats().fantasy`, the glow-worm fleece brighter at night, pōhutukawa crimson by
 // season, and a contact sheet of portraits. Shots: rare-looks.png, rare-glow-night.png, rare-steel-card.png, rare-codex.png, rare-codex-empty.png, rare-gloves.png, rare-vet-before.png,
@@ -170,12 +170,32 @@ export const rare = {
 
     // ---- a carrier pair soon has a steel lamb: the surprise reveal
     let seen = null;
+    /** @type {string[]} */
+    const tries = [];
     for (let i = 0; i < 14 && !seen; i++) {
       st = await g.state();
       if (st.act < 4) break;
-      await g.act({ type: "plan", ewe: dam.id, ram: sire.id });
+      // A full farm refuses the mating ("No room for more lambs"): make room by selling a sheep that isn't one of the carriers,
+      // as a player would (the act-4 farm fills up within a few seasons).
+      // The carrier ewe and the steel ewe herself both go to the carrier ram (forecasts: one lamb in four, one in two), so the
+      // rule doesn't hang on a short run of luck (the carrier ewe retires a few seasons in).
+      /** @type {string[]} */
+      const how = [];
+      for (const ewe of [dam.id, steel.id]) {
+        let p = await g.act({ type: "plan", ewe, ram: sire.id });
+        for (let k = 0; k < 3 && !p.ok && /room/i.test(p.error); k++) {
+          const spare = st.flock.find((/** @type {string} */ id) => id !== dam.id && id !== sire.id && id !== steel.id && st.sheep[id].phenotype.steel !== "steel" && st.sheep[id].dam !== dam.id && st.sheep[id].dam !== steel.id);
+          if (!spare) break;
+          await g.act({ type: "sell", id: spare });
+          st = await g.state();
+          p = await g.act({ type: "plan", ewe, ram: sire.id });
+        }
+        how.push(`${ewe === dam.id ? "carrier" : "steel"} ewe ${p.ok ? "planned" : p.error}`);
+      }
+      const lambsBefore = (await g.state()).stats.lambsBorn;
       await g.act({ type: "sleep" });
       await g.waitPanel("report", 40_000);
+      tries.push(`${st.season}: ${how.join(", ")}: +${(await g.state()).stats.lambsBorn - lambsBefore}`);
       const r = await g.page.evaluate(() => ({
         banner: document.querySelector("#overlay .act-banner.rare-lamb")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
         wool: document.querySelector("#overlay .act-banner.rare-lamb")?.getAttribute("data-rare-lamb") ?? "",
@@ -184,7 +204,7 @@ export const rare = {
       if (r.banner) { seen = r; break; }
       await g.act({ type: "close" });
     }
-    need(!!seen, "a pair of known carriers should have a steel lamb within 14 seasons");
+    need(!!seen, `known carriers should have a steel lamb within 14 seasons (season: lambs or why not: ${tries.join("; ")})`);
     need(seen.wool === "steel", `the banner should be about steel, got ${seen.wool}`);
     need(/Well, I'll be\. Never seen a fleece do that\./.test(seen.banner) || /another rare fleece/.test(seen.banner), `Old Tom should react, got "${seen.banner}"`);
     need(seen.reveal >= 1, "the lamb's reveal card should sparkle (.born.rare)");

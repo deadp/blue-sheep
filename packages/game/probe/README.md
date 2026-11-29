@@ -8,7 +8,7 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → ui → life → world → dressing → voices → tutorial → lessons → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → ui → life → world → dressing → voices → tutorial → lessons → video; summary table; exit 1 on any failure |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
 | `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
@@ -74,11 +74,20 @@ explicitly to test the other modes.
   none); a steel-glove job is queued by a real click from the steel fleece and refused for an ordinary one; the vet's rare-gene screen forecasts
   in words (and the forecast is positive; the unit test checks it equals the entropy a real screen removes), costs 20 coins, tests all six genes and lists each with its confidence dot, the carrier
   parent being told it carries steel; the carrier pair's forecast says "about one lamb in four could have steel wool"; a steel lamb arrives
-  within 14 seasons and the report names it with Old Tom's line and a sparkling card. Then `?rare=all`: every fantasy sheep is in the snapshot
+  within 14 seasons (the carrier pair and the steel ewe with the carrier ram are both planned each season, selling a spare sheep when the farm is full) and the report names it with Old Tom's line and a sparkling card. Then `?rare=all`: every fantasy sheep is in the snapshot
   with its wool id, steel is metallic, pāua is a `MeshPhysicalMaterial` with iridescence, only cloud sheep lift off the grass, the glow-worm
   fleece's emissive rises at night (`debug.night(1)`), pōhutukawa is crimson-tinged except in winter, and a contact sheet of the six portraits is
   written. Shots: `rare-steel-card`, `rare-codex`, `rare-codex-empty`, `rare-gloves`, `rare-vet-before`, `rare-vet-after`, `rare-forecast`,
   `rare-report`, `rare-glow-night`, `rare-looks`. `panels.mjs` also has `codex-rare` and `vet-screen` (both `rare=steel`).
+- **show.mjs**: the A&P show (DESIGN-v3 Phase 7, step A). `?seed=7&act=3&panel=fair` (the old panel name is an alias) opens the show
+  panel with exactly two classes, one sheep and one craft (state and `[data-show-class]` agree). Two twin items of the craft class at
+  quality 100 come from `__game.debug.giveItem`; the best sheep and one twin are entered by real clicks; sleeping to the show gives two
+  `[data-show-result]` cards whose `[data-show-seen]` quotes the forecast the player saw for each entry; a placed item wears a ribbon
+  and its Sell price is 1.2× its twin's (±1 coin). An item order (`__game.debug.itemOrder`) is accepted by a click, shows on the board
+  with its forecast, and fills from stock at the next turn. Then `?act=4&rare=steel&golden=1`: the Golden Fleece checklist shows three
+  ticks and six filled swatches; selling the sheep that stands for a colour (until no other can) leaves two. Shots: `show-sheep`,
+  `show-craft`, `show-craft-1024`, `show-report`, `show-ribbon`, `order-item-letters`, `order-item-board`, `show-golden`,
+  `show-golden-1024`, `show-golden-two`. `panels.mjs` has `show` and `show-golden`.
 - **dressing.mjs**: the world dressing pass (DESIGN-v3 §15 item 27). Six fixed views at 1280×800 (boot walk
   view, home paddock with the flock, woolshed, creek/bush edge, winter, pan overview), full and lite, into
   `out/dressing/` with `perf.json` (draw calls, triangles, the world's `__game.debug.breakdown()`). Asserts lite
