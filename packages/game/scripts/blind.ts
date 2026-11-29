@@ -1,11 +1,11 @@
 /**
  * Knowledge-limited farmer: plays through the whole game using only what the player can know — forecasts,
- * posteriors ("facts") and visible traits. Never reads a genome. Targets (DESIGN-v3 Phase 2): first true blue
- * lamb at a median of 8–16 seasons, ≥ 90 % of seeds reach the ending within 60 seasons, median end money
- * 300–900. Run: npx vite-node packages/game/scripts/blind.ts
+ * posteriors ("facts") and visible traits. Never reads a genome. Targets: first true blue lamb at a median of 8–16 seasons
+ * (DESIGN-v3 Phase 2); the chapters against DESIGN-v3 §10.1 and ≥ 80 % of seeds reaching the Golden Fleece within 60 seasons
+ * (Phase 7; tuned in step C), median end money 300–900. Run: npx vite-node packages/game/scripts/blind.ts
  */
 import {
-  RARE_LOCI, RARE_SCREEN_FEE, VET_FEE, canBreed, flockSheep, forecastCross, forecastScreen, forecastVet, geneDist, marginal, orderTarget, pColour,
+  GOLDEN_MIN_I, RAINBOW, RARE_LOCI, RARE_SCREEN_FEE, VET_FEE, canBreed, flockSheep, forecastCross, forecastScreen, forecastVet, geneDist, marginal, orderTarget, pColour,
   rareCarrierChance, screenOpen, vetScreen, vetTest, wasScreened,
   type GameState, type Sheep,
 } from "../src/core/index.js";
@@ -50,6 +50,8 @@ export const blind: Brain = {
       trueBlue: f.trueBlue, blue: pColour(f, "blue"), horns: f.horns, learnBits: f.learnBits,
       pOrder: (o) => { const t = orderTarget(o); return pColour(f, t.colour, t.min); },
       rare: f.rare.reduce((a, r) => a + r.p, 0),
+      // The Golden Fleece's rainbow: a lamb at full strength in each family (as forecastGoldenFleece reads the swatches).
+      rainbow: Object.fromEntries(RAINBOW.map((fam) => [fam, f.swatches.filter((w) => w.family === fam && w.band === "vivid" && w.intensity >= GOLDEN_MIN_I).reduce((t, w) => t + w.p, 0)])),
     };
   },
   carrier: (g, s) => RARE_LOCI.reduce((a, l) => a + rareCarrierChance(g, s.id, l), 0),
