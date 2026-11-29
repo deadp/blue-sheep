@@ -1255,5 +1255,6 @@ the ladder for the six chapters (§10.1) and makes the Golden Fleece the ending;
   report's Golden Fleece card (won) quotes the forecast seen, `state.ending` is set that season, closing the report opens the ending panel
   with the same quote; "Keep farming" gives the endless HUD goal and a further season sleeps with no second ending. Shots:
   chapters-board, golden-entry, golden-entered, golden-report, ending, endless-hud, gate-show-ch5, gate-vet-ch3. `panels.mjs`: show at
-  `act=3`, show-golden at `act=5`, tree at `act=4`, ending at `act=5`. `lessons.mjs` stages the woolshed by setting index 2 after the
-  farm improvements (it arrives in Year 2 Winter, the first free season) and the other chapter concepts at 3 and 4.
+  `act=3`, show-golden at `act=5`, tree at `act=4`, ending at `act=5`. `lessons.mjs` takes the woolshed when its chapter brings it (the played
+  seed reaches index 2 on its own: Year 2 Summer; staged if not by Year 2 Spring), never in a calendar season, and stages the other
+  chapter concepts at 3 and 4. `breeds.mjs` and `breedlooks.mjs` sell a grown sheep to make room or coins, as a player would.

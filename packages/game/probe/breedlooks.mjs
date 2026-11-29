@@ -52,7 +52,16 @@ export const breedlooks = {
     const mate = Object.values(st.sheep).find((/** @type {any} */ x) => st.flock.includes(x.id) && x.sex !== other.sex && !x.breed && x.born <= st.season - 2);
     if (!mate) throw new ProbeError("no adult Farm mate in the flock");
     const [ewe, ram] = other.sex === "ewe" ? [other, mate] : [mate, other];
-    await g.act({ type: "plan", ewe: ewe.id, ram: ram.id });
+    let plan = await g.act({ type: "plan", ewe: ewe.id, ram: ram.id });
+    // No room for a lamb: sell a grown sheep that is neither parent (as a player would), then plan again.
+    for (let k = 0; k < 4 && plan.ok === false; k++) {
+      st = await g.state();
+      const spare = st.flock.map((/** @type {string} */ id) => st.sheep[id]).find((/** @type {any} */ x) => x.id !== ewe.id && x.id !== ram.id && x.born <= st.season - 2 && !(x.sex === "ram" && st.flock.filter((/** @type {string} */ id) => st.sheep[id].sex === "ram").length <= 1));
+      if (!spare) break;
+      await g.act({ type: "sell", id: spare.id });
+      plan = await g.act({ type: "plan", ewe: ewe.id, ram: ram.id });
+    }
+    if (plan.ok === false) throw new ProbeError(`could not plan ${ewe.id} × ${ram.id}: ${plan.error}`);
     await g.act({ type: "sleep" });
     await g.waitPanel("report", 30_000);
     await g.act({ type: "close" });
