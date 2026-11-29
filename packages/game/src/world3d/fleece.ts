@@ -820,6 +820,37 @@ float fl_wool(vec3 q, float m) {
   if (m > 0.97) return fl_lock(q);
   return mix(fl_curl(q), fl_lock(q), m);
 }
+// The same heights at q and at three points nudged off it (for the normal's slope), in one pass over the cells: the four
+// samples share the 27 cell hashes, so this costs little more than one fl_wool instead of four. Point k is p + s_k; its
+// offset to a cell's feature point is that of p minus s_k (relative to p's cell, which holds the same neighbours).
+void fl_cells4(vec3 p, vec3 s1, vec3 s2, vec3 s3, out vec4 w1, out vec4 w2) {
+  vec3 i = floor(p), f = fract(p); vec4 d1 = vec4(8.0), d2 = vec4(8.0);
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = vec3(float(x), float(y), float(z)); vec3 r = g + fl_hash33(i + g) * 0.85 - f;
+    vec3 r1 = r - s1, r2 = r - s2, r3 = r - s3;
+    vec4 d = vec4(dot(r, r), dot(r1, r1), dot(r2, r2), dot(r3, r3));
+    d2 = min(d2, max(d1, d)); d1 = min(d1, d);
+  }
+  w1 = sqrt(d1); w2 = sqrt(d2);
+}
+vec4 fl_curl4(vec3 q, float e) {
+  vec4 w1, w2; fl_cells4(q, vec3(e, 0.0, 0.0), vec3(0.0, e, 0.0), vec3(0.0, 0.0, e), w1, w2);
+  vec4 dome = 1.0 - smoothstep(0.0, 0.95, w1);
+  return dome * dome * (3.0 - 2.0 * dome) * (0.55 + 0.45 * smoothstep(0.0, 0.3, w2 - w1));
+}
+vec3 fl_warp(vec3 q) { q.x += 0.32 * sin(q.y * 2.1 + q.z * 0.8); q.z += 0.18 * sin(q.y * 1.3 + q.x * 0.7 + 1.7); return q; }
+vec4 fl_lock4(vec3 q, float e) {
+  vec3 q0 = fl_warp(q);
+  vec4 w1, w2; fl_cells4(q0, fl_warp(q + vec3(e, 0.0, 0.0)) - q0, fl_warp(q + vec3(0.0, e, 0.0)) - q0, fl_warp(q + vec3(0.0, 0.0, e)) - q0, w1, w2);
+  vec4 dome = 1.0 - smoothstep(0.0, 0.78, w1);
+  return dome * dome * (3.0 - 2.0 * dome) * (0.4 + 0.6 * smoothstep(0.0, 0.22, w2 - w1));
+}
+// fl_wool at q, q + (e,0,0), q + (0,e,0), q + (0,0,e)
+vec4 fl_wool4(vec3 q, float m, float e) {
+  if (m < 0.03) return fl_curl4(q, e);
+  if (m > 0.97) return fl_lock4(q, e);
+  return mix(fl_curl4(q, e), fl_lock4(q, e), m);
+}
 float fl_felt(vec3 q) { return fl_vnoise(q) * 0.6 + fl_vnoise(q * 2.7 + 3.1) * 0.4; }
 // tilt the view-space normal by an object-space height gradient (smooth per pixel, unlike screen-space derivatives)
 vec3 fl_tilt(vec3 n, vec3 g, float k) {
@@ -844,13 +875,17 @@ export function patchWoolMaterial(m: THREE.MeshStandardMaterial, style: FleeceSt
         // fade the curls out where a cell is smaller than a couple of pixels (no shimmer when zoomed out)
         float near = 1.0 - smoothstep(0.2, 0.55, length(fwidth(q)));
         float lm = vWool.w;
-        float h = fl_wool(q, lm);
         #ifndef FLEECE_LITE
+        float h;
         if (near > 0.0) {
           const float e = 0.08;
-          vec3 g = vec3(fl_wool(q + vec3(e, 0.0, 0.0), lm) - h, fl_wool(q + vec3(0.0, e, 0.0), lm) - h, fl_wool(q + vec3(0.0, 0.0, e), lm) - h) / e;
+          vec4 hs = fl_wool4(q, lm, e);
+          h = hs.x;
+          vec3 g = (hs.yzw - h) / e;
           normal = fl_tilt(normal, g * sc, 0.4 * vWool.x * near);
-        }
+        } else h = fl_wool(q, lm);
+        #else
+        float h = fl_wool(q, lm);
         #endif
         float ao = mix(0.9, 0.72 + 0.3 * h, near);
         diffuseColor.rgb *= mix(1.0, ao / 0.9, vWool.x);
