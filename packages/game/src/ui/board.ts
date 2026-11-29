@@ -1,6 +1,6 @@
 /** Shed board (goal, plans, orders, announcements, diary) and the orders panel. */
 import {
-  MAX_ACCEPTED_ORDERS, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
+  MAX_ACCEPTED_ORDERS, chapterLabel, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
@@ -15,14 +15,14 @@ export function goalCard(state: GameState): string {
   const a = currentAct(state);
   return `<div class="goal-card">
     ${actTrack(state)}
-    <div class="act">${a.endless ? "Endless" : `Act ${a.act + 1}`} · ${esc(a.title)}</div>
+    <div class="act">${esc(chapterLabel(a))}</div>
     <div class="goal">${esc(a.goalText)}</div>
     <div class="bar" role="progressbar" aria-label="Goal progress" title="${esc(a.progressText)}"><span style="${prop("p", a.progress)}"></span></div>
   </div>`;
 }
 
 const COMING: Partial<Record<Unlock, string>> = {
-  vet: "the vet's hut opens", craft: "the woolshed opens", farm: "the trader brings farm improvements", dogs: "dogs come to the market", cat: "a farm cat comes to the market",
+  vet: "the vet's hut opens", farm: "the trader brings farm improvements", dogs: "dogs come to the market", cat: "a farm cat comes to the market",
 };
 
 function upcoming(state: GameState): { icon: IconName; text: string }[] {

@@ -76,7 +76,7 @@ ul.plain.small { font-size: 14px; }
 .act-track .ms-lbl { font: 700 11.5px/1.15 var(--f-ui); margin-top: 4px; color: var(--ink-soft); padding: 0 2px; }
 .act-track .ms-lbl b { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 .act-track li.now .ms-lbl { color: var(--ink); }
-.act-track.mini { margin: 0; flex: 0 0 auto; width: 70px; }
+.act-track.mini { margin: 0; flex: 0 0 auto; width: 84px; }
 .act-track.mini li + li::before { top: 4px; height: 2px; margin-right: 5px; background: rgba(61, 90, 114, .3); }
 .act-track.mini li::after { top: 4px; height: 2px; width: calc(var(--p, 0) * (100% - 10px)); margin-left: 5px; background: #4f7fa3; }
 .act-track.mini .ms { width: 10px; height: 10px; outline: none; box-shadow: none; background: rgba(61, 90, 114, .22); }

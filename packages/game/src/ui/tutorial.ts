@@ -192,8 +192,8 @@ function speech(state: GameState, view: View, id: TutorialStepId): Speech[] {
     }
     case "goal":
       return [tom([
-        "Now, the big dream: a <b>true blue sheep</b>.",
-        "Blue paint comes in doses, like the red: stack up <b>blue doses</b>, keep the white off the top, and keep red and yellow out. Your goal stays up top.",
+        "The big dream: the <b>Golden Fleece</b> at the A&P show — a rainbow of six strong colours, a rare wool and a jersey of your own.",
+        "A <b>true blue sheep</b> is a milestone on the way: stack up <b>blue doses</b>, keep the white off the top, and keep red and yellow out. The story goes chapter by chapter; your goal stays up top.",
       ], "Got it")];
     case "done": {
       const flock = state.flock.map((sid) => state.sheep[sid]!).map((s) => esc(s.name));
