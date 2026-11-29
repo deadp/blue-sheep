@@ -8,9 +8,10 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - Branch complete-game is the default and the only branch. No open issues or PRs, no CI workflows.
 - v3 phases 1 to 6 are done: genetics library, pigment colours, breeds and wool types,
   wool store and demand meters, woolshed crafting queue, fantasy wools (15-10-2026).
-- In progress: fleece looks. Four experimental styles behind `?fleece=a|b|c|d`; the user prefers D
-  (shader curls), aiming for an A+D mix, and wants each wool type reworked one by one (steel first).
-- Next in docs/BACKLOG.md after the fleece work: Phase 7, chapters, orders, A&P show, Golden Fleece.
+- Fleece looks: style e (felted shell + curl shader) is the default; steel has its ringlet shader.
+  Cloud wool has three cumulus variants behind `?cloudv=1|2|3` (old look is the default) awaiting the user's pick.
+- In progress (29-11-2026): Phase 7 in three steps. A: A&P show, item and wool orders, Signature knit,
+  Golden Fleece checklist. B: six chapters and the Golden Fleece ending. C: sim balance to the §10.1 targets.
 - Phases 7 to 10 are still to do: chapters and the Golden Fleece, river valley map, native birds,
   optional Blender model refresh.
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
@@ -28,6 +29,6 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 15-10-2026: fleece direction: D (shader curls) best so far, aim for an A+D mix; B staples only if much finer.
 
 ## Next action
-`Rework the wool looks one type at a time (BACKLOG "Fleece look experiment"), then implement v3 Phase 7; finish only when npm test, typecheck and npm run probe pass.`
+`Finish v3 Phase 7 steps A, B, C in order; each is done only when npm test, typecheck and npm run probe pass and the screenshots are checked. Then ask the user to pick a cloud wool variant.`
 
-Last updated: 15-10-2026
+Last updated: 29-11-2026
