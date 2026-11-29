@@ -19,9 +19,9 @@ const GENOTYPE = /\b[A-Za-z]{1,2}\/[A-Za-z]{1,2}\b/;
 
 /** Extra views beyond PANELS: the HUD at several points of the story, a mid-game forecast. */
 const EXTRA = [
-  { name: "forecast", act: 2, shot: "forecast-act2" },
+  { name: "forecast", act: 3, shot: "forecast-act2" },
   { name: "sheep", act: 3, shot: "sheep-act3" },
-  { name: "report", act: 2, shot: "report-act2" },
+  { name: "report", act: 3, shot: "report-act2" },
 ];
 
 /** @param {import("playwright").Page} page */

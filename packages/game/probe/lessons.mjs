@@ -1,12 +1,14 @@
 // Lessons probe: the pacing calendar and Old Tom's mini-lessons, played from a new farm (?seed, no tutorial:
-// skip-tutorial games keep the same calendar) through Year 3 Autumn and on into the act concepts.
+// skip-tutorial games keep the same calendar) through Year 3 Autumn and on into the chapter concepts.
 // Rules checked (DESIGN-v3 §15.13): letters in year 1 (a game without the tutorial: the first free season); the vet exactly at Year 2
 // Spring, farm improvements at Year 2 Autumn, dogs at Year 3 Spring, the cat at Year 3 Autumn; never two
 // concepts in one season; every concept but the codex arrives with its lesson, shown once the report is
 // closed; no fox is announced or raids before dogs are on sale; the first letter asks for horns. The orders,
 // vet, farm, dogs and cat lessons are completed by real clicks where the arrow points (the vet's hut in the
 // world, HUD buttons, Accept, Test, "Got it", "Maybe later"); a lesson left mid-way (dogs) resumes after a sleep, while a new concept replaces an unfinished lesson.
-// Act concepts (numbers, fair, tree, visitor) are staged by setting the act and still arrive one a season.
+// Chapter concepts (the woolshed with chapter 3, numbers and the show with chapter 4, tree and visitors with chapter 5) are staged by
+// setting the chapter (`state.act`, the core index) and still arrive one a season, never in a calendar season: the woolshed in
+// Year 2 Winter, the first free season after the farm improvements.
 // The forecast keeps all ten lambs on one row and long names clear of the hint at 1280×800 and 1024×768.
 // Screenshots: lesson-<id>-1 (each lesson's first step), lesson-vet-2/-3, lesson-dogs-2, lesson-cat-2,
 // lesson-dogs-resumed, forecast-1280, forecast-1024, forecast-lesson-1280.
@@ -14,7 +16,9 @@ import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
 import { arrowTip, assertLayout } from "./tutorial.mjs";
 
-const CALENDAR = { vet: 4, farm: 6, craft: 7, dogs: 8, cat: 10 };
+const CALENDAR = { vet: 4, farm: 6, dogs: 8, cat: 10 };
+/** The woolshed, a chapter concept, staged right after the farm improvements: Year 2 Winter. */
+const CRAFT_AT = 7;
 const LABEL = (/** @type {number} */ s) => `Year ${Math.floor(s / 4) + 1} ${["Spring", "Summer", "Autumn", "Winter"][s % 4]}`;
 
 /** @param {import("./lib/browser.mjs").GamePage} g */
@@ -176,8 +180,11 @@ export const lessons = {
     await waitLesson(g, "farm", 0, "farm lesson");
     await g.act({ type: "close" });
 
-    // ---- Year 2 Winter: the woolshed, by real clicks: open it, queue socks from the gift fleece, Got it.
-    await until("craft");
+    // ---- Year 2 Winter: the woolshed (staged: chapter 3, "The woolshed", core index 2), by real clicks: open it, queue socks from
+    // the gift fleece, Got it.
+    await g.page.evaluate(() => { const s = /** @type {any} */ (window).__game.state(); if (s.act < 2) s.act = 2; });
+    const craftAt = await until("craft");
+    if (craftAt !== CRAFT_AT) throw new ProbeError(`the woolshed should arrive in the first free season of its chapter, ${LABEL(CRAFT_AT)}, arrived ${LABEL(craftAt)}`);
     await waitLesson(g, "craft", 1, "the woolshed arrived");
     await shot("lesson-craft-1");
     how.push(`craft:${await clickSpot(g, "woolshed", "woolshed")}`);
@@ -226,8 +233,8 @@ export const lessons = {
       if (when[id] !== season) throw new ProbeError(`${id} should arrive in ${LABEL(season)}, arrived ${when[id] === undefined ? "never" : LABEL(when[id])}`);
     }
 
-    // ---- Act concepts, staged: they still come one a season, each with its lesson (first steps screenshotted).
-    for (const [id, act] of /** @type {[string, number][]} */ ([["numbers", 2], ["fair", 2], ["tree", 3], ["visitor", 3]])) {
+    // ---- Chapter concepts, staged: they still come one a season, each with its lesson (first steps screenshotted).
+    for (const [id, act] of /** @type {[string, number][]} */ ([["numbers", 3], ["fair", 3], ["tree", 4], ["visitor", 4]])) {
       await g.page.evaluate((a) => { const s = /** @type {any} */ (window).__game.state(); if (s.act < a) s.act = a; }, act);
       const season = await until(id, 3);
       if (Object.values(CALENDAR).includes(season)) throw new ProbeError(`${id} arrived in a calendar season (${LABEL(season)})`);

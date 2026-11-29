@@ -3,7 +3,7 @@ import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
 
 /**
- * Panel name (the value of ?panel= and of body[data-panel]) and the act to fast-forward to so the
+ * Panel name (the value of ?panel= and of body[data-panel]) and the chapter (core index 0-5) to fast-forward to so the
  * panel has content (?act=N). Keep in sync with CONTRACTS.md §5.
  * `shot` + `scrollTo` (a CSS selector) take an extra screenshot of a lower part of the panel.
  * `noUi` keeps an entry out of ui.mjs's layout sweep (the same panel is already swept; keeps that step short).
@@ -32,10 +32,10 @@ export const PANELS = [
   { name: "codex", act: 1 },
   { name: "codex", act: 4, rare: "steel", shot: "codex-rare", noUi: true, click: '#overlay [data-tab="rare"]' },
   { name: "vet", act: 4, rare: "steel", shot: "vet-screen", scrollTo: '#overlay [data-test-row="rare"]' },
-  { name: "show", act: 2 },
-  { name: "show", act: 4, rare: "steel", golden: true, shot: "show-golden", scrollTo: "#overlay [data-golden]", noUi: true },
-  { name: "tree", act: 3 },
-  { name: "ending", act: 4 },
+  { name: "show", act: 3 },
+  { name: "show", act: 5, rare: "steel", golden: true, shot: "show-golden", scrollTo: "#overlay [data-golden]", noUi: true },
+  { name: "tree", act: 4 },
+  { name: "ending", act: 5 },
 ];
 
 /** @type {import("./lib/harness.mjs").Step} */
