@@ -2,7 +2,7 @@
 // asserting game invariants after every sleep.
 import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
-import { HEX_RE, adultEwes, adultRams, capOf, fairScore, flock, isAdult, roughValue } from "./lib/game.mjs";
+import { HEX_RE, adultEwes, adultRams, capOf, flock, isAdult, roughValue } from "./lib/game.mjs";
 import { BOOT_QUERY } from "./smoke.mjs";
 
 const SEASONS = 12;
@@ -31,7 +31,7 @@ export const play = {
     g.assertNoErrors("during boot");
     let st = await g.state();
     let prevAct = st.act;
-    const tally = { plans: 0, accepted: 0, fairs: 0, sold: 0, lambs: 0, rejected: 0, families: /** @type {Set<string>} */ (new Set()) };
+    const tally = { plans: 0, accepted: 0, fairs: 0, shows: 0, sold: 0, lambs: 0, rejected: 0, families: /** @type {Set<string>} */ (new Set()) };
     let usedForecast = false;
     let fallbackNoted = false;
     /** Farm improvement bought through the market UI: checked to persist across every later sleep. */
@@ -67,14 +67,30 @@ export const play = {
         }
       }
 
-      // Fair: enter the best adult for this year's category.
+      // The A&P show: enter the best sheep for this year's sheep class and the best item for its craft class (the forecast hook
+      // refuses sheep and items that don't fit the class).
       if (st.fair && st.fair.nextSeason === st.season && !st.fair.entry && (st.unlocks ?? []).includes("fair")) {
-        const best = flock(st).filter((s) => isAdult(s, st.season)).sort((a, b) => fairScore(st.fair.category, b) - fairScore(st.fair.category, a))[0];
-        if (best) {
-          const r = await g.act({ type: "enter", id: best.id });
-          if (r.ok) tally.fairs++; else ctx.note(`S${season}: fair entry refused: ${r.error}`);
-          st = await g.state();
+        const pick = await g.page.evaluate(() => {
+          const w = /** @type {any} */ (window).__game, s = w.state();
+          const best = (/** @type {any[]} */ ids, /** @type {(x: any) => any} */ f) => {
+            let b = null, bp = -1;
+            for (const id of ids) { try { const r = f(id); if (r.pWin > bp) { bp = r.pWin; b = id; } } catch { /* not in this class */ } }
+            return b;
+          };
+          return {
+            sheep: best(s.flock, (id) => w.forecast.show(id)),
+            item: best((s.items ?? []).map((/** @type {any} */ i) => i.id), (id) => w.forecast.show(id)),
+          };
+        });
+        if (pick.sheep) {
+          const r = await g.act({ type: "enter", id: pick.sheep });
+          if (r.ok) tally.fairs++; else ctx.note(`S${season}: show entry refused: ${r.error}`);
         }
+        if (pick.item !== null) {
+          const r = await g.act({ type: "enterItem", id: pick.item });
+          if (!r.ok) ctx.note(`S${season}: show item entry refused: ${r.error}`);
+        }
+        st = await g.state();
       }
 
       // Farm improvement: once one is affordable, buy it by clicking Buy in the market panel.
@@ -130,6 +146,15 @@ export const play = {
         }
       }
       if (upgraded && !(st.upgrades ?? []).includes(upgraded)) throw new ProbeError(`${where}: upgrade "${upgraded}" was lost`);
+      // Rule (DESIGN-v3 §10.4): at most 3 letters on the board and 2 promised.
+      if ((st.orders ?? []).length > 3 || (st.acceptedOrders ?? []).length > 2) throw new ProbeError(`${where}: ${(st.orders ?? []).length} orders on the board, ${(st.acceptedOrders ?? []).length} accepted`);
+      // Rule (DESIGN-v3 §10.3): a show season judges exactly two classes, one sheep and one craft; an entry keeps the forecast seen.
+      if ((before.unlocks ?? []).includes("fair") && before.fair.nextSeason === season) {
+        const res = st.fair.history.slice(before.fair.history.length);
+        if (res.length !== 2 || res[0].cls?.kind !== "sheep" || res[1].cls?.kind !== "craft") throw new ProbeError(`${where}: the show judged ${res.length} classes (${res.map((/** @type {any} */ r) => r.cls?.kind).join(",")})`);
+        for (const r of res) if (r.entry && !r.seen) throw new ProbeError(`${where}: ${r.label} has an entry but no forecast seen`);
+        tally.shows++;
+      }
       const born = (st.stats?.lambsBorn ?? 0) - lambsBefore;
       tally.lambs += born;
       // Rule (DESIGN-v3 §2.2): every lamb shows a colour from the colour model — a family, a valid wool hex, and
@@ -149,7 +174,7 @@ export const play = {
 
     if (!upgraded) ctx.note("no farm improvement became affordable in 12 seasons (upgrade purchase not exercised)");
     ctx.artifact(await g.screenshot("04-play-end"));
-    ctx.note(`12 seasons: act ${st.act}, money ${st.money}, flock ${st.flock.length}/${capOf(st)}, lambs ${tally.lambs} (families: ${[...tally.families].join(", ")}), plans ${tally.plans}, sold ${tally.sold}, orders accepted ${tally.accepted}, fair entries ${tally.fairs}, refused actions ${tally.rejected}`);
+    ctx.note(`12 seasons: act ${st.act}, money ${st.money}, flock ${st.flock.length}/${capOf(st)}, lambs ${tally.lambs} (families: ${[...tally.families].join(", ")}), plans ${tally.plans}, sold ${tally.sold}, orders accepted ${tally.accepted}, show entries ${tally.fairs}, shows judged ${tally.shows}, refused actions ${tally.rejected}`);
   },
 };
 
