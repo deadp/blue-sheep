@@ -105,10 +105,24 @@ export class GamePage {
     }
   }
 
-  /** Save a full-viewport PNG to probe/out/<name>.png and return its path. @param {string} name */
+  /**
+   * Wait until the world has drawn the current state and put it on screen (`__game.settled()`; with reduced
+   * motion the world draws only when something changes). Bounded, so a page without the hook or a hung
+   * world can't stall a probe: the screenshot then shows whatever is on screen.
+   */
+  async settle(timeout = 15_000) {
+    await this.page.evaluate((ms) => {
+      const g = /** @type {any} */ (window).__game;
+      if (typeof g?.settled !== "function") return;
+      return Promise.race([g.settled(), new Promise((r) => setTimeout(r, ms))]);
+    }, timeout).catch(() => {});
+  }
+
+  /** Save a full-viewport PNG to probe/out/<name>.png (after the world has settled) and return its path. @param {string} name */
   async screenshot(name) {
     fs.mkdirSync(OUT_DIR, { recursive: true });
     const file = path.join(OUT_DIR, `${name}.png`);
+    await this.settle();
     await this.page.screenshot({ path: file });
     log("shot", path.relative(process.cwd(), file));
     return file;

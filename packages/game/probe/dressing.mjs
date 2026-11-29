@@ -63,6 +63,7 @@ export const dressing = {
         // (the pre-dressing build only knows ?lite=1)
         const w = await frameView(g, `${q}&${lite ? (process.env.DRESS_BEFORE === "1" ? "lite=1" : "detail=lite") : "detail=full"}`, cam, winter);
         const file = path.join(DIR, `${name}${lite ? "-lite" : ""}.png`);
+        await g.settle();
         await g.page.screenshot({ path: file });
         if (!lite) ctx.artifact(file);
         const breakdown = await g.page.evaluate(() => /** @type {any} */ (window).__game.debug.breakdown?.() ?? null);

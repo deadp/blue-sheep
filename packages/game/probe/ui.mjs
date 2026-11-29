@@ -75,7 +75,7 @@ export const ui = {
     const report = {};
     const failures = [];
     const g = await ctx.newPage();
-    const shot = async (/** @type {string} */ name) => { const f = path.join(dir, `${name}.png`); await g.page.screenshot({ path: f }); return f; };
+    const shot = async (/** @type {string} */ name) => { const f = path.join(dir, `${name}.png`); await g.settle(); await g.page.screenshot({ path: f }); return f; };
     const check = (/** @type {string} */ where, /** @type {any} */ m, hud = false) => {
       if (m.small.length) failures.push(`${where}: hit targets under ${MIN_HIT}px: ${m.small.slice(0, 4).join("; ")}`);
       if (m.offscreen) failures.push(`${where}: the panel runs off screen`);
