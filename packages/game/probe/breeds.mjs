@@ -34,8 +34,17 @@ export const breeds = {
     const bought = [];
     for (const s of market()) {
       if (bought.some((b) => b.breed === s.breed)) continue;
-      const r = await g.act({ type: "buy", id: s.id });
+      let r = await g.act({ type: "buy", id: s.id });
+      // Short of coins or room: sell a grown sheep of the same sex (keeping a ram), as a player would, and try again.
+      for (let k = 0; k < 3 && r.ok === false; k++) {
+        const spare = st.flock.map((/** @type {string} */ id) => st.sheep[id]).find((/** @type {any} */ x) => x.sex === s.sex && x.born <= st.season - 2 && !bought.some((b) => b.id === x.id) && !(x.sex === "ram" && st.flock.filter((/** @type {string} */ id) => st.sheep[id].sex === "ram").length <= 1));
+        if (!spare) break;
+        await g.act({ type: "sell", id: spare.id });
+        st = await g.state();
+        r = await g.act({ type: "buy", id: s.id });
+      }
       if (r.ok !== false) { bought.push(s); st = await g.state(); }
+      else ctx.note(`could not buy ${s.id}: ${r.error}`);
     }
     if (!bought.length) throw new ProbeError("could not buy any market sheep");
     const pick = bought.find((s) => st.season - st.sheep[s.id].born >= 2) ?? bought[0];
