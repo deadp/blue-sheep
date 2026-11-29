@@ -33,6 +33,11 @@ With `nomotion=1` the world draws a frame only when something changes. `GamePage
 awaits `__game.settled()` first (the current state drawn and on screen); call `g.settle()` before
 any `g.page.screenshot(...)` you take yourself.
 
+Software GL (SwiftShader) splits each draw over one thread per CPU and waits for all of them, so a
+busy box stalls it badly (a frame took 4-5x longer with 6 threads than with 4 here). The harness
+therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the box has);
+`PROBE_CPUS=all` or `PROBE_CPUS=<n>` overrides.
+
 ## Steps
 
 - **smoke.mjs**: boots `?seed=7&fresh=1&nomotion=1` (`01-boot.png`). Opens the
