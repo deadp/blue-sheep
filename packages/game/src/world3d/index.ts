@@ -193,6 +193,9 @@ export class WorldView {
   private lastInfo = { calls: 0, triangles: 0 };
   /** Main-view frames drawn (for probes and the dev harness). */
   private drawn = 0;
+  /** Reduced motion: the flock's layout is settled for this farmer position and snapshot. */
+  private layoutKey = "";
+  private layoutSeq = 0;
 
   constructor(container: HTMLElement, handlers: WorldHandlers, opts: WorldOptions = {}) {
     this.container = container;
@@ -365,6 +368,7 @@ export class WorldView {
   setSnapshot(s: WorldSnapshot): void {
     if (this.disposed) return;
     this.dirty = true;
+    this.layoutSeq++;
     const first = this.snap === null;
     this.snap = s;
     if (s.season !== this.season) this.applySeason(s.season);
@@ -2047,7 +2051,16 @@ export class WorldView {
         if (sp.t >= 1.2) this.removeSparkle(sp);
         else this.updateSparkle(sp);
       }
-    } else if (this.walkerOn()) this.separate([...this.ents.values()]);
+    } else if (this.walkerOn()) {
+      // reduced motion: settle the flock round the farmer at once, and only when the flock or the farmer changed
+      // (one separation step a frame takes many frames to settle, and each would be a redraw)
+      const key = `${this.farmer.x} ${this.farmer.z} ${this.layoutSeq}`;
+      if (key !== this.layoutKey) {
+        this.layoutKey = key;
+        const live = [...this.ents.values()];
+        for (let i = 0; i < 60; i++) this.separate(live);
+      }
+    }
     this.syncTransforms();
     this.stepDog(dt);
     this.stepBlobs();
