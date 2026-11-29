@@ -10,8 +10,8 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
   wool store and demand meters, woolshed crafting queue, fantasy wools (15-10-2026).
 - Fleece looks: style e (felted shell + curl shader) is the default; steel has its ringlet shader.
   Cloud wool has three cumulus variants behind `?cloudv=1|2|3` (old look is the default) awaiting the user's pick.
-- In progress (29-11-2026): Phase 7 in three steps. A: A&P show, item and wool orders, Signature knit,
-  Golden Fleece checklist. B: six chapters and the Golden Fleece ending. C: sim balance to the §10.1 targets.
+- In progress: Phase 7 in three steps. A (29-11-2026): A&P show, item and wool orders, Signature knit,
+  Golden Fleece checklist. B (30-11-2026): six chapters and the Golden Fleece ending, done. C: sim balance to the §10.1 targets, next.
 - Phases 7 to 10 are still to do: chapters and the Golden Fleece, river valley map, native birds,
   optional Blender model refresh.
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
@@ -27,8 +27,9 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 05-10-2026: wool sells raw or through a woolshed crafting queue with 12 kiwiana recipes.
 - 15-10-2026: Phase 6 built; first-fantasy-fleece sim target and pōhutukawa summer-red rule move to Phase 7.
 - 15-10-2026: fleece direction: D (shader curls) best so far, aim for an A+D mix; B staples only if much finer.
+- 30-11-2026: six chapters replace the five acts (field still `state.act`); winning the Golden Fleece at the show ends the story, free play after.
 
 ## Next action
-`Finish v3 Phase 7 steps A, B, C in order; each is done only when npm test, typecheck and npm run probe pass and the screenshots are checked. Then ask the user to pick a cloud wool variant.`
+`Finish v3 Phase 7 step C (A and B are done); each is done only when npm test, typecheck and npm run probe pass and the screenshots are checked. Then ask the user to pick a cloud wool variant.`
 
-Last updated: 29-11-2026
+Last updated: 30-11-2026

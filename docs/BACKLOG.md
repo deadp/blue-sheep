@@ -5,10 +5,43 @@ time or in parallel, depending on the user's capacity. Items move to "Done" with
 
 ## In progress / next
 
-v3 Phase 7 runs in three steps. Step A is done (see Done and CONTRACTS §15): the A&P show, item/wool-type orders, the Signature
-knit, the Golden Fleece checklist and forecast, the pōhutukawa summer rule, all on the old five-act ladder. Next: step B (the six
-chapters of §10.1, the Golden Fleece as the ending, re-gated unlocks, tutorial text, `?act=5&golden=1`), then step C (sim policy and
-balance, including the rare-fleece target <= 27 carried over from Phase 6).
+v3 Phase 7 runs in three steps. Steps A and B are done (see Done; CONTRACTS §15 and §16). Next: step C (sim policy and balance to
+the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece within 60 seasons, including the rare-fleece target
+<= 27 carried over from Phase 6). Step B's blind baseline is below.
+
+Follow-ups from Phase 7 step B (not started; decisions the owner may want a say in are marked ?):
+- ? Chapter numbers: the internal index 0-5 is DESIGN-v3's ch0-ch5 and stays in `state.act`; players read "Chapter 1" to "Chapter 6".
+  `?act=N` takes the index (so `?act=5` is "Chapter 6 · The Golden Fleece"); N above 5 gives the last chapter.
+- ? The woolshed arrives with chapter 3 (index 2, "The woolshed", as §10.1 says), in its first free season, instead of the old
+  calendar date (Year 2 Winter); the craft lesson comes with it. §10.5's separate four-step woolshed tutorial by Aunty Mere is not
+  built (Old Tom's existing craft lesson does the job); Aunty Mere speaks only the chapter's line.
+- ? Gates where §10.1 is silent: wolves from index 3 (they came after the first blue lamb before); the Maremma, carding-mill share,
+  second wheel, knitting hall and wool press from index 3; the long meadow (the nearest thing to §10.1's "hill paddock") and the
+  floor loom from index 4; the table loom from index 3 (§10.1 "loom"). Colour-order asks keep their old numbers (bright colours from
+  index 2, vivid red and bright blue from 3, true blue from 4).
+- ? The Rare wool show class opens at index 4 (DESIGN-v3 §10.3 "Rare wool (ch4+)"); the step-B brief had suggested chapter 5.
+- ? Flock caps by chapter: 10, 10, 12, 14, 18, 24 (§10.1 gives none).
+- ? Goal readings: chapter 2's "coloured lamb" is any farm-bred lamb ever born (sold or dead counts) showing a colour at I >= 0.3, so a
+  tutorial game meets it with the third tutorial lamb; chapter 3 counts kinds of item sold over the whole game but orders only from the
+  chapter's start; chapter 4's true blue may be bred or bought, and any ribbon (1st-3rd) counts; chapter 5's first place counts only
+  from the chapter's start, its rare fleece any time.
+- ? The Golden Fleece entry keeps the forecast shown when the player entered (the reveal quotes that, with its season), not a show-day
+  forecast; an entry lasts one show; after the win the player can enter again (reported, no second ending). The ending is a panel; the
+  valley scene of §10.2 (bunting, pavlova tent, Barry, birds on the rail) waits for the world phases.
+- ? Old saves (five-act ladder): act k becomes chapter index k; a registry ending is cleared and the story goes on to the Golden Fleece.
+- ? The codex's last concept is now "A rainbow flock" (it was "Your own breed", about the registry).
+- `?golden=1` now plants a steel sheep and its fleece when no `rare=` is given, tops coins up to 600 and un-accepts colour orders, so
+  `?act=5&golden=1` is one show away from winning. Fixtures raise the cap to fit planted sheep.
+- The sim farmer only learned enough to reach the ending (step C tunes it): it keeps the last sheep of each rainbow colour, mates for
+  missing colours (and for the paints that mix into them), buys market sheep with those paints, keeps one rare fleece in the store from
+  index 4, queues one Signature knit, and enters the collection whenever its forecast is above zero. `GOLDLOG=1` prints the pieces at
+  each show of the last chapter. The oracle brain has no rainbow chances, so it mates blind to the rainbow.
+- Step B blind baseline for step C (seeds 1-20, 60 seasons, `SEEDS=20 PERSEED=1 npx vite-node packages/game/scripts/blind.ts`),
+  as median arrival season of each chapter against §10.1's target: Chapter 2 1 (target 1), Chapter 3 5 (5), Chapter 4 15 (11),
+  Chapter 5 19 (18), Chapter 6 43 (27; reached by 10 of 20). Golden Fleece won 1/20 (seed 3, season 51; target 80 % by 60, median 36).
+  First true blue median 13. First rare fleece shorn: 10/20 seeds, median 38 among them, 4 by season 27 (target median <= 27: missed).
+  The two walls: chapter 5 (10 seeds never shear a rare fleece: the screen and southern visitors are not enough for the blind farmer)
+  and chapter 6 (the rainbow: orange and yellow are the last colours, `GOLDLOG=1`). Money piles up (median 22 820 at the end).
 
 Follow-ups from Phase 7 step A (not started; decisions the owner may want a say in are marked ?):
 - ? Pōhutukawa counts as vivid red only in summer, and the show is in autumn, so in practice the rule only reaches colour orders settled
@@ -18,7 +51,7 @@ Follow-ups from Phase 7 step A (not started; decisions the owner may want a say 
   one the flock shows at that moment. Best of breed only joins the rotation when a breed has a purebred (75 %) sheep in the flock.
 - ? Craft class rule: the first of socks, felt, lopapeysa, rug (going round from the year's own) for which a pattern is known or an
   item is held. Socks are known from the woolshed's start, so socks come up often early.
-- ? 1st place in a craft class counts for the act-3 goal ("first place in a class"), so act 3 is easier than with one sheep class.
+- ? 1st place in a craft class counts for the first-place goal (now chapter 5, index 4), so it is easier than with one sheep class.
 - ? Rosette for a sheep only for 1st (as the fair); ribbons for an item 1st to 3rd (DESIGN-v3 §10.1 ch3 says "a ribbon (1st-3rd)",
   `stats.showPlaced` counts both). Prizes 30/15/8 in each class (so a show can pay 60).
 - ? Signature knit: body any wool (not carpet), the rare "band" is 0.1 kg taken from a rare-wool lot or stock in the shed; the "three
@@ -68,7 +101,7 @@ Follow-ups from Phase 6, fantasy wools (not started; decisions the user may want
   Plan: Phase 7 puts chapter 3 at about season 11; then open the screen and the southern visitors with it, re-run `blind.ts` (`CONTINUE=1` for the tail), and if
   it is still short raise the alleles to x2 first. The sim also never screens a visiting ram before hiring him (the screen works before the hire):
   worth fixing in `rareScreens` with the Phase 7 re-run. The numbers above are not comparable seed by seed (every change shifts the random draws).
-- ? The rare-gene screen opens at act 3 (`RARE_SCREEN_ACT`, with the vet); chapters (Phase 7) should replace that gate (DESIGN-v3 says ch3).
+- (Done in Phase 7 step B: the rare-gene screen opens with chapter index 3, "True blue", as DESIGN-v3 says; visitors from down south with index 4.)
 - Not done (Phase 7 and later; DESIGN-v3 §4 items Phase 6 left out): the steel "ting" in the bleat, the steel pot scrubber (sells to Sheryl for 1 coin) and
   steel gaiters (a second steel item), steel's Kea-proof durability star (needs the Kea, Phase 9), glow-worm's night items (the lantern cosy and the
   night-lambing beanie), and the second recipe for each wool (cloud beanie, pāua shimmer band, Christmas variants, storm hat; Phase 6 has one each).
@@ -203,6 +236,13 @@ existing saves), then implementation in phases, each probe-verified.
 - **Sheep redesign** (user, 2026-09-27): revisit sheep models after v3; the cute pass was "a good improvement".
 
 ## Done
+
+- v3 Phase 7 step B, six chapters and the Golden Fleece ending (DESIGN-v3 §10.1-10.2; CONTRACTS §16; see git log): `CHAPTERS`
+  replace the five acts (field still `state.act`, "Chapter N+1" on screen), goals per §10.1 with progress parts, the woolshed and the
+  other concepts re-gated to chapters, the Golden Fleece entered from the show panel with its forecast kept, judged after the two
+  classes, the first win ends the story (report card, ending panel, free play), old saves migrate, `?act=5&golden=1`, a six-stop
+  track, tutorial and codex text, the sim farmer plays through to the ending (untuned), `chapters.mjs` probe. Blind baseline in the
+  step B follow-ups above.
 
 - Software GL performance (30-11-2026; the full `npm run probe` passes again). Where a frame went was measured per subsystem
   (hide one kind, time `render` + a pixel read-back, on 4 CPUs) and the fixes keep the look: (1) with reduced motion the world draws

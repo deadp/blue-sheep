@@ -585,6 +585,16 @@ The blind farmer's target stays at least 80 % of seeds reaching the ending, now 
 seasons. v2 ch1 (blue) took a median of 10 seasons, so v3 reaches true blue by about 18, with
 the woolshed in between.
 
+*Phase 7 step B notes (30-11-2026; CONTRACTS §16, `docs/BACKLOG.md` lists the open choices with a ?):* built as above, with the
+chapter index 0–5 (ch0–ch5) kept in `state.act` and shown to the player as "Chapter 1" to "Chapter 6". Where the table is silent:
+the woolshed arrives with ch2 (not the old season-7 calendar date); the calendar concepts (§15.13) keep their dates; Icelandic stays the
+ch4 reward (§15 item 30); the Rare wool show class opens at ch4 (§10.3); wolves from ch3; flock caps 10, 10, 12, 14, 18, 24; chapter 2's
+orders count from the chapter's start, its items cumulatively; chapter 4's first place from the chapter's start. The Golden Fleece is
+entered from the show panel (the entry keeps the forecast shown then; the report and the ending panel quote it next to the result);
+the first win ends the story and free play follows ("Endless pastures"); there is no seventh chapter. Not built yet: the birds and
+zones the table lists (Phases 8 and 9), the ending scene in the valley (bunting, pavlova tent, Barry, birds on the rail: the ending
+is a panel), and §10.5's separate four-step woolshed tutorial (Old Tom's craft lesson arrives with ch2 instead).
+
 ### 10.2 The Golden Fleece (concrete)
 
 At any autumn A&P show from ch5, the **Supreme: Golden Fleece** class opens. You enter a

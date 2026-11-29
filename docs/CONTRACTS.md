@@ -23,16 +23,18 @@ Read `docs/DESIGN.md` first for intent; this file is the mechanics.
 
 ## 1. The finished game (scope of v1)
 
-Turn-based cozy breeding game. One season per "sleep". Story arc of five acts,
-then endless mode.
+Turn-based cozy breeding game. One season per "sleep". Story arc of six chapters (DESIGN-v3 §10.1; Phase 7 step B, §16),
+ending with the Golden Fleece, then free play ("Endless pastures"). The internal field is still `state.act` (core index 0–5,
+`ActNumber`, `CHAPTERS` in `config.ts`, alias `ACTS`); every player-facing label says "Chapter N+1".
 
-| Act | Hook / villager line | Goal to advance | Concepts that open during it (one at a time, see Pacing) |
-|-----|----------------------|-----------------|------------------|
-| 0 | "The old farm is yours. Let's see what the flock gives us." | First lambs born (any planned mating produces a lamb) | Forecast panel (icons only), notebook facts |
-| 1 | Surprise lamb → "Hidden colours! Breed me a **true blue** sheep." | A true blue lamb is born (family blue, intensity ≥ 0.6, not pale) | `cards`, `orders`, `vet`, `farm`, `dogs`, `cat` |
-| 2 | Wool buyer: "I pay for fineness." | Fulfil 3 wool/colour orders (any); up to 2 filled before act 2 count, so at least one is filled in act 2 (`ORDERS_CARRIED`) | `numbers` (percentages, range bars), `fair` |
-| 3 | Small inbred lambs → "Blood too close. Bring in fresh rams." | Win 1st place in any class at the A&P show (§15; it replaced the village fair) | `tree`, `visitor`; flock cap 16 |
-| 4 | "Found your own breed." | Registry: ≥6 living blue sheep, flock mean fineness ≤ 24 µm, mean inbreeding of those six < 0.125 | Ending screen, endless mode, flock cap 24 |
+| Index | Chapter (speaker: line) | Goal to advance | Concepts that open during it (one at a time, see Pacing) | Cap |
+|-----|----------------------|-----------------|------------------|-----|
+| 0 | The old farm (Old Tom: "The farm's yours, love. Let's see what the flock gives us.") | First lambs born (in the tutorial: the third lambing) | Forecast panel (icons only), notebook facts | 10 |
+| 1 | Hidden colours (Old Tom: "White on top, colour underneath!") | A farm-bred lamb showing a colour at I ≥ `CH1_COLOUR_I` 0.3, and wool sold from `CH1_SHEARINGS` 3 shearings (`stats.clipsSold`) | `cards`, `orders`, `vet`, `farm`, `dogs`, `cat` (the calendar) | 10 |
+| 2 | The woolshed (Aunty Mere: "Wool's worth more with a bit of mahi in it.") | `CH2_ITEM_KINDS` 5 different items sold (`stats.itemsSold` keys) and `CH2_ORDERS` 2 orders filled since the chapter began | `craft` | 12 |
+| 3 | True blue (Old Tom: "Now, a blue one. That'd turn heads at the show.") | A true-blue sheep (one bred, or one in the flock) and a ribbon (1st–3rd, `stats.showPlaced`) at the A&P show | `numbers`, `fair`; Merino and Drysdale at the market, the table loom, the rare-gene screen, wolves | 14 |
+| 4 | Fresh blood and rare wool (Barry: "Reckon you'll never beat my Romneys.") | A rare-wool fleece shorn (`stats.firstFantasyFleece`) and a first place in any show class since the chapter began | `tree`, `visitor` (with the southern visitors); Icelandic at the market, the long meadow, the floor loom, the Rare wool show class | 18 |
+| 5 | The Golden Fleece (the show committee's letter) | Win the Supreme: Golden Fleece (§16): the ending, then free play | the Signature knit pattern, the Golden Fleece class | 24 |
 
 **Start (every farm, tutorial or not; `newGame(seed)`, `addStarterPair`):** one white adult ewe and one
 white adult ram, `START_MONEY` (50) coins, an empty act-0 `unlocks`, and a first-year market of one ewe and
@@ -58,15 +60,16 @@ Autumn (10; Mog, mice). Undated: `cards` with the first discovery card (in the t
 `orders` the moment the tutorial ends or is skipped (`tutorialOver(state)`, called by the controller: the
 concept, the first letter (it asks for horns) and the orders lesson arrive mid-season, in Year 1), with the
 first season of a game without a tutorial, or by `ORDERS_BY` (Year 2 Summer) if a tutorial is never
-finished; `numbers`, `fair` (act 2; first fair the autumn after it opens), `tree`, `visitor` (act 3). Rules:
+finished; chapter concepts: `craft` (index 2, the woolshed; it was dated at season 7 before Phase 7 step B), `numbers`,
+`fair` (index 3; first show the autumn after it opens), `tree`, `visitor` (index 4). Rules:
 at most one concept a season; a dated concept always takes its own season (the earliest due first); an
 undated one arrives in the first free season once ready, never in a dated season, in the order `cards`,
-`orders`, `numbers`, `fair`, `tree`, `visitor`. Nothing waits for the previous concept to be used any more
+`orders`, `craft`, `numbers`, `fair`, `tree`, `visitor`. Nothing waits for the previous concept to be used any more
 (`PACE_WAIT` is gone). Foxes and wolves need `dogs` (so no fox before dogs are on sale), mice need `cat`.
 `nextDated(state)` gives the next dated concept for the board ("🗓 Old Tom says the vet's hut opens in …",
 shown two seasons ahead). `state.paced` records the season each arrived (optional; older saves treat
 existing unlocks as long since arrived). `enterAct(state,
-act, baseline, { grant: true })` opens everything up to that act at once and is used only by the debug
+act, baseline, { grant: true })` opens everything up to that chapter at once and is used only by the debug
 fast-forward (`?act=N`) and test fixtures. Improvements carry `UpgradeDef.unlock`; `upgradeOffered(state,
 id)`; the market lists only offered ones. `eventPool(state)`: none before `farm`, fox only with `dogs`,
 wolf with `dogs` from `WOLF_MIN_ACT`. Mice only with `cat`. Orders: the board shows at most
@@ -96,10 +99,11 @@ Other systems (all pure TS in `packages/game/src/core`, all tested):
   Reward coins + reputation. Failing costs reputation. Accepting is a decision
   with a forecast: probability of fulfilling from the current flock + planned
   matings (Monte Carlo over knowledge-limited forecasts, seeded).
-- **A&P show** (replaced the fair; see §15): every autumn (season % 4 === 2) from act 2, two classes (one sheep, one
-  craft). Forecast: entry vs expected field (field quality grows with year). Placings 1–3 pay coins; 1st in any class
-  counts for act 3; a winning sheep gets a rosette, a placed item a ribbon.
-- **Visiting ram**: each spring from act 3 a ram is offered for hire for that
+- **A&P show** (replaced the fair; see §15): every autumn (season % 4 === 2) from chapter index 3, two classes (one sheep,
+  one craft), and from index 5 the Supreme: Golden Fleece (§16). Forecast: entry vs expected field (field quality grows with
+  year). Placings 1–3 pay coins and count for index 3's ribbon; 1st in any class counts for index 4; a winning sheep gets a
+  rosette, a placed item a ribbon.
+- **Visiting ram**: each spring from chapter index 4 a ram is offered for hire for that
   season only. No pedigree, nothing known → forecast bands wide. Hire fee.
 - **Vet**: pay to test one sheep for one locus (A, B, D, S, P). Sets
   `sheep.tested[locus]`. Forecast for the decision: how much the test would
@@ -109,7 +113,7 @@ Other systems (all pure TS in `packages/game/src/core`, all tested):
   (one lamb lost unless the flock has an adult with boldness ≥ 7 or a dog sees
   it off; the `barn` improvement stops hard-winter illness), `woolBoom`
   (one colour's wool price ×2 next season, announced in advance so it is a
-  decision), and from act 2 (`WOLF_MIN_ACT`, core index) `wolf` (like the fox,
+  decision), and from chapter index 3 (`WOLF_MIN_ACT`) `wolf` (like the fox,
   but a bold sheep doesn't help and only a strong dog does). Predators
   (`core/events.ts`): every owned dog keeps watch, strongest first; each sees the
   predator off with its `DOG_GUARD` chance × `petEffort` (0.9 → 1 with fondness);
@@ -153,15 +157,15 @@ Other systems (all pure TS in `packages/game/src/core`, all tested):
   shown with `forecastUpgrade(state, id).text` (what it would change for this
   farm) before the Buy button. `paddock` (+4 flock cap), `barn` (nobody falls
   ill in a hard winter), `shearing` (wool ×1.25; the report shows
-  `SeasonReport.shedBonus`), `meadow` (+6 cap, act 3+, needs `paddock`), and the
+  `SeasonReport.shedBonus`), `meadow` (+6 cap, chapter index 4+, needs `paddock`), and the
   animals (`PetId`, shown first as "Dogs and a cat"):
 
   | id | name | price | from | fox | wolf | eats/season |
   |----|------|-------|------|-----|------|-------------|
-  | `terrier` | Pip, a yappy terrier | 40 | act 1 | 0.5 | 0 | 1 |
-  | `collie` | Bess, a border collie | 90 | act 1 | 0.9 | 0.3 | 2 |
-  | `maremma` | Samson, a Maremma guardian dog | 180 | act 3 (core 2) | 0.95 | 0.9 | 3 |
-  | `cat` | Mog, a farm cat | 45 | act 2 (core 1) | — | — | 1 |
+  | `terrier` | Pip, a yappy terrier | 40 | with `dogs` | 0.5 | 0 | 1 |
+  | `collie` | Bess, a border collie | 90 | with `dogs` | 0.9 | 0.3 | 2 |
+  | `maremma` | Samson, a Maremma guardian dog | 180 | chapter 4 (index 3) | 0.95 | 0.9 | 3 |
+  | `cat` | Mog, a farm cat | 45 | with `cat`, index 1+ | — | — | 1 |
 
   Dogs join (each one bought keeps watch with the others). Their market cards show
   `forecastUpgrade(state, id).risk` = the odds a fox / a wolf gets a lamb, now and
@@ -169,7 +173,7 @@ Other systems (all pure TS in `packages/game/src/core`, all tested):
   (coins a mouse season costs now and with the cat). Pet food (`PET_FEED`) is on
   the feed bill. Stored in `state.upgrades: UpgradeId[]`
   (optional; saves without it load as `[]`; an old save's `"dog"` loads as `"collie"`). Cap bonuses stack on top of each
-  act's cap. `buyUpgrade(state, id)` throws a player-readable message when
+  chapter's cap. `buyUpgrade(state, id)` throws a player-readable message when
   already owned, too early, missing its prerequisite, or unaffordable.
 - **Discovery cards**: everything learned about one sheep in one update is a
   single card (`Discovery.loci` lists every locus on it; `locus` is the first).
@@ -307,12 +311,13 @@ export function factsFor(state, sheepId): Fact[];
 export function familyTree(state, sheepId): { ancestors: ..., descendants: ... };
 
 // progression
-export function currentAct(state): ActInfo;    // { act, title, goalText, progressText, progress: 0..1 }
-export function isEnding(state): boolean;      // act 4 goal reached and ending not yet shown
+export function currentAct(state): ActInfo;    // { act (chapter index), title, line, who, goalText, progressText, progress: 0..1, endless }
+export function chapterLabel(info): string;    // "Chapter 3 · The woolshed" (or "Endless pastures")
+export function isEnding(state): boolean;      // the Golden Fleece won and the ending not yet shown
 export interface SeasonReport {
   season: number; lambs: Sheep[]; income: number; feed: number; deaths: Sheep[];
   discoveries: Discovery[]; orderResults: {...}[]; showResults: FairResult[];
-  event: {...} | null; actAdvanced: ActInfo | null; messages: string[];
+  event: {...} | null; actAdvanced: ActInfo | null; golden?: GoldenResult | null; endingReached: boolean; messages: string[];
   forecastsSeen: Record<eweId, CrossForecast>;   // what the player saw, so the report can show reveal vs forecast
 }
 ```
@@ -577,7 +582,7 @@ Every screen is built from one small system; new v3 screens must use it too.
 ### 5.2 HUD, overlay and panels
 
 HUD (`hudHtml`): top-left pom-pom badges for the season (icon, name, year), coins and flock `n/cap`; the
-act goal as a felt tag (`button.pill.goal`, `data-open="board"`, with a five-knot `actTrack(state, true)`;
+chapter goal as a felt tag (`button.pill.goal`, `data-open="board"`, with a six-knot `actTrack(state, true)`;
 it tracks the tutorial until the goal step); bottom-right a **bag** (`data-tray`) and a big **Next season**
 (`data-sleep`, badge = planned matings). The bag opens a felt **tray** of the farm places that have
 arrived (board, letters, market, vet, show, codex, help, settings; `#hud [data-open=<panel>]`, the letters
@@ -603,7 +608,7 @@ Panels (all fewer words, facts as icons, details behind `more`):
   for the chosen goal (blue odds, what you'd learn, or wool), inbreeding warnings, one commit button
   (Plan / Switch / Cancel, or Hire for a visitor). `more`: the colour key (% with numbers), range bars or
   the wool hint, kinship, the learn meter.
-- **report**: season heading; act / new-concept (`[data-unlocked]`) / first blue / ending banners; each
+- **report**: season heading; chapter (`[data-chapter]`, with the speaker) / new-concept (`[data-unlocked]`) / first blue / ending (`[data-ending]`) banners; each
   mating's "You expected" row next to the born lambs (flip cards); up to four discovery cards; money
   tiles (wool, feed, coins now) and one line per event with an icon (`li.fond`, `li.ev-mice`,
   `li.ev-wolf`, `li.ev-fox`, …); **Back to the farm** (`.row [data-close].primary`).
@@ -613,9 +618,9 @@ Panels (all fewer words, facts as icons, details behind `more`):
 - **vet**: sheep chips (`.chips`), one learn legend, a row per hidden trait (what you know, compact learn
   meter, Test). **show** (the A&P show, §15; it replaced the fair): banner (`.fair-banner`: date, prizes), one
   `section[data-show-class=sheep|craft]` per class (label, what the judge wants, entry, the three best entrants with Win and
-  Top-3 meters, the rest behind `more`), the Golden Fleece checklist (`[data-golden]`, from act 4) and past shows behind `more`. **letters** (`orders`): each letter
+  Top-3 meters, the rest behind `more`), the Golden Fleece checklist, forecast and entry (`[data-golden]`, from chapter index 5; §16) and past shows behind `more`. **letters** (`orders`): each letter
   as a quote with reward, reputation and due tags and a compact odds meter, Accept/Decline; promised
-  ones below. **board**: act track and goal, planned pairs (cancel), promised orders with the reputation
+  ones below. **board**: chapter track and goal, planned pairs (cancel), promised orders with the reputation
   stars, coming up, your animals; the diary behind `more`. **codex**: idea cards (first sentence, "Read
   more"; the Punnet card draws the square), discovery slots, the cards behind `more`. **tree**: the
   stitched family tree. **title**, **help**, **settings**, **ending**: short, iconised.
@@ -639,7 +644,7 @@ Presentation rules: forecast litters draw ten lamb portraits from `view.lambArt`
 `WorldView.portrait` of a synthetic lamb), felt blobs without it. Range bars have an axis in words,
 parents' portrait pins, flock and expected-lamb markers and an explained band. The report flips each born
 lamb card next to the forecast it matched. The family tree is an SVG-connected tree with portrait nodes.
-`actTrack` draws the five acts (embroidered milestones) on the board and five knots in the HUD.
+`actTrack` draws the six chapters (embroidered milestones: house, eye, yarn, heart, ram, sparkle) on the board and six knots in the HUD.
 
 Panels: `titleHtml`, `helpHtml`, `sheepCardHtml`, `animalCardHtml`, `forecastPanelHtml`, `boardHtml`,
 `ordersHtml`, `marketHtml`, `vetHtml`, `showHtml` (§15), `codexHtml`, `treeHtml`, `reportHtml`, `endingHtml`,
@@ -659,7 +664,10 @@ discovery/concept cards.
   `?seed=N` new game with seed (ignores save, does not overwrite it until the
   player acts), `?tutorial=1` a new tutorial game (with `?seed=N` if given; not saved until the player
   acts; `?tutorial=0` or no param keeps the normal start), `?panel=<name>` open a panel on boot, `?act=N` new game
-  fast-forwarded to act N with a fixture flock (debug), `&rare=<id>[,<id>…]|all` (with `?act=N`, debug: a grown sheep that
+  fast-forwarded to chapter index N (0–5, the design's ch0–ch5, "Chapter N+1" on screen; larger values give the last chapter) with
+  a fixture flock (debug; `fastForward(seed, act, rare, golden)` in `src/debug.ts`), `&golden=1` (with `?act=5`: one show away from
+  the Golden Fleece: a rainbow, a Signature knit and, unless `rare=` names others, a steel sheep with its fleece in the store; coins
+  for the feed and no accepted colour order that could take a rainbow sheep), `&rare=<id>[,<id>…]|all` (with `?act=N`, debug: a grown sheep that
   shows that rare wool — `steel` `cloud` `glow` `paua` `pohutukawa` `southerly` — its carrier parents on record, and one of
   its fleeces in the store; §14), `?nomotion=1` disable
   animation (the world then draws a frame only when something changes, see `settled()` below), `?fresh=1` clear save, `?lite=1` the cheaper world (no shadows, fewer tufts and wool locks, pixel
@@ -825,14 +833,14 @@ Exit code non-zero on any failure; prints a one-screen summary. Artifacts in
 - Readiness: `document.body.dataset.ready = "1"` after the first rendered frame;
   `document.body.dataset.panel` mirrors the open panel name or `""`.
 - Panel names the probe deep-links: title, help, sheep, animal, forecast, board, market,
-  settings, report (any act); orders, vet, codex (act ≥ 1); show (act ≥ 2; `?panel=fair` still works);
-  tree (act ≥ 3); ending (act 4 via `?act=4`). `?act=N` grants every concept up to act N at once
+  settings, report (any chapter); orders, vet, codex (index ≥ 1); woolshed (index ≥ 2); show (index ≥ 3; `?panel=fair` still works);
+  tree (index ≥ 4); ending (index 5 via `?act=5`). `?act=N` grants every concept up to chapter index N at once
   (`enterAct(…, { grant: true })`); a normal game opens them one at a time (Pacing, §1).
 - Chrome needs `--enable-unsafe-swiftshader` (already in the probe harness).
-- Act numbering: `state.act` and `?act=N` use the core index 0–4. Every player-facing
-  label (HUD goal pill, board goal card, report act banner) shows it 1-based, so core
-  act 1 reads "Act 2 · Hidden colours". `?act=N` plays a few greedy seasons from
-  `newGame(seed)` and enters each act on the way (`src/debug.ts`), so the panels have
+- Chapter numbering: `state.act` and `?act=N` use the core index 0–5. Every player-facing
+  label (HUD goal pill, board goal card, report chapter banner, track) shows it 1-based, so core
+  index 1 reads "Chapter 2 · Hidden colours". `?act=N` plays a few greedy seasons from
+  `newGame(seed)` and enters each chapter on the way (`src/debug.ts`), so the panels have
   lambs, pedigree, orders and show history to show.
 - The farmhouse and the shed hotspots both open the board (planned matings + Sleep);
   the HUD Sleep button sleeps directly. Mailbox → orders, fairground → show, vet → vet,
@@ -1099,8 +1107,7 @@ with confidence dots; percentages only behind the `numbers` unlock; no genotype 
   over the records; pāua scaled by the chance the lamb's lustre reaches 5); only wools with p >= 1 % (`RARE_SHOWN_P`) or hi >= 4 %, so an ordinary cross has no rare line. The forecast panel shows one
   `.rare-line[data-rare-chance=<id>]` per wool (at most two) with a small band graphic; wide bands say "the records leave it open".
 - **Vet screen** (`core/vet.ts`): `vetScreen(state, id)` / `{type:"screen", id}` / `data-screen=<id>`: all six genes of one sheep (or the visiting ram) for
-  `RARE_SCREEN_FEE` = 20 coins, from act 3 with the vet open (`screenOpen`). **Open item:** DESIGN-v3 says the screen opens with chapter 3; chapters
-  do not exist until Phase 7, so `RARE_SCREEN_ACT` = 3 is a stand-in for ch3 and Phase 7 should replace the act gate. `forecastScreen` returns
+  `RARE_SCREEN_FEE` = 20 coins, from chapter index 3 ("True blue", the design's ch3; `RARE_SCREEN_ACT`) with the vet open (`screenOpen`). `forecastScreen` returns
   `{gainBits, entropyBits, text, genes}`: gainBits is the expected bits (the sum over untested genes of the posterior marginal's entropy: a screen
   settles each gene completely, so it equals the entropy removed, which `rare.test.ts` checks against a real screen) and is <= 6 log2 3. The vet panel's rare row (`[data-test-row=rare]`) shows the sentence
   (`[data-screen-forecast]`), a learn meter and the button; after the screen it shows `[data-screen-expected]` ("Before the screen: ...", the forecast sentence the player saw, kept in `View.screened[sheepId]` by the controller) above one `[data-rare-fact=<locus>]` line per gene (a gene with no copy reads "none").
@@ -1130,7 +1137,7 @@ with confidence dots; percentages only behind the `numbers` unlock; no genotype 
 
 ## 15. The A&P show, item orders, the Signature knit, the Golden Fleece (DESIGN-v3 Phase 7, step A)
 
-Step A of three: new systems on the existing five-act ladder (`ACTS`, act goals and the registry ending are unchanged). Step B swaps
+Step A of three: new systems on the then five-act ladder (step B, §16, has since replaced it; the act numbers below are step A's). Step B swaps
 the ladder for the six chapters (§10.1) and makes the Golden Fleece the ending; step C tunes the sim farmer and balance.
 
 - **Names.** The village fair is the **A&P show** everywhere the player reads (panels, lessons, Old Tom, logs, HUD "Show"). Internal
@@ -1200,6 +1207,53 @@ the ladder for the six chapters (§10.1) and makes the Golden Fleece the ending;
 - **Probe hooks** (not contract): `__game.debug.giveItem(kind, q)` and `__game.debug.itemOrder(kind, count, stars)`.
 - **Probe** `show.mjs`: `?panel=fair` opens the show; exactly two classes (sheep, craft) in state and panel; a sheep and an item entered
   by real clicks; sleeping to the show gives two result cards quoting the forecasts seen; a placed item's price is 1.2× its twin's (±1
-  coin); an accepted item order fills from stock at the next turn; `?act=4&rare=steel&golden=1` shows three ticks and six swatches,
+  coin); an accepted item order fills from stock at the next turn; `?act=5&rare=steel&golden=1` (step B) shows three ticks and six swatches,
   selling a rainbow colour's only sheep two. `play.mjs` asserts a show season judges exactly two classes with `seen` on entries, and
   ≤ 3/2 orders; `panels.mjs` has `show` and `show-golden`. Tests: `show.test.ts`, `golden.test.ts`, `orders.test.ts`, `craft.test.ts`.
+
+## 16. Six chapters and the Golden Fleece ending (DESIGN-v3 Phase 7, step B)
+
+- **Chapters (`core/acts.ts`, `config.ts` `CHAPTERS`).** The table in §1. The field keeps its name `state.act` (no churn in saves,
+  probes and the world), typed `ActNumber` 0–5; `LAST_CHAPTER` 5; `ACTS` is an alias of `CHAPTERS`. `ActInfo` gains `who` (the speaker);
+  `chapterLabel(info)`. Goals are AND of parts, progress the mean of the parts (`progressText` joins them). Counters: `colourLamb`,
+  `shearingsSold` (woolstore), `itemKindsSold`, `chapterOrders` (orders since `actStart`), `chapterFirsts` (first places since
+  `actStart`), `hasTrueBlue`. At most one chapter a season; the season a chapter begins counts toward it (the baseline, as before).
+- **Gates (core index):** woolshed `craft` concept 2 (pacing, no longer dated); `numbers`, `fair` 3; `tree`, `visitor` 4; Merino and
+  Drysdale stock 3, Icelandic 4 (`ICELANDIC_ACT`); rare-gene screen 3 (`RARE_SCREEN_ACT`); Rare wool show class 4 (`RARE_CLASS_ACT`);
+  Signature knit 5 (`SIGNATURE_ACT`); Golden Fleece class 5 (`GOLDEN_ACT`); wolves 3 (`WOLF_MIN_ACT`); upgrades `minAct`: maremma,
+  millShare, wheel2, knitHall, tableLoom, press 3; meadow, floorLoom 4. Colour-order asks keep their old numbers. "Available from
+  Chapter N" in the market.
+- **The Golden Fleece entry (`core/golden.ts`).** `enterGolden(state, on)` (action `{type:"enterGolden", on}`, click `[data-entergolden=1|0]`)
+  needs `goldenOpen` (index ≥ 5 and the show open); it stores `state.fair.golden = { season, seen: {p, text} }` — the forecast shown at
+  that moment. `scheduleShow` clears it (one show). On show day the sim takes the entry before `judgeShow` and calls
+  `judgeGolden(state, entry)` right after it: `SeasonReport.golden: GoldenResult { season, met, pieces, rainbow, rare, knit, seen
+  {p, text, season}, text }` (null when nothing was entered). No rng. The first win sets `state.ending = { shown: false, season, golden }`
+  and `SeasonReport.endingReached`; later wins only report. The show panel: `[data-golden][data-entered]`, the entry control
+  `[data-golden-entry]` ("Enter the collection" / "Entered" + Withdraw), and once entered `[data-golden-entered]` quoting the forecast
+  seen. The report's show block adds `.golden-result[data-golden-result][data-met]` with `[data-golden-seen]` ("When you entered (…) the
+  forecast said: …") and `[data-golden-piece-result]` per piece, and the `[data-ending]` banner. Closing that report opens the `ending`
+  panel (`[data-ending-golden]`, the same quote). "Keep farming": free play — `currentAct().endless`, title "Endless pastures", the
+  chapter stays 5, no second ending.
+- **Saves.** `state.story: 2` marks the chapter ladder. A save without it (the five-act ladder) migrates on load (`migrateStory`): each old
+  act becomes the chapter index at the same place (0→0, 1→1, 2→2, 3→3, 4→4), unlocks and counters kept, cap at least the chapter's; the
+  old registry ending is cleared (a log line says the story goes on to the Golden Fleece). Non-numeric or out-of-range acts clamp; a
+  missing `actStart` is rebuilt; it never throws.
+- **Fixtures.** `fastForward(seed, act, rare?, golden?)` (`src/debug.ts`): the chapter extras moved with the chapters (a show entry at
+  index 3, a visiting ram hired at index 4). UI fixtures (`ui/fixtures.ts`) keep their names: `act2` is index 3, `act3` index 4, `act4`
+  index 5 with a won Golden Fleece (`ending.golden`).
+- **Tutorial and lessons.** The tutorial's goal step names the Golden Fleece as the long dream and true blue as a milestone; the tutorial
+  probe expects chapter 2's goal in the HUD after it. The codex's last concept is "A rainbow flock" (index 5). The craft lesson arrives
+  with the woolshed concept (index 2).
+- **Removed:** `registryStatus`, `checkEnding`, `act2Orders`, `REGISTRY_*`, `ORDERS_FOR_ACT2`, `ORDERS_CARRIED`.
+- **Sim farmer (`scripts/policy.ts`).** Phases by chapter (`phase`): hunting true blue, a ribbon, rare wool, then the rainbow (keeps the
+  last sheep of each rainbow colour, mates for missing ones, buys a market sheep that shows one), one rare fleece kept in the store from
+  index 4, a Signature knit queued from the best-forecast wool at index 5, the collection entered whenever its forecast is above zero;
+  in chapter index 2 the benches prefer item kinds not yet sold. Untuned (step C).
+- **Probe** `chapters.mjs` (in `npm run probe`, after `show`): six stops in the HUD and on the board ("Chapter 6 · The Golden Fleece");
+  at `?act=4` no Golden Fleece class and the entry refused; at `?act=2` no rare-gene screen, at `?act=3` one; on `?act=5&golden=1` the
+  collection entered by a real click keeps the forecast shown; Next season (HUD) never ends the game before show day; on show day the
+  report's Golden Fleece card (won) quotes the forecast seen, `state.ending` is set that season, closing the report opens the ending panel
+  with the same quote; "Keep farming" gives the endless HUD goal and a further season sleeps with no second ending. Shots:
+  chapters-board, golden-entry, golden-entered, golden-report, ending, endless-hud, gate-show-ch5, gate-vet-ch3. `panels.mjs`: show at
+  `act=3`, show-golden at `act=5`, tree at `act=4`, ending at `act=5`. `lessons.mjs` stages the woolshed by setting index 2 after the
+  farm improvements (it arrives in Year 2 Winter, the first free season) and the other chapter concepts at 3 and 4.
