@@ -85,11 +85,12 @@ export const fleece = {
       await g.page.evaluate(([x, z]) => /** @type {any} */ (window).__game.debug.camera(x, z, 11), [p.x, p.z]);
       await g.page.waitForTimeout(700);
       ctx.artifact(await g.screenshot(`fleece-${st}-world`));
-      const fps = await g.page.evaluate(() => new Promise((res) => {
+      // (nomotion draws only on change: re-aim the camera every tick so each frame is a real draw)
+      const fps = await g.page.evaluate(([x, z]) => new Promise((res) => {
         let n = 0; const t0 = performance.now();
-        const tick = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(tick); else res((n / (performance.now() - t0)) * 1000); };
+        const tick = () => { n++; /** @type {any} */ (window).__game.debug.camera(x, z, 11); if (performance.now() - t0 < 2000) requestAnimationFrame(tick); else res((n / (performance.now() - t0)) * 1000); };
         requestAnimationFrame(tick);
-      }));
+      }), [p.x, p.z]);
       p = await paddock(g);
       const day = f("glow").emissive;
       // the glow-worm sheep up close at night
