@@ -14,7 +14,7 @@ function newGame(seed: number): GameState {
 
 function atWinter(seed: number, kind: EventKind, upgrade: "collie" | "maremma" | "barn"): GameState {
   const g = newGame(seed);
-  enterAct(g, upgrade === "maremma" ? 2 : 1, undefined, { grant: true });
+  enterAct(g, upgrade === "maremma" ? 3 : 1, undefined, { grant: true });
   g.money = 500;
   buyUpgrade(g, upgrade);
   g.season = 3;
@@ -33,13 +33,13 @@ describe("farm improvements", () => {
     expect(deserialize(serialize(g)).upgrades).toEqual(["collie"]);
   });
 
-  it("refuse without enough coins, before their act, or without the prerequisite", () => {
+  it("refuse without enough coins, before their chapter, or without the prerequisite", () => {
     const g = newGame(201);
     g.money = 10;
     expect(() => buyUpgrade(g, "paddock")).toThrow(/coins/);
     g.money = 1000;
-    expect(upgradeBlocked(g, "shearing")).toMatch(/Act 2/);
-    enterAct(g, 3, undefined, { grant: true });
+    expect(upgradeBlocked(g, "shearing")).toMatch(/Chapter 2/);
+    enterAct(g, 4, undefined, { grant: true }); // the long meadow is on offer from chapter index 4
     expect(upgradeBlocked(g, "meadow")).toMatch(/paddock/);
     buyUpgrade(g, "paddock");
     expect(upgradeBlocked(g, "meadow")).toBeNull();
@@ -54,15 +54,15 @@ describe("farm improvements", () => {
     expect(hasUpgrade(back, "barn")).toBe(false);
   });
 
-  it("the far paddock adds room now and keeps it through later acts", () => {
+  it("the far paddock adds room now and keeps it through later chapters", () => {
     const g = newGame(203);
     g.money = 500;
     const cap = g.flockCap;
     expect(forecastUpgrade(g, "paddock").text).toContain(`${cap + 4}`);
     buyUpgrade(g, "paddock");
     expect(g.flockCap).toBe(cap + 4);
-    enterAct(g, 3, undefined, { grant: true });
-    expect(g.flockCap).toBe(16 + 4);
+    enterAct(g, 4, undefined, { grant: true });
+    expect(g.flockCap).toBe(18 + 4);
   });
 
   it("a devoted Maremma sees the fox off", () => {

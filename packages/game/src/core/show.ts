@@ -4,8 +4,8 @@
  * there are two classes: one sheep class and one craft class.
  *
  * - Sheep classes rotate by year over the ones the farm can enter: Best coloured sheep (a named colour family), Finest fleece,
- *   Best longwool (staple and lustre), Best of breed (a named breed, purebred 75 % or more) and Rare wool (from act
- *   RARE_CLASS_ACT, the rare-gene screen's gate; chapters re-gate it).
+ *   Best longwool (staple and lustre), Best of breed (a named breed, purebred 75 % or more) and Rare wool (from chapter index
+ *   RARE_CLASS_ACT, "Fresh blood and rare wool").
  * - Craft classes rotate by year over socks, felt, lopapeysa and rug. The class must be within reach: the first class in the
  *   rotation, starting at this year's, for which the farm knows a pattern or holds a finished item (socks are the woolshed's
  *   first pattern, so once the woolshed is open there always is one). With the woolshed shut the year's own class stands
@@ -76,7 +76,7 @@ export function craftClassReachable(state: GameState, id: CraftClassId): boolean
 /**
  * The two classes of the show in `season` (an autumn), as the farm stands now. Deterministic: sheep class = the classes the farm
  * can take part in (colour always, naming a family the flock shows if any, else the year's family; fine and longwool always;
- * breed when a breed has purebred sheep in the flock; rare from act RARE_CLASS_ACT) indexed by the year. Craft class = the first
+ * breed when a breed has purebred sheep in the flock; rare from chapter index RARE_CLASS_ACT) indexed by the year. Craft class = the first
  * reachable class going round the rotation from the year's own (or the year's own when none is).
  */
 export function showClassesFor(state: GameState, season: number): ShowClass[] {
@@ -100,7 +100,7 @@ export function showClassesFor(state: GameState, season: number): ShowClass[] {
 /** Set the next show's date (the first autumn at or after `from`) and its classes; entries are cleared. */
 export function scheduleShow(state: GameState, from: number): void {
   const next = nextShowSeason(from);
-  state.fair = { nextSeason: next, classes: showClassesFor(state, next), entry: null, item: null, history: state.fair?.history ?? [] };
+  state.fair = { nextSeason: next, classes: showClassesFor(state, next), entry: null, item: null, golden: null, history: state.fair?.history ?? [] };
 }
 
 /** This year's classes. Pure: an older save without them gets them worked out from the farm as it stands (the season turn then stores them). */

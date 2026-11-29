@@ -187,14 +187,14 @@ describe("dogs and predators", () => {
     expect(r.event!.kind).toBe("wolf");
     expect(r.event!.saved).toBe(false);
     expect(g.flock).not.toContain(lamb.id);
-    // wolves are never announced before WOLF_MIN_ACT
+    // wolves are never announced before WOLF_MIN_ACT (chapter index 3)
     const early = newGame(314);
-    enterAct(early, 1, undefined, { grant: true });
+    enterAct(early, 2, undefined, { grant: true });
     const rng = createRng(5);
     const kinds = new Set<string>();
     for (let i = 0; i < 200; i++) { early.season = 2; kinds.add(announceEvent(early, rng)!.kind); }
     expect(kinds.has("wolf")).toBe(false);
-    enterAct(early, 2, undefined, { grant: true });
+    enterAct(early, 3, undefined, { grant: true });
     for (let i = 0; i < 200; i++) { early.season = 2; kinds.add(announceEvent(early, rng)!.kind); }
     expect(kinds.has("wolf")).toBe(true);
   });
@@ -204,7 +204,7 @@ describe("upkeep", () => {
   it("the dogs and the cat eat too: their food is on the feed bill", () => {
     const run = (pets: string[]) => {
       const g = newGame(330);
-      enterAct(g, 2, undefined, { grant: true });
+      enterAct(g, 3, undefined, { grant: true }); // the Maremma is on sale from chapter index 3
       g.money = 1000;
       for (const p of pets) buyUpgrade(g, p);
       g.mice = null;

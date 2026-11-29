@@ -11,7 +11,7 @@ import { GENOTYPE_RE } from "./testkit.js";
 
 function showGame(seed: number): GameState {
   const g = newGame(seed);
-  enterAct(g, 2, undefined, { grant: true });
+  enterAct(g, 3, undefined, { grant: true }); // the show opens with chapter index 3
   return g;
 }
 

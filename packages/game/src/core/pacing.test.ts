@@ -20,9 +20,9 @@ function run(g: GameState, seasons: number, each?: (g: GameState) => void): { se
 
 describe("pacing: a calendar, one new concept a season", () => {
   it("the order and the dates are fixed", () => {
-    expect(PACING.map((p) => p.id)).toEqual(["cards", "orders", "vet", "craft", "farm", "dogs", "cat", "numbers", "fair", "tree", "visitor"]);
-    // Year 2 Spring, Year 2 Autumn, Year 3 Spring, Year 3 Autumn (season 0 = Year 1 Spring).
-    expect(CALENDAR).toEqual({ vet: 4, craft: 7, farm: 6, dogs: 8, cat: 10 });
+    expect(PACING.map((p) => p.id)).toEqual(["cards", "orders", "vet", "farm", "dogs", "cat", "craft", "numbers", "fair", "tree", "visitor"]);
+    // Year 2 Spring, Year 2 Autumn, Year 3 Spring, Year 3 Autumn (season 0 = Year 1 Spring). The woolshed comes with its chapter.
+    expect(CALENDAR).toEqual({ vet: 4, farm: 6, dogs: 8, cat: 10 });
   });
 
   it("each dated concept arrives exactly on its season, letters in year 1, never two at once", () => {
@@ -45,7 +45,10 @@ describe("pacing: a calendar, one new concept a season", () => {
     expect(tutorialOver(g)).toBe("orders");
     expect(g.season).toBe(0);
     const got = run(g, 11);
-    expect(got.map((x) => `${x.id}@${x.season}`)).toEqual(expect.arrayContaining(["vet@4", "craft@7", "farm@6", "dogs@8", "cat@10"]));
+    expect(got.map((x) => `${x.id}@${x.season}`)).toEqual(expect.arrayContaining(["vet@4", "farm@6", "dogs@8", "cat@10"]));
+    // The woolshed came with its chapter (index 2), in a free season.
+    const craft = got.find((x) => x.id === "craft");
+    if (craft) expect(Object.values(CALENDAR)).not.toContain(craft.season);
   });
 
   it("letters never come during the tutorial; they come when it ends, or by Year 2 Summer if it never does", () => {
@@ -74,12 +77,16 @@ describe("pacing: a calendar, one new concept a season", () => {
     }
   });
 
-  it("act concepts queue behind the calendar: never in a dated season, never two at once", () => {
+  it("chapter concepts queue behind the calendar: never in a dated season, never two at once", () => {
     const g = newGame(51);
     grantUnlock(g, "cards");
     grantUnlock(g, "orders");
-    g.season = 3;
+    g.season = 2;
     g.act = 2;
+    expect(nextUnlock(g)).toBe("craft"); // season 2 is free; the woolshed comes with chapter index 2
+    grantUnlock(g, "craft");
+    g.season = 3;
+    g.act = 3;
     expect(nextUnlock(g)).toBe("numbers"); // season 3 is free
     grantUnlock(g, "numbers");
     expect(nextUnlock(g)).toBeNull(); // one a season
@@ -91,33 +98,33 @@ describe("pacing: a calendar, one new concept a season", () => {
     grantUnlock(g, "fair");
     expect(g.fair.nextSeason).toBeGreaterThan(5); // a season's notice before the first fair
     g.season = 6;
-    g.act = 3;
-    expect(nextUnlock(g)).toBe("farm");
+    g.act = 4;
+    expect(nextUnlock(g)).toBe("farm"); // the farm's season, not the tree's
     grantUnlock(g, "farm");
     g.season = 7;
-    expect(nextUnlock(g)).toBe("craft"); // the woolshed's season, not the tree's
-    grantUnlock(g, "craft");
+    expect(nextUnlock(g)).toBe("tree");
+    grantUnlock(g, "tree");
     g.season = 8;
     expect(nextUnlock(g)).toBe("dogs");
     grantUnlock(g, "dogs");
     g.season = 9;
-    expect(nextUnlock(g)).toBe("tree");
-    grantUnlock(g, "tree");
+    expect(nextUnlock(g)).toBe("visitor");
+    grantUnlock(g, "visitor");
     g.season = 10;
     expect(nextUnlock(g)).toBe("cat");
     grantUnlock(g, "cat");
     g.season = 11;
-    expect(nextUnlock(g)).toBe("visitor");
+    expect(nextUnlock(g)).toBeNull();
   });
 
   it("in play, an early blue lamb's concepts still never share a season with the calendar", () => {
-    // Force act 2 in Year 1 Autumn and act 3 a season later: the act concepts fill the free seasons.
+    // Force chapter index 3 in Year 1 Autumn and index 4 a season later: the chapter concepts fill the free seasons.
     const g = newGame(77);
-    const got = run(g, 12, (s) => { if (s.season === 2) enterAct(s, 2); if (s.season === 3) enterAct(s, 3); });
+    const got = run(g, 12, (s) => { if (s.season === 2) enterAct(s, 3); if (s.season === 3) enterAct(s, 4); });
     const seasons = got.map((x) => x.season);
     expect(new Set(seasons).size).toBe(seasons.length);
     for (const [id, season] of Object.entries(CALENDAR)) expect(got.find((x) => x.id === id)?.season, id).toBe(season);
-    for (const x of got.filter((x) => ["numbers", "fair", "tree", "visitor"].includes(x.id))) {
+    for (const x of got.filter((x) => ["craft", "numbers", "fair", "tree", "visitor"].includes(x.id))) {
       expect(Object.values(CALENDAR)).not.toContain(x.season);
     }
   });
@@ -162,12 +169,12 @@ describe("pacing: a calendar, one new concept a season", () => {
     grantUnlock(g, "vet");
     expect(nextDated(g)).toEqual({ id: "farm", season: 6 });
     grantUnlock(g, "farm");
-    expect(nextDated(g)).toEqual({ id: "craft", season: 7 });
+    expect(nextDated(g)).toEqual({ id: "dogs", season: 8 });
   });
 
-  it("the fast-forward grants everything up to the act at once, with no lesson", () => {
+  it("the fast-forward grants everything up to the chapter at once, with no lesson", () => {
     const g = newGame(8);
-    enterAct(g, 3, undefined, { grant: true });
+    enterAct(g, 4, undefined, { grant: true });
     for (const u of ["cards", "orders", "vet", "craft", "farm", "dogs", "cat", "numbers", "fair", "tree", "visitor"]) expect(g.unlocks).toContain(u);
     expect(g.lesson ?? null).toBeNull();
     expect(nextUnlock(g)).toBeNull();

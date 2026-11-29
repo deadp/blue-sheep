@@ -8,19 +8,19 @@
  *   orders   letters in the mailbox: the moment the tutorial ends or is skipped (`tutorialOver`; Year 1),
  *            or with the first season of a game without one (Year 2 Summer at the latest).
  *   vet      the vet's tests:                         Year 2, Spring (season 4).
- *   craft    the woolshed: card, spin and knit wool into socks:  Year 2, Winter (season 7).
  *   farm     farm improvements and winter weather:     Year 2, Autumn (season 6).
  *   dogs     dogs at the market, and foxes in winter:  Year 3, Spring (season 8).
  *   cat      the farm cat, and mice in the barn:       Year 3, Autumn (season 10).
- *   numbers  percentages and ranges: from act 2 (the first blue lamb).
- *   fair     the A&P show (it replaced the village fair; the id stays "fair"): act 2, after the numbers.
- *   tree     the family tree: act 3.
- *   visitor  visiting rams: act 3, after the tree.
- * A dated concept always takes its own season. The others (cards, orders and the act concepts) arrive in the
+ *   craft    the woolshed: card, spin and knit wool into socks: with chapter 3, "The woolshed" (core index 2; DESIGN-v3 §10.1).
+ *   numbers  percentages and ranges: with chapter 4, "True blue" (index 3).
+ *   fair     the A&P show (it replaced the village fair; the id stays "fair"): chapter 4, after the numbers.
+ *   tree     the family tree: chapter 5, "Fresh blood and rare wool" (index 4).
+ *   visitor  visiting rams (some "from down south" with a rare gene): chapter 5, after the tree.
+ * A dated concept always takes its own season. The others (cards, orders and the chapter concepts) arrive in the
  * first free season once they are ready: never in a season a dated concept is due, never two at once; when
  * several wait, they go in the order above. Foxes need the dogs concept (core/events.ts), so no fox ever
  * comes before dogs are on sale. Skip-tutorial games keep the same calendar. The debug fast-forward
- * (`?act=N`, `enterAct(…, { grant: true })`) grants everything up to that act at once, without lessons.
+ * (`?act=N`, `enterAct(…, { grant: true })`) grants everything up to that chapter at once, without lessons.
  */
 import { generateOrders } from "./orders.js";
 import { addLog, rngOf, saveRng } from "./state.js";
@@ -31,7 +31,7 @@ import { tutorialActive } from "./tutorial.js";
 import type { GameState, Unlock } from "./types.js";
 
 /** Seasons (0 = Year 1 Spring) the dated concepts arrive. */
-export const CALENDAR: Readonly<Partial<Record<Unlock, number>>> = { vet: 4, craft: 7, farm: 6, dogs: 8, cat: 10 };
+export const CALENDAR: Readonly<Partial<Record<Unlock, number>>> = { vet: 4, farm: 6, dogs: 8, cat: 10 };
 /** Orders come once the tutorial is over, and by this season at the latest even if it never is (Year 2 Summer). */
 export const ORDERS_BY = 5;
 
@@ -39,7 +39,7 @@ export interface PaceStep {
   id: Unlock;
   /** A dated concept: arrives as this season begins (0 = Year 1 Spring). */
   at?: number;
-  /** An act concept: ready once this act has begun. */
+  /** A chapter concept: ready once this chapter (core index) has begun. */
   act?: number;
   /** Other concepts: ready when this holds. */
   ready?: (s: GameState) => boolean;
@@ -61,10 +61,6 @@ export const PACING: readonly PaceStep[] = [
     intro: "The vet's hut is open. For a fee the vet can test one sheep for one hidden copy — handy when you only suspect it.",
   },
   {
-    id: "craft", at: CALENDAR.craft!,
-    intro: "The old woolshed out back is yours to use. Card, spin and knit your own wool into socks and more — it's slow work, but a pair of socks fetches far more than the raw wool does. I've left you a fleece to start.",
-  },
-  {
     id: "farm", at: CALENDAR.farm!,
     intro: "Winter's never far off. The market now sells farm improvements: a snug barn, a mended paddock and more. The old folk will warn you a season ahead when the weather turns.",
   },
@@ -76,10 +72,14 @@ export const PACING: readonly PaceStep[] = [
     id: "cat", at: CALENDAR.cat!,
     intro: "Mice have found the barn. A farm cat keeps them out of the wool and the hay — Mog is waiting at the market.",
   },
-  { id: "numbers", act: 2, intro: "You've a head for this now: forecasts show real percentages and ranges from here on." },
-  { id: "fair", act: 2, intro: "The A&P show comes round every autumn, with a sheep class and a craft class. Enter your best for a prize. The board says what this year's judges want." },
-  { id: "tree", act: 3, intro: "I found the old family book in the attic: open any sheep's family tree to see who's kin to whom." },
-  { id: "visitor", act: 3, intro: "Each spring a ram from over the hills can be hired for a season: fresh blood, but nothing known about him." },
+  {
+    id: "craft", act: 2,
+    intro: "The old woolshed out back is yours to use. Card, spin and knit your own wool into socks and more — it's slow work, but a pair of socks fetches far more than the raw wool does. I've left you a fleece to start.",
+  },
+  { id: "numbers", act: 3, intro: "You've a head for this now: forecasts show real percentages and ranges from here on." },
+  { id: "fair", act: 3, intro: "The A&P show comes round every autumn, with a sheep class and a craft class. Enter your best for a prize. The board says what this year's judges want." },
+  { id: "tree", act: 4, intro: "I found the old family book in the attic: open any sheep's family tree to see who's kin to whom." },
+  { id: "visitor", act: 4, intro: "Each spring a ram from over the hills can be hired for a season: fresh blood, but nothing known about him." },
 ];
 
 export function paceStep(id: Unlock): PaceStep | undefined {

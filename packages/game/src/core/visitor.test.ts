@@ -4,13 +4,14 @@ import {
 } from "./index.js";
 
 function toSpring(g: ReturnType<typeof newGame>) {
-  enterAct(g, 3, undefined, { grant: true });
+  enterAct(g, 4, undefined, { grant: true }); // visiting rams come with chapter index 4
   g.money = 500;
-  while (!g.visitingRam) advanceSeason(g);
+  for (let i = 0; i < 8 && !g.visitingRam; i++) advanceSeason(g);
+  if (!g.visitingRam) throw new Error("no visiting ram within two years");
 }
 
 describe("visiting ram", () => {
-  it("is offered each spring from act 3 only", () => {
+  it("is offered each spring from chapter index 4 only", () => {
     const g = newGame(50);
     for (let i = 0; i < 5; i++) advanceSeason(g);
     expect(g.visitingRam).toBeNull();

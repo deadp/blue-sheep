@@ -14,7 +14,7 @@ import type { GameState, Material } from "./types.js";
 
 function shed(seed = 31): GameState {
   const g = newGame(seed);
-  enterAct(g, 1, undefined, { grant: true });
+  enterAct(g, 2, undefined, { grant: true }); // the woolshed opens with chapter index 2
   giftFleece(g);
   g.money = 2000;
   return g;
@@ -184,13 +184,13 @@ describe("craft: patterns and determinism", () => {
 });
 
 describe("the Signature knit (DESIGN-v3 §6.2)", () => {
-  it("is learned from act 4 with three strong colours of your own breeding and a rare wool; it takes a band of that wool", async () => {
+  it("is learned from the last chapter (index 5) with three strong colours of your own breeding and a rare wool; it takes a band of that wool", async () => {
     const { fastForward } = await import("../debug.js");
     const { bredColours, cancelJob, forecastJob, patternHint, queueJob, storeOf: store, updatePatterns: learn, SIGNATURE_BAND_KG, rainbowFamilies } = await import("./index.js");
-    const g = fastForward(7, 4, "steel", true).state;
+    const g = fastForward(7, 5, "steel", true).state;
     g.patterns = (g.patterns ?? []).filter((p) => p !== "signatureKnit");
     const act = g.act;
-    g.act = 3;
+    g.act = 4;
     expect(patternHint(g, "signatureKnit")).toMatch(/later/);
     g.act = act;
     // The rainbow fixture sheep were bought in: not your own breeding yet.

@@ -38,7 +38,7 @@ export function upgradeBlocked(state: GameState, id: UpgradeId): string | null {
   const d = upgradeDef(id);
   if (hasUpgrade(state, id)) return "You already have this.";
   if (!state.unlocks.includes(d.unlock)) return "Not at the market yet.";
-  if (state.act < d.minAct) return `Available from Act ${d.minAct + 1}.`;
+  if (state.act < d.minAct) return `Available from Chapter ${d.minAct + 1}.`;
   if (d.requires && !hasUpgrade(state, d.requires)) return `Needs ${upgradeDef(d.requires).name.toLowerCase()} first.`;
   if (state.money < d.price) return `Costs ${d.price} coins — you have ${state.money}.`;
   return null;

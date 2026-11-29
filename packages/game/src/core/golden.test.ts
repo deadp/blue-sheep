@@ -5,7 +5,7 @@ import {
 } from "./index.js";
 import { fastForward } from "../debug.js";
 
-const golden = () => fastForward(7, 4, "steel", true).state;
+const golden = () => fastForward(7, 5, "steel", true).state;
 
 describe("the Golden Fleece", () => {
   it("the fixture (a steel sheep with its fleece, a full rainbow, a Signature knit) has all three pieces", () => {

@@ -16,11 +16,12 @@ function atAct(seed: number, act: ActNumber): GameState {
 }
 
 describe("market stock by breed", () => {
-  it("each act opens the breeds in config, and Icelandic only as the act-4 reward", () => {
+  it("each chapter opens the breeds in config, and Icelandic only as the chapter-index-4 reward", () => {
     expect(marketBreeds({ act: 0 })).toEqual(["farm", "corriedale"]);
     expect(marketBreeds({ act: 1 })).toEqual(["farm", "corriedale", "perendale", "romney"]);
-    expect(marketBreeds({ act: 2 })).toContain("merino");
+    expect(marketBreeds({ act: 2 })).not.toContain("merino");
     expect(marketBreeds({ act: 2 })).not.toContain("drysdale");
+    expect(marketBreeds({ act: 3 })).toContain("merino");
     expect(marketBreeds({ act: 3 })).toContain("drysdale");
     expect(marketBreeds({ act: 3 })).not.toContain("icelandic");
     expect(marketBreeds({ act: 4 })).toContain("icelandic");

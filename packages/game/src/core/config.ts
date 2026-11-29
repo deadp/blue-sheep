@@ -26,17 +26,17 @@ export const SHEEP_BASE_PRICE = 12;
  */
 export const MARKET_BLUE_FREQ = 0.15;
 /**
- * Market stock by breed (DESIGN-v3 §3.2, §15 item 19): the first act each breed can be offered, and its price
- * multiplier. Farm and Corriedale from the start, Romney and Perendale from act 1, Merino from act 2, Drysdale
- * from act 3. Icelandic is a reward: it only arrives once the first fair is won (act 4, "Your own breed"),
- * after the player has learned colour breeding, and then one Icelandic ewe is always among the stock.
+ * Market stock by breed (DESIGN-v3 §3.2, §10.1, §15 items 19 and 30): the first chapter (core index) each breed can be offered,
+ * and its price multiplier. Farm and Corriedale from the start, Romney and Perendale from chapter index 1, Merino and Drysdale with
+ * "True blue" (index 3). Icelandic is a reward: it arrives with "Fresh blood and rare wool" (index 4, after a ribbon at the show),
+ * once the player has learned colour breeding, and then one Icelandic ewe is always among the stock.
  */
 export const BREED_STOCK: Record<BreedId, { minAct: number; price: number }> = {
   farm: { minAct: 0, price: 1.0 }, corriedale: { minAct: 0, price: 1.2 }, romney: { minAct: 1, price: 1.2 },
-  perendale: { minAct: 1, price: 1.1 }, merino: { minAct: 2, price: 1.6 }, drysdale: { minAct: 3, price: 1.4 },
+  perendale: { minAct: 1, price: 1.1 }, merino: { minAct: 3, price: 1.6 }, drysdale: { minAct: 3, price: 1.4 },
   icelandic: { minAct: 4, price: 2.0 },
 };
-/** The act whose start brings Icelandic sheep to the market (the reward for winning the first fair). */
+/** The chapter (core index) whose start brings Icelandic sheep to the market (the reward after the first ribbon). */
 export const ICELANDIC_ACT = 4;
 
 /** The Farm breed's average fibre diameter (µm): prices, the fair and words are measured from here. */
@@ -51,7 +51,7 @@ export const SELL_FACTOR_MIN = 0.5;
 export const BUY_MARKUP = 1.8;
 
 export const VET_FEE = 12;
-/** The vet's rare-gene screen (all six rare-wool genes of one sheep at once; DESIGN-v3 §4) and the first act it is offered. */
+/** The vet's rare-gene screen (all six rare-wool genes of one sheep at once; DESIGN-v3 §4) and the first chapter (core index 3, "True blue") it is offered. */
 export const RARE_SCREEN_FEE = 20;
 export const RARE_SCREEN_ACT = 3;
 export const VISITOR_FEE = 25;
@@ -68,7 +68,7 @@ export interface UpgradeDef {
   name: string;
   icon: string;
   price: number;
-  /** Earliest act (core index) it can be bought in. */
+  /** Earliest chapter (core index) it can be bought in. */
   minAct: number;
   /** The paced concept (core/pacing.ts) that brings it to the market. */
   unlock: Unlock;
@@ -87,23 +87,23 @@ export const UPGRADES: UpgradeDef[] = [
   { id: "paddock", name: "Open the far paddock", icon: "🌿", price: 120, minAct: 0, unlock: "farm", requires: null, cap: 4, blurb: "Mend the fence on the second paddock: room for four more sheep.", done: "The far paddock is open — room for four more sheep." },
   { id: "terrier", name: "Pip, a yappy terrier", icon: "🐕", price: 40, minAct: 0, unlock: "dogs", requires: null, cap: 0, blurb: "Small, scruffy and very loud. Her barking scares a fox off some of the time, but a wolf just laughs.", done: "Pip the terrier has arrived. Yap yap yap!" },
   { id: "collie", name: "Bess, a border collie", icon: "🐕", price: 90, minAct: 0, unlock: "dogs", requires: null, cap: 0, blurb: "Herds the lambs in close at night. Good against foxes, a little help against a wolf.", done: "Meet Bess, your border collie. Foxes, beware!" },
-  { id: "maremma", name: "Samson, a Maremma guardian dog", icon: "🐕‍🦺", price: 180, minAct: 2, unlock: "dogs", requires: null, cap: 0, blurb: "A big white guardian who lives with the flock. Stands up to foxes and wolves alike.", done: "Samson the Maremma has moved in with the flock. Nothing gets past him." },
+  { id: "maremma", name: "Samson, a Maremma guardian dog", icon: "🐕‍🦺", price: 180, minAct: 3, unlock: "dogs", requires: null, cap: 0, blurb: "A big white guardian who lives with the flock. Stands up to foxes and wolves alike.", done: "Samson the Maremma has moved in with the flock. Nothing gets past him." },
   { id: "cat", name: "Mog, a farm cat", icon: "🐈", price: 45, minAct: 1, unlock: "cat", requires: null, cap: 0, blurb: "Naps on the barn roof and catches mice, so they can't spoil the wool or eat the hay.", done: "Mog the cat has taken up residence on the barn roof." },
   { id: "barn", name: "A snug barn", icon: "🛖", price: 110, minAct: 0, unlock: "farm", requires: null, cap: 0, blurb: "Draught-proof the barn, so no sheep falls ill in a hard winter.", done: "The barn is snug and ready for winter." },
   { id: "shearing", name: "A shearing shed", icon: "✂️", price: 220, minAct: 1, unlock: "farm", requires: null, cap: 0, blurb: "Cleaner, better-sorted fleeces: all wool fetches a quarter more.", done: "The shearing shed is built. Your wool will fetch more." },
-  { id: "meadow", name: "Rent the long meadow", icon: "🌾", price: 300, minAct: 3, unlock: "farm", requires: "paddock", cap: 6, blurb: "Graze the meadow by the river: room for six more sheep.", done: "The long meadow is yours to graze — room for six more sheep." },
+  { id: "meadow", name: "Rent the long meadow", icon: "🌾", price: 300, minAct: 4, unlock: "farm", requires: "paddock", cap: 6, blurb: "Graze the meadow by the river: room for six more sheep.", done: "The long meadow is yours to graze — room for six more sheep." },
   // The woolshed (core/craft.ts): bench upgrades and the wool press, bought from the woolshed panel.
   { id: "drumCarder", name: "A drum carder", icon: "🧶", price: 60, minAct: 0, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Cards six kilos of wool a season instead of two.", done: "The drum carder is bolted to the bench." },
-  { id: "millShare", name: "A share in the carding mill", icon: "🏭", price: 200, minAct: 2, unlock: "craft", requires: "drumCarder", cap: 0, group: "craft", blurb: "The mill cards fifteen kilos a season for you.", done: "The mill will card for you now." },
+  { id: "millShare", name: "A share in the carding mill", icon: "🏭", price: 200, minAct: 3, unlock: "craft", requires: "drumCarder", cap: 0, group: "craft", blurb: "The mill cards fifteen kilos a season for you.", done: "The mill will card for you now." },
   { id: "wheel", name: "A spinning wheel", icon: "🎡", price: 80, minAct: 0, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Spins three kilos of yarn a season instead of one.", done: "The spinning wheel hums in the corner." },
-  { id: "wheel2", name: "A second wheel", icon: "🎡", price: 180, minAct: 2, unlock: "craft", requires: "wheel", cap: 0, group: "craft", blurb: "Spins six kilos a season.", done: "Two wheels, twice the yarn." },
+  { id: "wheel2", name: "A second wheel", icon: "🎡", price: 180, minAct: 3, unlock: "craft", requires: "wheel", cap: 0, group: "craft", blurb: "Spins six kilos a season.", done: "Two wheels, twice the yarn." },
   { id: "circle", name: "A knitting circle", icon: "🧦", price: 40, minAct: 0, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Friends to knit alongside: twice the knitting each season.", done: "The knitting circle meets on Thursdays." },
-  { id: "knitHall", name: "The village knitting hall", icon: "🏠", price: 150, minAct: 2, unlock: "craft", requires: "circle", cap: 0, group: "craft", blurb: "A whole hall of knitters: three times the knitting.", done: "The hall is full of clicking needles." },
-  { id: "tableLoom", name: "A table loom", icon: "🪡", price: 120, minAct: 1, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Opens weaving: bush shirts and rugs.", done: "The table loom is warped and ready." },
-  { id: "floorLoom", name: "A floor loom", icon: "🪡", price: 300, minAct: 3, unlock: "craft", requires: "tableLoom", cap: 0, group: "craft", blurb: "Weaves more than twice as much a season.", done: "The big floor loom takes up half the shed." },
+  { id: "knitHall", name: "The village knitting hall", icon: "🏠", price: 150, minAct: 3, unlock: "craft", requires: "circle", cap: 0, group: "craft", blurb: "A whole hall of knitters: three times the knitting.", done: "The hall is full of clicking needles." },
+  { id: "tableLoom", name: "A table loom", icon: "🪡", price: 120, minAct: 3, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Opens weaving: bush shirts and rugs.", done: "The table loom is warped and ready." },
+  { id: "floorLoom", name: "A floor loom", icon: "🪡", price: 300, minAct: 4, unlock: "craft", requires: "tableLoom", cap: 0, group: "craft", blurb: "Weaves more than twice as much a season.", done: "The big floor loom takes up half the shed." },
   { id: "feltTable", name: "A felting table", icon: "🫧", price: 30, minAct: 0, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Opens felting: dryer balls and tea cosies.", done: "A wet, soapy table for felting." },
   { id: "feltSink", name: "A felting sink", icon: "🚰", price: 70, minAct: 0, unlock: "craft", requires: "feltTable", cap: 0, group: "craft", blurb: "Twice the felting, and slippers come out better.", done: "The felting sink is plumbed in." },
-  { id: "press", name: "A wool press", icon: "📦", price: 160, minAct: 2, unlock: "craft", requires: "shearing", cap: 0, group: "craft", blurb: "Packs forty fleeces in the store instead of twenty-four.", done: "The wool press is bolted down: room for forty fleeces." },
+  { id: "press", name: "A wool press", icon: "📦", price: 160, minAct: 3, unlock: "craft", requires: "shearing", cap: 0, group: "craft", blurb: "Packs forty fleeces in the store instead of twenty-four.", done: "The wool press is bolted down: room for forty fleeces." },
 ];
 
 // ---- Farm animals: dogs and the cat ----------------------------------------
@@ -128,8 +128,8 @@ export const DOG_GUARD: Record<DogId, { fox: number; wolf: number }> = {
 export const PET_FEED: Record<PetId, number> = { terrier: 1, collie: 2, maremma: 3, cat: 1 };
 /** A dog guards at this share of its best when it barely knows you, rising to 1 when devoted. */
 export const DOG_FOND_FLOOR = 0.9;
-/** Wolves come down from the hills in winters from this act (core index) on. */
-export const WOLF_MIN_ACT = 2;
+/** Wolves come down from the hills in winters from this chapter (core index 3, "True blue") on. */
+export const WOLF_MIN_ACT = 3;
 
 // ---- Mice ------------------------------------------------------------------
 
@@ -224,15 +224,15 @@ export const PAUA_SHOW_Q = 10;
 export const RIBBON_PRICE = 1.2;
 /** The featured craft class's items: their demand meters jump this much at the show (DESIGN-v3 §7). */
 export const SHOW_DEMAND_BUMP = 0.5;
-/** The Rare wool sheep class joins the rotation from this act (the rare-gene screen's gate; chapters re-gate it). */
-export const RARE_CLASS_ACT = 3;
-/** The Signature knit (DESIGN-v3 §6.2): its pattern is offered from this act (a stand-in for chapter 5), with this many of your own bred colours at this strength, and a band of rare wool of this many kg. */
-export const SIGNATURE_ACT = 4;
+/** The Rare wool sheep class joins the rotation from this chapter (core index 4, "Fresh blood and rare wool"; DESIGN-v3 §10.3 "ch4+"). */
+export const RARE_CLASS_ACT = 4;
+/** The Signature knit (DESIGN-v3 §6.2): its pattern is offered from this chapter (core index 5, the Golden Fleece), with this many of your own bred colours at this strength, and a band of rare wool of this many kg. */
+export const SIGNATURE_ACT = 5;
 export const SIGNATURE_COLOURS = 3;
 export const SIGNATURE_MIN_I = 0.5;
 export const SIGNATURE_BAND_KG = 0.1;
-/** The Golden Fleece (DESIGN-v3 §10.2): shown in the show panel from this act (a stand-in for chapter 5); rainbow strength and the knit's quality. */
-export const GOLDEN_ACT = 4;
+/** The Golden Fleece (DESIGN-v3 §10.2): the class opens with this chapter (core index 5); rainbow strength and the knit's quality. */
+export const GOLDEN_ACT = 5;
 export const GOLDEN_MIN_I = 0.6;
 export const GOLDEN_KNIT_Q = 70;
 export const FAIR_RIVALS = 4;
@@ -246,50 +246,59 @@ export const FAIR_PRIZES = [30, 15, 8];
 // Events
 export const FOX_GUARD_BOLDNESS = 7;
 
-// Acts
+// Chapters (DESIGN-v3 §10.1). The internal field is still `state.act` (0-5); players read "Chapter N+1".
 export interface ActDef {
   act: ActNumber;
   title: string;
+  /** The villager line spoken on entry, and who says it. */
   line: string;
+  who: string;
   goalText: string;
   /**
-   * Concepts that become available during this act. In play they arrive one at a time on the pacing
-   * calendar (core/pacing.ts); only the debug fast-forward (`?act=N`) grants them all at once.
+   * Concepts that become available during this chapter. In play they arrive one at a time (core/pacing.ts): the dated ones on the
+   * calendar, the chapter ones once the chapter has begun. Only the debug fast-forward (`?act=N`) grants them all at once.
    */
   unlocks: Unlock[];
   flockCap: number;
 }
 
-export const ACTS: ActDef[] = [
+export const CHAPTERS: ActDef[] = [
   {
-    act: 0, title: "The old farm", line: "The old farm is yours. Let's see what the flock gives us.",
+    act: 0, title: "The old farm", who: "Old Tom", line: "The farm's yours, love. Let's see what the flock gives us.",
     goalText: "Plan a mating, then see your first lambs next season.", unlocks: [], flockCap: 10,
   },
   {
-    act: 1, title: "Hidden colours", line: "Hidden colours! Breed me a true blue sheep.",
-    goalText: "Breed a true blue lamb.", unlocks: ["cards", "orders", "vet", "craft", "farm", "dogs", "cat"], flockCap: 10,
+    act: 1, title: "Hidden colours", who: "Old Tom", line: "White on top, colour underneath!",
+    goalText: "Breed a lamb with a clear colour, and sell wool from three shearings.", unlocks: ["cards", "orders", "vet", "farm", "dogs", "cat"], flockCap: 10,
   },
   {
-    act: 2, title: "The wool buyer", line: "I pay for fineness.",
-    goalText: "Fill three villager orders.", unlocks: ["numbers", "fair"], flockCap: 12,
+    act: 2, title: "The woolshed", who: "Aunty Mere", line: "Wool's worth more with a bit of mahi in it.",
+    goalText: "Sell five different things from the woolshed, and fill two orders.", unlocks: ["craft"], flockCap: 12,
   },
   {
-    act: 3, title: "Fresh blood", line: "Blood too close. Bring in fresh rams.",
-    goalText: "Win first place in a class at the A&P show.", unlocks: ["tree", "visitor"], flockCap: 16,
+    act: 3, title: "True blue", who: "Old Tom", line: "Now, a blue one. That'd turn heads at the show.",
+    goalText: "Breed a true blue sheep, and win a ribbon at the A&P show.", unlocks: ["numbers", "fair"], flockCap: 14,
   },
   {
-    act: 4, title: "Your own breed", line: "Found your own breed.",
-    goalText: "Keep six blue sheep with fine wool (flock average 28 µm or finer) that are not too closely related.",
-    unlocks: [], flockCap: 24,
+    act: 4, title: "Fresh blood and rare wool", who: "Barry", line: "Reckon you'll never beat my Romneys.",
+    goalText: "Shear your first rare fleece, and win first place in a class at the A&P show.", unlocks: ["tree", "visitor"], flockCap: 18,
+  },
+  {
+    act: 5, title: "The Golden Fleece", who: "the show committee's letter", line: "The committee is pleased to invite you to enter the Supreme: Golden Fleece.",
+    goalText: "Win the Golden Fleece at the A&P show: a rainbow, a rare wool and a Signature knit.", unlocks: [], flockCap: 24,
   },
 ];
+/** The old name (the five-act ladder); the same table. */
+export const ACTS = CHAPTERS;
+/** The last chapter (the Golden Fleece). */
+export const LAST_CHAPTER = 5;
 
-export const REGISTRY_BLUES = 6;
-export const REGISTRY_MICRONS = 28;
-export const REGISTRY_MAX_INBREEDING = 0.125;
-export const ORDERS_FOR_ACT2 = 3;
-/** Orders filled before act 2 that count toward it (at most). */
-export const ORDERS_CARRIED = 2;
+/** Chapter 1 (Hidden colours): a farm-bred lamb showing a colour at this strength or more, and wool sold from this many shearings. */
+export const CH1_COLOUR_I = 0.3;
+export const CH1_SHEARINGS = 3;
+/** Chapter 2 (The woolshed): this many different items sold, and this many orders filled since the chapter began. */
+export const CH2_ITEM_KINDS = 5;
+export const CH2_ORDERS = 2;
 /** How far raw-wool targets swing with the time of year (warm wools up in autumn, fine up in spring). */
 export const SEASON_SWING = 0.1;
 

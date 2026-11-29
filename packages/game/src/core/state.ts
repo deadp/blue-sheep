@@ -214,6 +214,7 @@ export function newGame(seed: number): GameState {
     events: [],
     pendingEvent: null,
     ending: null,
+    story: 2,
     stats: {
       lambsBorn: 0, bluesBorn: 0, coinsEarned: 0, discoveries: 0, fairsWon: 0, ordersFilled: 0, ordersFailed: 0,
       showFirsts: 0, showPlaced: 0, itemsSold: {}, clipsSold: [], firstFantasyFleece: null, signatureBest: null,
@@ -343,6 +344,26 @@ export class OldSaveError extends Error {
   }
 }
 
+/**
+ * The five-act ladder became six chapters (DESIGN-v3 §10.1, Phase 7). A save without `story: 2` is from the old ladder: each old act
+ * becomes the chapter at the same place in the story (0 The old farm, 1 Hidden colours, 2 The wool buyer -> The woolshed, 3 Fresh blood
+ * -> True blue, 4 Your own breed -> Fresh blood and rare wool), keeping every concept it had opened and its progress counters. The old
+ * registry ending is not the story's end any more: it is cleared and the farm plays on toward the Golden Fleece. Never throws.
+ */
+export function migrateStory(st: GameState): void {
+  const raw = Number(st.act);
+  const act = Number.isFinite(raw) ? Math.max(0, Math.min(5, Math.floor(raw))) : 0;
+  if (st.story === 2) { st.act = act as ActNumber; return; }
+  st.act = Math.min(4, act) as ActNumber;
+  if (!st.actStart || typeof st.actStart !== "object") st.actStart = { season: st.season ?? 0, ordersFilled: st.stats?.ordersFilled ?? 0, fairsWon: st.stats?.fairsWon ?? 0 };
+  if (st.ending) {
+    st.ending = null;
+    addLog(st, "The story goes on: the A&P show committee has a bigger prize in mind, the Golden Fleece.");
+  }
+  st.flockCap = Math.max(st.flockCap ?? 0, ACTS[st.act]!.flockCap);
+  st.story = 2;
+}
+
 export function deserialize(json: string): GameState {
   const raw = JSON.parse(json) as Record<string, unknown>;
   if (!raw || typeof raw !== "object") throw new Error("That save file is not a Blue Sheep save.");
@@ -358,6 +379,7 @@ export function deserialize(json: string): GameState {
     if (st.fair.item === undefined) st.fair.item = null;
     const k = st.stats;
     k.showFirsts ??= k.fairsWon; k.showPlaced ??= k.fairsWon; k.itemsSold ??= {}; k.clipsSold ??= []; k.firstFantasyFleece ??= null; k.signatureBest ??= null;
+    migrateStory(st);
     return st;
   }
   if (raw["version"] === 1 || raw["version"] === 2) throw new OldSaveError(raw["version"]);
