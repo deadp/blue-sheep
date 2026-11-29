@@ -52,8 +52,11 @@ export interface Sheep {
   tested: Record<string, string>;
   /** Ill: misses breeding. Set by a hard winter; clears after the following season. */
   ill: boolean;
-  /** Fair categories this sheep has won 1st place in (one entry per rosette). */
-  rosettes: FairCategory[];
+  /**
+   * Rosettes: one entry per 1st place at the A&P show, the class's label ("Finest fleece"). Older saves hold the
+   * village fair's category ids ("fine", "heavy", "rare", "big"); `rosetteLabel` (core/show.ts) reads both.
+   */
+  rosettes: string[];
   origin: SheepOrigin;
   /** Founder breed of a bought-in sheep (core/breeds.ts). Absent: the Farm breed (starter flock, visitors, bred lambs take their parents' mix). */
   breed?: BreedId;
@@ -117,7 +120,11 @@ export interface Discovery {
 
 // ---- Orders ---------------------------------------------------------------
 
-export type OrderKind = "colour" | "wool" | "horns";
+/**
+ * colour: a lamb of a colour (name + lowest band) bred after posting; item: N items of a kind at k stars or better (from the
+ * woolshed, by the deadline); wool: kg of one wool type finer than M µm from one shearing; horns: a horned or polled lamb.
+ */
+export type OrderKind = "colour" | "item" | "wool" | "horns";
 export type OrderStatus = "open" | "accepted" | "filled" | "failed" | "expired";
 
 export interface Order {
@@ -137,6 +144,12 @@ export interface Order {
   /** wool orders: kg wanted in one shearing, and the coarsest fibre accepted (µm). */
   kg: number | null;
   microns: number | null;
+  /** wool orders: the wool type wanted (core/wool.ts WoolType); null or absent (older saves): any type. */
+  woolType?: string | null;
+  /** item orders: the item kind (a recipe id), how many, and the fewest stars accepted. Absent on other kinds. */
+  item?: string | null;
+  count?: number | null;
+  stars?: number | null;
   posted: number;
   /** An open (not accepted) order disappears when the season reaches this. */
   expires: number;
@@ -145,7 +158,7 @@ export interface Order {
   reward: number;
   reputation: number;
   status: OrderStatus;
-  /** Sheep handed over (colour/horns) or whose fleece was sent (wool). */
+  /** Sheep handed over (colour/horns), whose fleece was sent (wool), or the items handed over (item: "item:<id>"). */
   filledBy: string[];
   resolvedSeason: number | null;
 }
@@ -158,15 +171,40 @@ export interface OrderResult {
   text: string;
 }
 
-// ---- Fair -----------------------------------------------------------------
+// ---- The A&P show (core/show.ts; it replaced the village fair, so the state keeps the name `fair`) ------------
 
+/** The village fair's old categories: kept only to read rosettes and history in older saves. */
 export type FairCategory = "fine" | "heavy" | "rare" | "big";
+
+/** Sheep classes: a named colour family, finest fleece, longwool (staple and lustre), a named breed, rare wool. */
+export type SheepClassId = "colour" | "fine" | "longwool" | "breed" | "rare";
+/** Craft classes: judged on the item's quality (plus pāua's shimmer) and the judge's roll. */
+export type CraftClassId = "socks" | "lopapeysa" | "rug" | "felt";
+
+export interface ShowClass {
+  kind: "sheep" | "craft";
+  id: SheepClassId | CraftClassId;
+  /** The colour class's named family ("red"). */
+  family?: string;
+  /** The breed class's named breed. */
+  breed?: BreedId;
+}
 
 export interface FairRival { name: string; owner: string; score: number }
 
+/** The forecast the player saw for an entry, kept for the reveal (Decide → Forecast → Commit → Reveal). */
+export interface ShowSeen { pWin: number; pPlace: number; text: string }
+
+/** One class's result at one show. */
 export interface FairResult {
   season: number;
-  category: FairCategory;
+  /** The class (absent in older saves, which have `category`). */
+  cls?: ShowClass;
+  /** The class in words: "Best coloured sheep: red", "Best socks". */
+  label?: string;
+  /** Older saves: the village fair's category. */
+  category?: FairCategory;
+  /** The sheep id, or "item:<id>" for an item. */
   entry: string | null;
   entryName: string | null;
   /** 1-based placing, null if no entry. */
@@ -175,13 +213,21 @@ export interface FairResult {
   entryScore: number | null;
   field: FairRival[];
   text: string;
+  /** What the show forecast said for this entry just before the show (null with no entry; absent in older saves). */
+  seen?: ShowSeen | null;
 }
 
 export interface FairState {
-  /** Absolute season of the next fair (always an autumn). */
+  /** Absolute season of the next show (always an autumn). */
   nextSeason: number;
-  category: FairCategory;
+  /** This year's classes, set when the show's date is: [sheep class, craft class]. Absent in older saves (filled on load). */
+  classes?: ShowClass[];
+  /** Older saves: the village fair's single category (unused now). */
+  category?: FairCategory;
+  /** The sheep entered in the sheep class. */
   entry: string | null;
+  /** The item (id) entered in the craft class. */
+  item?: number | null;
   history: FairResult[];
 }
 
@@ -258,9 +304,23 @@ export interface Stats {
   bluesBorn: number;
   coinsEarned: number;
   discoveries: number;
+  /** First places at the A&P show, in any class (sheep or craft). The act-3 goal counts these. */
   fairsWon: number;
   ordersFilled: number;
   ordersFailed: number;
+  // The counters below arrived with the A&P show (DESIGN-v3 Phase 7); absent in older saves (read them with `?? 0`).
+  /** First places at the show in any class (same as fairsWon, kept separately for the chapters). */
+  showFirsts?: number;
+  /** Placings 1st to 3rd at the show in any class (a rosette or ribbon each). */
+  showPlaced?: number;
+  /** Items sold, by kind (recipe id). Distinct kinds sold = the number of keys. */
+  itemsSold?: Record<string, number>;
+  /** Shearing seasons from which at least one fleece was sold (auto-sell, overflow, or later from the store). */
+  clipsSold?: number[];
+  /** The season of the first shearing that gave a fleece of a rare wool (null: not yet). */
+  firstFantasyFleece?: number | null;
+  /** Best quality of a Signature knit finished so far (null: none). */
+  signatureBest?: number | null;
 }
 
 export interface ActStart { season: number; ordersFilled: number; fairsWon: number }
@@ -510,6 +570,8 @@ export interface Job {
   spins: boolean;
   queued: number;
   mat: Material;
+  /** The Signature knit's band of rare wool (taken from the shed when queued; given back if cancelled). */
+  band?: Material & { from: "lot" | "batt" | "yarn" };
   seen: SeenForecast;
 }
 
@@ -524,8 +586,10 @@ export interface Item {
   word: string;
   type: string;
   seen: SeenForecast | null;
-  /** The fantasy wool it was made from, if any. */
+  /** The fantasy wool it was made from, if any (a Signature knit: its band's wool). */
   fantasy?: string;
+  /** Its best placing at the A&P show (1 to 3: a ribbon; ribbon items sell for RIBBON_PRICE more). Absent: none. */
+  ribbon?: number;
 }
 
 export interface CraftStats { made: number; spun: number }
@@ -565,7 +629,8 @@ export interface SeasonReport {
   discoveries: Discovery[];
   orderResults: OrderResult[];
   newOrders: Order[];
-  fairResult: FairResult | null;
+  /** The A&P show's results this season, one per class (empty in other seasons). */
+  showResults: FairResult[];
   event: EventRecord | null;
   /** Newly announced event for the coming season, if any. */
   announced: PendingEvent | null;

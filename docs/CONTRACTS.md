@@ -31,7 +31,7 @@ then endless mode.
 | 0 | "The old farm is yours. Let's see what the flock gives us." | First lambs born (any planned mating produces a lamb) | Forecast panel (icons only), notebook facts |
 | 1 | Surprise lamb → "Hidden colours! Breed me a **true blue** sheep." | A true blue lamb is born (family blue, intensity ≥ 0.6, not pale) | `cards`, `orders`, `vet`, `farm`, `dogs`, `cat` |
 | 2 | Wool buyer: "I pay for fineness." | Fulfil 3 wool/colour orders (any); up to 2 filled before act 2 count, so at least one is filled in act 2 (`ORDERS_CARRIED`) | `numbers` (percentages, range bars), `fair` |
-| 3 | Small inbred lambs → "Blood too close. Bring in fresh rams." | Win a village fair (1st place, any category) | `tree`, `visitor`; flock cap 16 |
+| 3 | Small inbred lambs → "Blood too close. Bring in fresh rams." | Win 1st place in any class at the A&P show (§15; it replaced the village fair) | `tree`, `visitor`; flock cap 16 |
 | 4 | "Found your own breed." | Registry: ≥6 living blue sheep, flock mean fineness ≤ 24 µm, mean inbreeding of those six < 0.125 | Ending screen, endless mode, flock cap 24 |
 
 **Start (every farm, tutorial or not; `newGame(seed)`, `addStarterPair`):** one white adult ewe and one
@@ -96,10 +96,9 @@ Other systems (all pure TS in `packages/game/src/core`, all tested):
   Reward coins + reputation. Failing costs reputation. Accepting is a decision
   with a forecast: probability of fulfilling from the current flock + planned
   matings (Monte Carlo over knowledge-limited forecasts, seeded).
-- **Fair**: every autumn (season % 4 === 2) from act 2. Category rotates:
-  finest wool, heaviest fleece, rarest colour, biggest. Player enters one sheep.
-  Forecast: entry vs expected field (field quality grows with year). Placings
-  1–3 pay coins; 1st gives a rosette on the sheep and counts for act 3.
+- **A&P show** (replaced the fair; see §15): every autumn (season % 4 === 2) from act 2, two classes (one sheep, one
+  craft). Forecast: entry vs expected field (field quality grows with year). Placings 1–3 pay coins; 1st in any class
+  counts for act 3; a winning sheep gets a rosette, a placed item a ribbon.
 - **Visiting ram**: each spring from act 3 a ram is offered for hire for that
   season only. No pedigree, nothing known → forecast bands wide. Hire fee.
 - **Vet**: pay to test one sheep for one locus (A, B, D, S, P). Sets
@@ -312,7 +311,7 @@ export function currentAct(state): ActInfo;    // { act, title, goalText, progre
 export function isEnding(state): boolean;      // act 4 goal reached and ending not yet shown
 export interface SeasonReport {
   season: number; lambs: Sheep[]; income: number; feed: number; deaths: Sheep[];
-  discoveries: Discovery[]; orderResults: {...}[]; fairResult: {...} | null;
+  discoveries: Discovery[]; orderResults: {...}[]; showResults: FairResult[];
   event: {...} | null; actAdvanced: ActInfo | null; messages: string[];
   forecastsSeen: Record<eweId, CrossForecast>;   // what the player saw, so the report can show reveal vs forecast
 }
@@ -320,7 +319,7 @@ export interface SeasonReport {
 
 State fields added in v2 (names are fixed so UI and probes can rely on them):
 `act`, `reputation`, `orders: Order[]`, `acceptedOrders: string[]`,
-`fair: { nextSeason, category, entry: string|null, history: FairResult[] }`,
+`fair: { nextSeason, classes, entry: string|null, item: number|null, history: FairResult[] }` (the A&P show, §15),
 `visitingRam: { id, fee, season } | null`, `hiredRam: string|null`,
 `events: EventRecord[]`, `pendingEvent: ...|null`, `unlocks: string[]`
 (values: `"numbers" | "vet" | "orders" | "fair" | "tree" | "visitor" | "cards"`),
@@ -519,7 +518,7 @@ meaning):
 
 ```
 data-close                close the panel
-data-open="board|orders|market|vet|fair|codex|tree|help|settings|title"
+data-open="board|orders|market|vet|show|codex|tree|help|settings|title"   ("fair" is still accepted: an alias of "show")
 data-sheep="id"           open sheep card
 data-findmate="id"        open forecast for sheep
 data-mate="id"            select candidate in forecast
@@ -530,7 +529,8 @@ data-treat="id"           give a sheep in the flock, or an owned dog/cat (PetId)
 data-open="animal" data-sheep-id="terrier|collie|maremma|cat"   the animal card
 data-test="sheepId:locus"
 data-accept="orderId" / data-decline="orderId"
-data-enter="sheepId"      fair entry (or "none")
+data-enter="sheepId"      A&P show: the sheep class entry (or "none")
+data-enteritem="itemId"   A&P show: the craft class entry (or "none")
 data-sleep="1"            the HUD's "Next season" (and the board's)
 data-tray="open|close"    the HUD bag: open or close the tray of farm places (view.tray)
 data-rename="id"          prompts for a name
@@ -580,7 +580,7 @@ HUD (`hudHtml`): top-left pom-pom badges for the season (icon, name, year), coin
 act goal as a felt tag (`button.pill.goal`, `data-open="board"`, with a five-knot `actTrack(state, true)`;
 it tracks the tutorial until the goal step); bottom-right a **bag** (`data-tray`) and a big **Next season**
 (`data-sleep`, badge = planned matings). The bag opens a felt **tray** of the farm places that have
-arrived (board, letters, market, vet, fair, codex, help, settings; `#hud [data-open=<panel>]`, the letters
+arrived (board, letters, market, vet, show, codex, help, settings; `#hud [data-open=<panel>]`, the letters
 button carries the open-order count). The tray is closed by default and whenever a panel opens; it stays
 open while the tutorial or a lesson points into it. A short hint (`.hud-hint`) shows only when something
 blocks play (no ewe/ram ready, fields full: with a market link) or at the very start. Every HUD piece has
@@ -611,8 +611,9 @@ Panels (all fewer words, facts as icons, details behind `more`):
   price, Buy); visiting ram; dogs/cat (predator or mice odds before buying) and improvements
   (`.u-fore`); selling behind "Sell a sheep" (open when the fields are full).
 - **vet**: sheep chips (`.chips`), one learn legend, a row per hidden trait (what you know, compact learn
-  meter, Test). **fair**: banner (`.fair-banner`: prize, date, prizes, entry), the three best entrants
-  with Win and Top-3 meters, the rest and past fairs behind `more`. **letters** (`orders`): each letter
+  meter, Test). **show** (the A&P show, §15; it replaced the fair): banner (`.fair-banner`: date, prizes), one
+  `section[data-show-class=sheep|craft]` per class (label, what the judge wants, entry, the three best entrants with Win and
+  Top-3 meters, the rest behind `more`), the Golden Fleece checklist (`[data-golden]`, from act 4) and past shows behind `more`. **letters** (`orders`): each letter
   as a quote with reward, reputation and due tags and a compact odds meter, Accept/Decline; promised
   ones below. **board**: act track and goal, planned pairs (cancel), promised orders with the reputation
   stars, coming up, your animals; the diary behind `more`. **codex**: idea cards (first sentence, "Read
@@ -641,7 +642,7 @@ lamb card next to the forecast it matched. The family tree is an SVG-connected t
 `actTrack` draws the five acts (embroidered milestones) on the board and five knots in the HUD.
 
 Panels: `titleHtml`, `helpHtml`, `sheepCardHtml`, `animalCardHtml`, `forecastPanelHtml`, `boardHtml`,
-`ordersHtml`, `marketHtml`, `vetHtml`, `fairHtml`, `codexHtml`, `treeHtml`, `reportHtml`, `endingHtml`,
+`ordersHtml`, `marketHtml`, `vetHtml`, `showHtml` (§15), `codexHtml`, `treeHtml`, `reportHtml`, `endingHtml`,
 `settingsHtml`.
 
 Tone: warm, short sentences, no jargon before its act. Genetics words only via
@@ -811,12 +812,13 @@ Exit code non-zero on any failure; prints a one-screen summary. Artifacts in
   the event record also names the sheep.
 - `state().stats.lambsBorn` must exist and increase when lambs are born; lambs
   have `born === state.season` after the sleep that produced them.
-- `window.__game.forecast = { cross(ewe, ram), order(id), fair(id) }` is required
+- `window.__game.forecast = { cross(ewe, ram), order(id), fair(id) }` is required (`fair(id)` is the A&P show's sheep-class forecast;
+  extras: `show()` (this year's classes), `show(sheepId | itemId)`, `golden()`)
   (thin wrappers over core forecast functions) so the play probe can act.
 - Readiness: `document.body.dataset.ready = "1"` after the first rendered frame;
   `document.body.dataset.panel` mirrors the open panel name or `""`.
 - Panel names the probe deep-links: title, help, sheep, animal, forecast, board, market,
-  settings, report (any act); orders, vet, codex (act ≥ 1); fair (act ≥ 2);
+  settings, report (any act); orders, vet, codex (act ≥ 1); show (act ≥ 2; `?panel=fair` still works);
   tree (act ≥ 3); ending (act 4 via `?act=4`). `?act=N` grants every concept up to act N at once
   (`enterAct(…, { grant: true })`); a normal game opens them one at a time (Pacing, §1).
 - Chrome needs `--enable-unsafe-swiftshader` (already in the probe harness).
@@ -824,9 +826,9 @@ Exit code non-zero on any failure; prints a one-screen summary. Artifacts in
   label (HUD goal pill, board goal card, report act banner) shows it 1-based, so core
   act 1 reads "Act 2 · Hidden colours". `?act=N` plays a few greedy seasons from
   `newGame(seed)` and enters each act on the way (`src/debug.ts`), so the panels have
-  lambs, pedigree, orders and fair history to show.
+  lambs, pedigree, orders and show history to show.
 - The farmhouse and the shed hotspots both open the board (planned matings + Sleep);
-  the HUD Sleep button sleeps directly. Mailbox → orders, fairground → fair, vet → vet,
+  the HUD Sleep button sleeps directly. Mailbox → orders, fairground → show, vet → vet,
   market → market. Locked buildings show a toast instead of an empty panel.
 
 ## 9. Genetics v3 library (DESIGN-v3 Phase 1) — `@blue-sheep/genetics`, `@blue-sheep/inference`
@@ -1118,3 +1120,79 @@ with confidence dots; percentages only behind the `numbers` unlock; no genotype 
   `panels.mjs` adds `codex-rare` and `vet-screen` (both with `rare=steel`). Tests: `core/rare.test.ts`, `ui.test.ts` ("rare wools in the panels").
 - **Not done / later**: the kiwi's yearly free screen (Phase 9), Kea and steel processing (Phase 9), steel's "Kea-proof" durability star, the
   signature knit's fantasy band (Phase 7), the steel "ting" in the bleat, a steel gaiters recipe, pōhutukawa counting as vivid red in summer for orders and the fair.
+
+## 15. The A&P show, item orders, the Signature knit, the Golden Fleece (DESIGN-v3 Phase 7, step A)
+
+Step A of three: new systems on the existing five-act ladder (`ACTS`, act goals and the registry ending are unchanged). Step B swaps
+the ladder for the six chapters (§10.1) and makes the Golden Fleece the ending; step C tunes the sim farmer and balance.
+
+- **Names.** The village fair is the **A&P show** everywhere the player reads (panels, lessons, Old Tom, logs, HUD "Show"). Internal
+  names kept where renaming was not cheap or safe: the unlock id `"fair"` (pacing calendar, lessons, saves), `state.fair` (`FairState`),
+  `FairResult`, `stats.fairsWon`, `enterFair` / `forecastFair` (aliases `enterShowSheep`, `forecastShowSheep`), the world hotspot
+  `fairground` and `WorldSnapshot.fairToday`. The panel is renamed `show`; `fair` stays an alias in `?panel=` and `open`
+  (`ui/view.ts` `PANEL_ALIASES`, `panelNamed`). `core/fair.ts` is now `core/show.ts`.
+- **Show (`core/show.ts`).** `state.fair = { nextSeason, classes: [sheep, craft], entry (sheep id), item (item id), history }`.
+  `scheduleShow(state, from)` sets the date (the first autumn at or after `from`) and chooses the classes with `showClassesFor(state,
+  season)`; it runs when the show arrives (`grantUnlock("fair")`), after each show, and when a show date has passed. The classes stay
+  fixed for the year. `showClasses(state)` is pure (an older save without classes gets them worked out; the next turn stores them).
+  - Sheep class = `[colour, fine, longwool, breed?, rare?][year % n]`: colour names a family the flock shows (else the year's family);
+    breed is in the list only when a breed has a purebred (≥ `PUREBRED` 0.75 on the records) sheep in the flock, and names the breed
+    with most; rare from `RARE_CLASS_ACT` (3, the rare-gene screen's act; chapters re-gate).
+  - Craft class = the first of `CRAFT_CLASSES` (socks, felt, lopapeysa, rug), going round from `year % 4`, that `craftClassReachable`
+    (a pattern of the class known, or an item of it in the shed); the year's own when none is (woolshed shut). Items per class:
+    `CRAFT_CLASS_ITEMS` (socks: socks, gumboot socks, cloud socks; felt: dryer balls, tea cosy, slippers; lopapeysa; rug).
+  - Scores (judge's common scale, `showSheepScore(state, s, cls, season)` / `showItemScore(item, cls)`, null when not eligible): colour =
+    `colourShowScore` of `woolInSeason(s, season)` if its family is the named one; fine = `(30 − µm)/2.5`; longwool = mean of
+    `(staple − 90)/30` and `(lustre − 4)/1.5`; breed = `0.6 + 2.4(share − 0.75) + 0.4·Δfleece/0.8 + 0.4·Δsize/7` against the breed's
+    targets; rare = `1.4 + 0.6(n − 1) + 0.25·colour`. Craft = `(Q + pāua − SHOW_Q_ZERO 55) / SHOW_Q_SCALE 12`. Pāua: +`PAUA_SHOW_Q` 10
+    quality on items made of it, and the same (10/12) on a pāua sheep's score.
+  - Odds `fairOdds(score, season)` and field (`FAIR_FIELD_*`, `FAIR_JUDGE_SD`, 4 rivals per class) unchanged. `forecastShowSheep(state,
+    id)` / `forecastShowItem(state, itemId)` → `{pWin, pPlace, text, score}`; `showSheepEntrants` / `showItemEntrants` list the eligible,
+    best first. `enterFair(state, id|null)`, `enterShowItem(state, id|null)` (throw a player-readable error for an ineligible entry).
+    Actions `{type:"enter", id}` and `{type:"enterItem", id}`. Selling an entered item or sheep withdraws it.
+  - Judging (`judgeShow`, step 4 of the turn, sheep class field first, then craft): `SeasonReport.showResults: FairResult[]` (replaces
+    `fairResult`), each with `cls`, `label`, `entry` (sheep id or `item:<id>`), `place`, `prize` (`FAIR_PRIZES` 30/15/8 per class) and
+    `seen` (the forecast for that entry just before the roll: the reveal). 1st: `stats.fairsWon`/`showFirsts` +1, a sheep gets the class
+    label in `rosettes`; 1st–3rd: `stats.showPlaced` +1, an item gets `ribbon = place`. Ribbon items sell at `RIBBON_PRICE` ×1.2
+    (`itemPrice(kind, q, d, ribbon)`, `itemValue(state, item)`). The featured craft class's item meters jump `SHOW_DEMAND_BUMP` 0.5.
+  - Report: a "The A&P show" block with one `.dcard[data-show-result=sheep|craft][data-place]` per class, the forecast seen in
+    `[data-show-seen]` ("You expected: …"), then the result.
+- **Orders (`core/orders.ts`).** Kinds `colour` (name + lowest band, unchanged), `item` (`item`, `count`, `stars`: N items of a kind at k
+  stars or better by the deadline; the main kind once the woolshed is open), `wool` (now with `woolType`: kg of that type finer than
+  M µm from one shearing; null type = any, older saves), `horns`. Still ≤ 3 on the board, ≤ 2 accepted; the first letter asks for horns.
+  Generation asks only for the reachable: item orders only with the woolshed open and for a known pattern (`orderableItems`, never the
+  Signature knit), stars from what the shed's best wool would make now (or one less); wool orders for a type an adult in the flock grows;
+  colour asks gated by act as before. Posting an item order lifts that item's meter +0.2. Item orders fill at the turn (after the woolshed)
+  from stock: the plainest fitting items (`itemsForOrder`: not the show entry or a ribbon item unless needed), `filledBy: ["item:<id>"]`.
+  `forecastOrder` for items: 1 with stock in hand, else P(at least the rest) over the queue's jobs of that item finishing by the deadline
+  (each at `pQualityAtLeast(seen.qLo, seen.qHi, starQ)`) plus jobs that could still be queued from the shed's best wool, one after another
+  on the item's bench. `itemCountWords` ("a pair of socks", "two beanies"). Fixture: `postItemOrder(state, item, count, stars)`.
+- **Pōhutukawa (`core/colour.ts` `woolInSeason(s, season)`).** In summer (`POHUTUKAWA_SEASON` 1) a pōhutukawa sheep counts as vivid red
+  for colour orders (`sheepMatchesOrder(s, o, season)`, settled in the season that begins) and the show's colour class (judged in
+  autumn, so in practice never there). Not for the Golden Fleece rainbow: the rainbow is judged on show day on the sheep's own wool.
+- **Signature knit** (`RECIPES` `signatureKnit`: 0.9 kg, knit 10, 28 µm, base 250, step 0.5, `band: true`). Pattern (`patternHint`):
+  from `SIGNATURE_ACT` 4 (stand-in for chapter 5), with `SIGNATURE_COLOURS` 3 colour families shown at I ≥ 0.5 by living farm-bred
+  sheep (`bredColours`) and a rare wool in the shed or on a grown sheep. Body: any fleece, batt or yarn (suits jersey wools; not carpet).
+  Band: `SIGNATURE_BAND_KG` 0.1 kg taken at queue time from the rare-wool source with most wool (`bandSource`), kept on `job.band` and given
+  back on cancel; the item's `fantasy` is the band's wool (a pāua band shimmers at the show). Hidden on the workbench before act 4.
+- **Golden Fleece (`core/golden.ts`).** `goldenFleeceStatus(state)` → `{open, rainbow: {family, sheep}[6], rainbowMet, rare: {met, sheep,
+  wool, fleece}, knit: {met, item, q}, pieces, met}`: rainbow = six living flock sheep, one per red/orange/yellow/green/blue/purple at
+  I ≥ `GOLDEN_MIN_I` 0.6 and not pale, assigned by maximum matching (`assignRainbow`); rare = a living sheep showing a fantasy wool with a
+  fleece of it in the store, stock fibre, a job, or an item finished this year (`rareFleecesThisYear`); knit = a Signature knit in the shed
+  at Q ≥ `GOLDEN_KNIT_Q` 70. `forecastGoldenFleece(state)` → `{p, rainbow, rare, knit, season, text}`: odds all three hold at the next show,
+  from current sheep plus this season's planned lambs (400 draws from the knowledge-limited cross forecasts' swatches, twins at `twinChance`),
+  the rare fleece in hand or due at a shearing before the show (auto-sell off, room in the store), and Signature knits on the benches
+  finishing by the show. Its own `createRng` seeded from the state: deterministic, never moves the game rng. The show panel shows the
+  checklist (`[data-golden][data-pieces]`, `[data-golden-piece=rainbow|rare|knit][data-met]`, `.gf-sw[data-family][data-has]`) and the
+  forecast in words (`[data-golden-forecast]`, a percentage only with numbers) from `GOLDEN_ACT` 4, tagged "Entries open soon". Winning it
+  does not end the game yet (step B). Fixtures: `plantRainbowSheep(state, family)`, `giveSignatureKnit(state, q)`, `plantGoldenFixture`;
+  deep link `?act=N&golden=1` (with `rare=steel`: all three pieces).
+- **Stats for the chapters** (all optional on `Stats`, defaulted on load): `showFirsts`, `showPlaced` (ribbons and rosettes, 1st–3rd),
+  `itemsSold` (kind → count; distinct kinds = its keys), `clipsSold` (shearing seasons from which a fleece was sold;
+  `shearingsSold(state)`), `firstFantasyFleece` (season of the first rare-wool fleece shorn), `signatureBest`.
+- **Probe hooks** (not contract): `__game.debug.giveItem(kind, q)` and `__game.debug.itemOrder(kind, count, stars)`.
+- **Probe** `show.mjs`: `?panel=fair` opens the show; exactly two classes (sheep, craft) in state and panel; a sheep and an item entered
+  by real clicks; sleeping to the show gives two result cards quoting the forecasts seen; a placed item's price is 1.2× its twin's (±1
+  coin); an accepted item order fills from stock at the next turn; `?act=4&rare=steel&golden=1` shows three ticks and six swatches,
+  selling a rainbow colour's only sheep two. `play.mjs` asserts a show season judges exactly two classes with `seen` on entries, and
+  ≤ 3/2 orders; `panels.mjs` has `show` and `show-golden`. Tests: `show.test.ts`, `golden.test.ts`, `orders.test.ts`, `craft.test.ts`.

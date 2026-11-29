@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  advanceSeason, blueText, candidates, currentAct, enterAct, factsFor, flockSheep, forecastCross, forecastFair, forecastOrder,
+  advanceSeason, blueText, candidates, currentAct, enterAct, factsFor, flockSheep, forecastCross, forecastGoldenFleece, forecastOrder, showSheepEntrants, showItemEntrants, classLabel, showClasses,
   forecastVet, newGame, oddsText,
 } from "./index.js";
 import { GENOTYPE_RE, planAll } from "./testkit.js";
@@ -16,11 +16,12 @@ describe("player-facing text", () => {
       const r = advanceSeason(g);
       texts.push(...r.messages, ...r.discoveries.map((d) => d.text), ...r.orderResults.map((o) => o.text));
       if (r.event) texts.push(r.event.text);
-      if (r.fairResult) texts.push(r.fairResult.text);
+      for (const x of r.showResults) texts.push(x.text, x.seen?.text ?? "");
       for (const f of Object.values(r.forecastsSeen)) texts.push(f.blueText, f.learnText);
       for (const o of g.orders) texts.push(o.text, forecastOrder(g, o.id).text);
       const s = flockSheep(g)[0]!;
-      texts.push(forecastFair(g, s.id).text, forecastVet(g, s.id, "Dl").text, forecastVet(g, s.id, "red").text, forecastVet(g, s.id, "W").text, ...factsFor(g, s.id).map((f) => f.text));
+      texts.push(...showSheepEntrants(g).map((x) => x.f.text), ...showItemEntrants(g).map((x) => x.f.text), ...showClasses(g).map(classLabel), forecastGoldenFleece(g).text);
+      texts.push(forecastVet(g, s.id, "Dl").text, forecastVet(g, s.id, "red").text, forecastVet(g, s.id, "W").text, ...factsFor(g, s.id).map((f) => f.text));
       const c = candidates(g, s.id)[0];
       if (c) { const [e, ra] = s.sex === "ewe" ? [s.id, c.id] : [c.id, s.id]; const f = forecastCross(g, e, ra); texts.push(f.blueText, f.colourText, ...f.swatches.map((w) => w.word)); }
       const a = currentAct(g);

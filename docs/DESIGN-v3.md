@@ -442,6 +442,11 @@ lopapeysa, Romney hardy outer knits, and Drysdale rugs.
 | Southerly bush shirt | southerly wool shorn | 1.0 | weave 6 | 32 | any | 130 | 0.40 |
 | **Signature knit** | ch5 | 0.9 | knit 10 | 28 | ≥ 3 of your bred colours with I ≥ 0.5, plus one fantasy yarn band | 250 (show piece) | 0.50 |
 
+Signature knit as built (Phase 7 step A, where the table is silent): the body is one fleece, batt or yarn of any wool
+except carpet (jersey wools suit it best); the "fantasy yarn band" is 0.1 kg taken from a rare-wool lot or stock in the shed when the
+job is queued; "≥ 3 of your bred colours with I ≥ 0.5" is the pattern's gate (three colour families shown at I ≥ 0.5 by living sheep
+bred on the farm). The item counts as that rare wool (a pāua band gets pāua's show bonus).
+
 A job's sale step is how much one sale lowers that item's demand (§7). Unlocks show as a
 *"New pattern!"* card in the report, with the reason (*"because you own Poppy, a vivid red"*). The
 woolshed panel lists locked patterns as silhouettes with their unlock hint, which gives the player
@@ -586,7 +591,9 @@ At any autumn A&P show from ch5, the **Supreme: Golden Fleece** class opens. You
 collection, and the entry wins when all three hold on show day:
 
 1. **Rainbow:** six living flock sheep, one each of red, orange, yellow, green, blue and purple,
-   each at I ≥ 0.6 and not dilute. The same sheep can't count twice.
+   each at I ≥ 0.6 and not dilute. The same sheep can't count twice. A pōhutukawa sheep counts as its own wool here, not as summer red
+   (Phase 7 decision: the rainbow is judged on show day, in autumn; the summer-red rule applies to orders and the show's
+   colour class).
 2. **Rare wool:** a living sheep showing any fantasy wool, with a fleece of it in the store or
    used this year.
 3. **Signature knit:** one *Signature knit* made at ★★★★ or better (quality ≥ 70).

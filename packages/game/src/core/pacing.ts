@@ -13,7 +13,7 @@
  *   dogs     dogs at the market, and foxes in winter:  Year 3, Spring (season 8).
  *   cat      the farm cat, and mice in the barn:       Year 3, Autumn (season 10).
  *   numbers  percentages and ranges: from act 2 (the first blue lamb).
- *   fair     the village fair: act 2, after the numbers.
+ *   fair     the A&P show (it replaced the village fair; the id stays "fair"): act 2, after the numbers.
  *   tree     the family tree: act 3.
  *   visitor  visiting rams: act 3, after the tree.
  * A dated concept always takes its own season. The others (cards, orders and the act concepts) arrive in the
@@ -23,7 +23,8 @@
  * (`?act=N`, `enterAct(…, { grant: true })`) grants everything up to that act at once, without lessons.
  */
 import { generateOrders } from "./orders.js";
-import { addLog, fairCategoryFor, nextFairSeason, rngOf, saveRng } from "./state.js";
+import { addLog, rngOf, saveRng } from "./state.js";
+import { scheduleShow } from "./show.js";
 import { startLesson } from "./lessons.js";
 import { onCraftArrives } from "./craft.js";
 import { tutorialActive } from "./tutorial.js";
@@ -76,7 +77,7 @@ export const PACING: readonly PaceStep[] = [
     intro: "Mice have found the barn. A farm cat keeps them out of the wool and the hay — Mog is waiting at the market.",
   },
   { id: "numbers", act: 2, intro: "You've a head for this now: forecasts show real percentages and ranges from here on." },
-  { id: "fair", act: 2, intro: "The village fair comes round every autumn. Enter your best sheep for a prize — the board says what this year's judges want." },
+  { id: "fair", act: 2, intro: "The A&P show comes round every autumn, with a sheep class and a craft class. Enter your best for a prize. The board says what this year's judges want." },
   { id: "tree", act: 3, intro: "I found the old family book in the attic: open any sheep's family tree to see who's kin to whom." },
   { id: "visitor", act: 3, intro: "Each spring a ram from over the hills can be hired for a season: fresh blood, but nothing known about him." },
 ];
@@ -126,18 +127,14 @@ export function nextDated(state: GameState): { id: Unlock; season: number } | nu
   return p ? { id: p.id, season: Math.max(p.at!, state.season + 1) } : null;
 }
 
-/** Open a concept now (records the season; the fair gets its first date). No lesson (see `checkPacing`). */
+/** Open a concept now (records the season; the A&P show gets its first date). No lesson (see `checkPacing`). */
 export function grantUnlock(state: GameState, id: Unlock, opts: { fixture?: boolean } = {}): void {
   if (state.unlocks.includes(id)) return;
   state.unlocks.push(id);
   state.paced = { ...(state.paced ?? {}), [id]: state.season };
   if (id === "craft") onCraftArrives(state, !opts.fixture);
-  if (id === "fair") {
-    // A season's notice: the first fair is the next autumn after this season.
-    state.fair.nextSeason = nextFairSeason(state.season + 1);
-    state.fair.category = fairCategoryFor(state.fair.nextSeason);
-    state.fair.entry = null;
-  }
+  // A season's notice: the first A&P show is the next autumn after this season, with its two classes.
+  if (id === "fair") scheduleShow(state, state.season + 1);
 }
 
 /** Called once as each season begins: at most one concept arrives, with its lesson. Returns it, or null. */

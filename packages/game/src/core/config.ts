@@ -209,12 +209,32 @@ export const ORDER_FAIL_REPUTATION = 1;
 /** Rewards grow 5% per reputation point, up to this many points. */
 export const ORDER_REP_BONUS_CAP = 6;
 
-// Fair
+// The A&P show (core/show.ts; DESIGN-v3 §10.3). It replaced the village fair; the field curve and judge roll are the fair's.
 export const FAIR_SEASON = 2; // autumn
-export const FAIR_CATEGORIES: FairCategory[] = ["fine", "heavy", "rare", "big"];
+/** The village fair's old categories in words: only for rosettes and history in older saves. */
 export const FAIR_LABEL: Record<FairCategory, string> = {
   fine: "Finest wool", heavy: "Heaviest fleece", rare: "Most vivid colour", big: "Biggest sheep",
 };
+/** Item quality on the show's common scale: score = (Q + bonus - SHOW_Q_ZERO) / SHOW_Q_SCALE (Q 55 = an average entry, Q 70 = 1.25). */
+export const SHOW_Q_ZERO = 55;
+export const SHOW_Q_SCALE = 12;
+/** Pāua wool's show quality (DESIGN-v3 §4): +10 quality in craft classes, and the same on the score scale for a pāua sheep. */
+export const PAUA_SHOW_Q = 10;
+/** An item that won a ribbon (1st to 3rd) sells for this much more. */
+export const RIBBON_PRICE = 1.2;
+/** The featured craft class's items: their demand meters jump this much at the show (DESIGN-v3 §7). */
+export const SHOW_DEMAND_BUMP = 0.5;
+/** The Rare wool sheep class joins the rotation from this act (the rare-gene screen's gate; chapters re-gate it). */
+export const RARE_CLASS_ACT = 3;
+/** The Signature knit (DESIGN-v3 §6.2): its pattern is offered from this act (a stand-in for chapter 5), with this many of your own bred colours at this strength, and a band of rare wool of this many kg. */
+export const SIGNATURE_ACT = 4;
+export const SIGNATURE_COLOURS = 3;
+export const SIGNATURE_MIN_I = 0.5;
+export const SIGNATURE_BAND_KG = 0.1;
+/** The Golden Fleece (DESIGN-v3 §10.2): shown in the show panel from this act (a stand-in for chapter 5); rainbow strength and the knit's quality. */
+export const GOLDEN_ACT = 4;
+export const GOLDEN_MIN_I = 0.6;
+export const GOLDEN_KNIT_Q = 70;
 export const FAIR_RIVALS = 4;
 export const FAIR_JUDGE_SD = 0.5;
 export const FAIR_FIELD_SD = 1.0;
@@ -255,7 +275,7 @@ export const ACTS: ActDef[] = [
   },
   {
     act: 3, title: "Fresh blood", line: "Blood too close. Bring in fresh rams.",
-    goalText: "Win first place at the village fair.", unlocks: ["tree", "visitor"], flockCap: 16,
+    goalText: "Win first place in a class at the A&P show.", unlocks: ["tree", "visitor"], flockCap: 16,
   },
   {
     act: 4, title: "Your own breed", line: "Found your own breed.",
@@ -321,6 +341,8 @@ export interface Recipe {
   fantasy?: string;
   /** A farm improvement the job can't be queued without. */
   needs?: UpgradeId;
+  /** Takes a band of rare wool (SIGNATURE_BAND_KG) from the shed as well as its body wool: the Signature knit. */
+  band?: boolean;
   /** Plain line for the pattern card. */
   blurb: string;
 }
@@ -344,6 +366,8 @@ export const RECIPES: Recipe[] = [
   { id: "pauaShawl", name: "Pāua shawl", kg: 0.4, bench: "knit", work: 5, micron: 24, base: 150, step: 0.4, colour: "any", fantasy: "paua", blurb: "A shawl that shimmers blue, green and violet." },
   { id: "christmasJersey", name: "Christmas jersey", kg: 0.8, bench: "knit", work: 8, micron: 28, base: 140, step: 0.4, colour: "any", fantasy: "pohutukawa", blurb: "Crimson for the summer. Everyone wants one by December." },
   { id: "southerlyShirt", name: "Southerly bush shirt", kg: 1, bench: "weave", work: 6, micron: 32, base: 130, step: 0.4, colour: "any", fantasy: "southerly", blurb: "Windproof, for when the southerly buster comes." },
+  // The show piece (DESIGN-v3 §6.2): a body of any wool plus a band of rare wool taken from the shed (SIGNATURE_BAND_KG).
+  { id: "signatureKnit", name: "Signature knit", kg: 0.9, bench: "knit", work: 10, micron: 28, base: 250, step: 0.5, colour: "any", band: true, blurb: "Your farm's own jersey: your colours, with a band of rare wool." },
 ];
 /** Items seasonal targets: warm things want winter, tea cosies want summer (read by core/demand.ts). */
 export const ITEM_WINTER: string[] = ["beanie", "mittens", "gumbootSocks"];

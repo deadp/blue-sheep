@@ -1,6 +1,7 @@
 /** Debug fast-forward for `?act=N`: a real game played with a greedy policy, then nudged into act N. */
 import {
-  ACTS, LESSONS, RARE_IDS, giftFleece, enterAct, grantUnlock, hireVisitingRam, enterFair, isAdult, makeLot, newGame, plantRareSheep, seasonOfYear,
+  ACTS, LESSONS, RARE_IDS, giftFleece, enterAct, grantUnlock, hireVisitingRam, enterFair, makeLot, newGame, plantRareSheep, seasonOfYear,
+  plantGoldenFixture, showSheepEntrants,
   updateDiscoveries, updatePatterns, type RareId,
   type ActNumber, type GameState, type SeasonReport,
 } from "./core/index.js";
@@ -10,9 +11,9 @@ export interface FastForward { state: GameState; report: SeasonReport | null }
 
 /**
  * Deterministic for a seed. Plays a few greedy seasons so the flock has lambs, pedigree, orders and
- * (from act 2) fair history, entering each act on the way so its panels have something to show.
+ * (from act 2) A&P show history, entering each act on the way so its panels have something to show.
  */
-export function fastForward(seed: number, act: number, rare?: string): FastForward {
+export function fastForward(seed: number, act: number, rare?: string, golden = false): FastForward {
   const target = Math.max(0, Math.min(4, Math.floor(act))) as ActNumber;
   const s = newGame(seed);
   if (target === 0) return { state: s, report: null };
@@ -26,7 +27,7 @@ export function fastForward(seed: number, act: number, rare?: string): FastForwa
     r = greedySeason(s);
     if (a === 2) {
       r = greedySeason(s);
-      const eligible = s.flock.find((id) => isAdult(s.sheep[id]!, s.fair.nextSeason));
+      const eligible = showSheepEntrants(s)[0]?.sheep.id;
       if (eligible && !s.fair.entry) { try { enterFair(s, eligible); } catch { /* not open */ } }
     }
     if (a === 3) {
@@ -44,6 +45,8 @@ export function fastForward(seed: number, act: number, rare?: string): FastForwa
     if (s.unlocks.includes("craft")) (s.store ??= []).push(makeLot(s, sheep, s.season));
   }
   if (wanted.length) { updatePatterns(s); updateDiscoveries(s); }
+  // `?golden=1`: a full rainbow (one grown sheep per colour) and a Signature knit, for the Golden Fleece checklist.
+  if (golden) { plantGoldenFixture(s); updatePatterns(s); updateDiscoveries(s); }
   // Everything up to act N at once, without lessons (a lesson started on the way is dropped).
   s.lesson = null;
   s.lessonsDone = LESSONS.filter((l) => s.unlocks.includes(l.id)).map((l) => l.id);

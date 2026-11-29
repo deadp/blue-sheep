@@ -6,7 +6,7 @@
 import {
   BENCH_LABEL, BENCH_UPGRADES, RECIPES, STOCK_KINDS, allSources, benchCapacity, benchOwned, benchTier, demandLevel, forecastItemSale,
   forecastJob, forecastUpgrade, handsLevel, handsWord, itemKey, itemName, itemPrice, itemsOf, jobsOf, patternList, recipeOf, seasonLabel,
-  starsWord, upgradeBlocked, upgradeDef, hasUpgrade, qualityWord,
+  starsWord, upgradeBlocked, upgradeDef, hasUpgrade, qualityWord, SIGNATURE_ACT,
   type BenchName, type GameState, type Job, type JobForecast, type Item, type SeenForecast,
 } from "../core/index.js";
 import { btn, head, icon, tag } from "./felt/index.js";
@@ -123,7 +123,8 @@ export function workbenchHtml(state: GameState, view: View): string {
     ? sources.map((s) => `<button class="chip ${s.key === srcKey ? "on" : ""}" data-src="${esc(s.key)}" aria-pressed="${s.key === srcKey}">${swatch(s.mat.hex, "chip-sw")}<span class="nm">${esc(s.label)}</span><span class="meta">${s.mat.kg.toFixed(1)} kg</span></button>`).join("")
     : `<p class="meta">No wool in the shed. Your sheep are shorn in spring and autumn; with auto-sell off the clip waits in the store.</p>`;
   // Locked rare-wool patterns stay hidden until that wool has been seen (no clutter, no spoilers).
-  const pats = patternList(state).filter((p) => { const f = recipeOf(p.item)?.fantasy; return !f || p.known || state.rareSeen?.[f] !== undefined; });
+  // The Signature knit stays out of sight until its time comes (SIGNATURE_ACT).
+  const pats = patternList(state).filter((p) => { const f = recipeOf(p.item)?.fantasy; return (!f || p.known || state.rareSeen?.[f] !== undefined) && (p.item !== "signatureKnit" || p.known || state.act >= SIGNATURE_ACT); });
   return `${head("yarn", "Wool to work")}
     <div class="chips src-chips" role="group" aria-label="Wool to work">${chips}</div>
     ${head("pencil", "Patterns")}
@@ -144,10 +145,11 @@ export function flipLine(it: Item, seen: SeenForecast | null): string {
 }
 
 function itemCard(state: GameState, it: Item): string {
-  const p = itemPrice(it.kind, it.q, demandLevel(state, itemKey(it.kind)));
-  return `<div class="item" data-item="${it.id}" style="--wool:${esc(it.hex)}">
+  const p = itemPrice(it.kind, it.q, demandLevel(state, itemKey(it.kind)), !!it.ribbon);
+  const entered = state.fair.item === it.id;
+  return `<div class="item" data-item="${it.id}"${it.ribbon ? ` data-ribbon="${it.ribbon}"` : ""} style="--wool:${esc(it.hex)}">
     ${swatch(it.hex, "lot-sw")}
-    <div class="i-body"><b>${esc(itemName(it.kind))}</b> <span class="meta">${esc(it.word)} wool</span> ${rareTagFor(it.fantasy)}
+    <div class="i-body"><b>${esc(itemName(it.kind))}</b> <span class="meta">${esc(it.word)} wool</span> ${rareTagFor(it.fantasy)}${it.ribbon ? tag(`${["", "1st", "2nd", "3rd"][it.ribbon]} ribbon`, { icon: "rosette", tone: "butter", cls: "ribbon", title: "Won at the A&P show: it sells for a fifth more" }) : ""}${entered ? tag("Entered for the show", { icon: "calendar", tone: "sky" }) : ""}
       <div>${starsHtml(it.stars)} <span class="meta">${esc(qualityWord(it.stars))}${numbersOn(state) ? ` · quality ${it.q}` : ""}</span></div>
       ${it.seen ? `<div class="meta flip">${flipLine(it, it.seen)}</div>` : ""}</div>
     <div class="i-act">${btn(`Sell · ${p.coins}`, { kind: "secondary", icon: "coin", cls: "small", data: { sellitem: String(it.id) } })}</div>

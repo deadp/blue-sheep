@@ -1,6 +1,6 @@
 /** Sheep card and family tree. */
 import {
-  FAIR_LABEL, PERSONALITY_WORD, TREAT_COST, rareDef, rareWoolOf, ageOf, fondnessWord, type Personality, brushedThisSeason, forecastBrush, isPetId, canBreed, factsFor, familyTree, flavoursOf, fleeceAt, fondWoolMultiplier, fondnessOf,
+  rosetteLabel, PERSONALITY_WORD, TREAT_COST, rareDef, rareWoolOf, ageOf, fondnessWord, type Personality, brushedThisSeason, forecastBrush, isPetId, canBreed, factsFor, familyTree, flavoursOf, fleeceAt, fondWoolMultiplier, fondnessOf,
   fleeceWords, forecastTreat, greetedThisSeason, isAdult, isIll, personalityLine, personalityOf, sheepValue, treatBlocked, treatedThisSeason, woolOf,
   type AncestorNode, type DescendantNode, type GameState, type Sheep, type TreeNode,
 } from "../core/index.js";
@@ -117,7 +117,7 @@ export function sheepCardHtml(state: GameState, view: View): string {
     ? (state.plans[s.id] ? [state.plans[s.id]!] : [])
     : Object.entries(state.plans).filter(([, r]) => r === s.id).map(([e]) => e);
   const planTag = plannedWith.length ? tag(`with ${plannedWith.map((id) => esc(state.sheep[id]?.name ?? "?")).join(", ")}`, { icon: "rings", tone: "sage", title: "Mating planned" }) : "";
-  const rosettes = s.rosettes.map((c) => tag(esc(FAIR_LABEL[c]), { icon: "rosette", tone: "butter", cls: "rosette" })).join("");
+  const rosettes = s.rosettes.map((c) => tag(esc(rosetteLabel(c)), { icon: "rosette", tone: "butter", cls: "rosette" })).join("");
   const traits = traitWords(state, s).map((t) => `<div><dt>${esc(t.label)}</dt><dd>${esc(t.text)}</dd></div>`).join("");
   // Two felt buttons at most; the rest are small stitched icon buttons.
   const primary: string[] = [];

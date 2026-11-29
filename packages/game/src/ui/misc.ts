@@ -46,7 +46,7 @@ export function helpHtml(_state: GameState, _view: View): string {
   </ul>
   ${more("help-keys", "Places and keys", `<ul class="plain small">
     <li>${icon("house", "inl")} House or shed: the board and diary.</li>
-    <li>${icon("store", "inl")} Market: buy and sell. ${icon("vet", "inl")} Vet: tests. ${icon("rosette", "inl")} Fairground: the autumn show. ${icon("mail", "inl")} Mailbox: letters.</li>
+    <li>${icon("store", "inl")} Market: buy and sell. ${icon("vet", "inl")} Vet: tests. ${icon("rosette", "inl")} Showground: the A&amp;P show each autumn. ${icon("mail", "inl")} Mailbox: letters.</li>
     <li>Forecasts use what you know, not the whole truth: surprises teach you, and the next forecast gets sharper.</li>
     <li><b>W A S D</b> or a tap walks the farmer; <b>E</b> says hello or opens a place; hold <b>F</b> to brush; <b>Tab</b> switches to panning.</li>
     <li><b>Esc</b> closes a panel.</li></ul>`)}
@@ -166,7 +166,7 @@ function trayItems(state: GameState): { panel: PanelName; label: string; icon: I
     { panel: "market", label: "Market", icon: "store", on: true },
     { panel: "woolshed", label: "Woolshed", icon: "yarn", on: true },
     { panel: "vet", label: "Vet", icon: "vet", on: has(state, "vet") },
-    { panel: "fair", label: "Fair", icon: "rosette", on: has(state, "fair") },
+    { panel: "show", label: "Show", icon: "rosette", on: has(state, "fair") },
     { panel: "codex", label: "Codex", icon: "book", on: has(state, "cards") },
     { panel: "help", label: "Help", icon: "help", on: true },
     { panel: "settings", label: "Settings", icon: "gear", on: true },

@@ -71,7 +71,15 @@ export function sellLotNow(state: GameState, lot: FleeceLot): number {
   lowerDemand(state, key, lot.greasy * RAW_STEP);
   state.money += p.coins;
   state.stats.coinsEarned += p.coins;
+  // A shearing sold (chapter goals): the season it was shorn, once. Old Tom's gift fleece isn't a shearing.
+  const clips = (state.stats.clipsSold ??= []);
+  if (lot.sheep !== "tom" && isShearingSeason(lot.season) && !clips.includes(lot.season)) clips.push(lot.season);
   return p.coins;
+}
+
+/** Shearings from which at least one fleece has been sold (chapter goals: "3 shearings sold"). */
+export function shearingsSold(state: GameState): number {
+  return state.stats.clipsSold?.length ?? 0;
 }
 
 /** Player action: sell a stored lot. */
@@ -136,6 +144,7 @@ export function shearFlock(state: GameState, t: number, used: Set<string>): Shea
     if (!isAdult(s, t) || used.has(s.id)) continue;
     const lot = makeLot(state, s, t);
     rep.lots += 1; rep.kg += lot.greasy;
+    if (lot.fantasy && state.stats.firstFantasyFleece == null) state.stats.firstFantasyFleece = t;
     const sellNow = (): number => {
       const c = sellLotNow(state, lot), shed = hasUpgrade(state, "shearing") ? SHEARING_BONUS : 1;
       rep.shedBonus += Math.round(c / lot.fond - c / lot.fond / shed);

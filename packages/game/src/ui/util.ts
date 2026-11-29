@@ -86,7 +86,7 @@ function segments(n: number, kind: string): string {
 }
 
 /**
- * The one odds meter used everywhere (orders, fair, visitor): ten segments filling warm → green, the odds
+ * The one odds meter used everywhere (orders, the A&P show, visitor): ten segments filling warm → green, the odds
  * in words, a "long shot · even · likely · sure" scale underneath, and the percentage only with numbers.
  */
 export function oddsMeter(state: GameState, p: number, o: MeterOptions = {}): string {
@@ -156,7 +156,7 @@ export const UNLOCK_WORDS: Record<Unlock, string> = {
   vet: "The vet's tests",
   orders: "Villager orders at the mailbox",
   numbers: "Percentages and measurements",
-  fair: "The village fair every autumn",
+  fair: "The A&P show every autumn",
   tree: "Family trees",
   visitor: "Visiting rams each spring",
   farm: "Farm improvements and winter weather",
