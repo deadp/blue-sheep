@@ -24,7 +24,7 @@ function lambReveal(state: GameState, view: View, l: Sheep, f: CrossForecast | u
   const blue = w.trueBlue;
   const words = `${w.word}${blue ? " (true blue)" : ""}${rare ? `, ${rare.name.toLowerCase()}` : ""}${l.phenotype["pattern"] === "spotted" ? ", spotted" : ""}${l.phenotype["horns"] === "horned" ? ", horned" : ""}`;
   const why = rare ? "A rare fleece!" : surprise ? (inTen ? "A long shot!" : "Not one of your ten!") : "";
-  return `<button class="born flip ${surprise ? "surprise" : ""} ${rare ? "rare" : ""} ${blue ? "blue" : ""} ${first ? "first" : ""}" ${rare ? `data-rare-wool="${esc(rare.id)}" ` : ""}data-sheep="${esc(l.id)}" data-family="${esc(w.family)}" data-wool="${esc(w.hex)}" style="--d:${k};--wool:${esc(w.hex)}" aria-label="${esc(`${l.name}, ${words}`)}">
+  return `<button class="born flip ${surprise ? "surprise" : ""} ${rare ? "rare" : ""} ${blue ? "blue" : ""} ${first ? "first" : ""}" ${rare ? `data-rare-wool="${esc(rare.id)}" ` : ""}data-sheep="${esc(l.id)}" data-key="${esc(w.key)}" data-family="${esc(w.family)}" data-wool="${esc(w.hex)}" style="--d:${k};--wool:${esc(w.hex)}" aria-label="${esc(`${l.name}, ${words}`)}">
     <span class="flip-inner">
       <span class="f-back" aria-hidden="true">${icon("sheep", "lg")}</span>
       <span class="f-front">
@@ -75,7 +75,7 @@ function matingRows(state: GameState, view: View, r: SeasonReport): string {
       ${lambs.length ? `<div class="r-stamps">${lambs.map((l, k) => {
         const hit = ex.inTen[k] ?? true;
         const fm = f ? forecastMark(hit) : null;
-        return `<span class="stamp-cell ${tierOf(l) === "first" ? "first" : ""}" style="--d:${k}"><span class="lamb-stamp" aria-hidden="true" style="--wool:${esc(woolOf(l).hex)}"></span>${fm ? `<span class="fc-mark ${hit ? "hit" : "miss"}"><span aria-hidden="true">${fm.mark}</span> ${esc(fm.words)}</span>` : ""}</span>`;
+        return `<span class="stamp-cell ${tierOf(l) === "first" ? "first" : ""}" data-sheep="${esc(l.id)}" style="--d:${k}"><span class="lamb-stamp" aria-hidden="true" style="--wool:${esc(woolOf(l).hex)}"></span>${fm ? `<span class="fc-mark ${hit ? "hit" : "miss"}"><span aria-hidden="true">${fm.mark}</span> ${esc(fm.words)}</span>` : ""}</span>`;
       }).join("")}</div>` : ""}
     </div>`;
   }).join("");

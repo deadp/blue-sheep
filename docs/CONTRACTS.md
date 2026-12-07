@@ -705,6 +705,11 @@ discovery/concept cards.
   Also (not contract): `debug.lastSound()` (the last bleat's voice params, `steps`, `played`, `reason`
   = `muted | locked | no-audio | busy`), `debug.voiceOf(id)` and `async debug.renderVoice(id | VoiceInput,
   "one" | "random")` (offline render: `{ voice, steps, sampleRate, samples }`).
+  Lambing ceremony (not contract): `debug.chimes()` returns `{ asked, played, reason, pending }`, read-only: the report's chimes asked for,
+  the ones that really sounded (none before the page's first tap, none while muted: `reason` is then `locked` or `muted`), and how many are
+  still waiting to play (Skip and closing the report drop them). The report's lamb cards carry `data-key` (the wool class key, the
+  forecast's swatch key) and each stamp cell `data-sheep`; `.born.first` / `.stamp-cell.first` mark the first-of-kind tier. The "Short lambing"
+  setting is `localStorage["blue-sheep-short-lambing"]` (not in the save); Skip is one-off. `probe/ceremony.mjs` checks them.
 - Fondness in voices: `voiceFor({..., fondness})` warms a flock sheep's delivery (smoother, less breathy, a
   little rising, and sometimes an extra happy bleat) without changing pitch, vowel or length.
   `petVoiceFor(kind, fondness)`: terrier yap-yap(-yap) ~560 Hz, collie woof(-woof) ~340 Hz, Maremma one deep

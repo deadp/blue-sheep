@@ -315,7 +315,11 @@ export class App {
       if (quick && !first) continue;
       const at = quick ? 0.1 : 0.5 + Math.max(0, rows.indexOf(dam)) * 0.6 + k * 0.45;
       const play = (f: number, d: number, g: number, len?: number): void => {
-        this.chimeTimers.push(setTimeout(() => this.voices.chime(f, 0, g, len), d * 1000));
+        const t = setTimeout(() => {
+          this.chimeTimers = this.chimeTimers.filter((x) => x !== t);
+          this.voices.chime(f, 0, g, len);
+        }, d * 1000);
+        this.chimeTimers.push(t);
       };
       if (first) {
         // a warm rising triad, ringing longer than the ordinary chime
@@ -1254,6 +1258,8 @@ export class App {
           } as WorldSheep, px),
         /** What the world would draw now, by kind (meshes, triangles, shadow-pass meshes), for the perf budget. */
         breakdown: () => this.world.debugBreakdown(),
+        /** Lambing chimes: asked for, really sounded (never before the first tap, never when muted), why the last one did not, and how many are still waiting to play. */
+        chimes: () => ({ ...this.voices.chimeStats(), pending: this.chimeTimers.length }),
         /** The voice params of the last bleat (played or not: `played`/`reason` say which). */
         lastSound: () => this.voices.lastSound(),
         /** The stable voice of a sheep (or a dog/cat by PetId), without playing it. */

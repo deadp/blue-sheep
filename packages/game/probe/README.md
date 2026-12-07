@@ -8,7 +8,7 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → world → dressing → voices → tutorial → lessons → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → world → dressing → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
 | `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
@@ -132,6 +132,15 @@ therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the 
   orders, vet, farm, dogs and cat lessons are completed by real clicks; a lesson
   resumes after a sleep; the forecast keeps ten lambs on one row and long names
   clear of the hint at 1280×800 and 1024×768. Screenshots `lesson-*`, `forecast-*`.
+- **ceremony.mjs**: the lambing ceremony (stamps, forecast marks, first-of-kind tier, Skip, Short lambing, chimes). From `?seed=7&fresh=1&nomotion=1`
+  a mating is planned by real clicks and the HUD's Next season pressed: every lamb in the report has one stamped swatch in its wool and exactly one
+  fc-mark, and the mark is the rule's (a hit when the lamb's wool class is an unused one of the ten tiles the report quotes; a hit's class is among the
+  classes of `forecast.cross` taken before planning); three lambings are checked. On `?act=4&rare=steel` (with `rareSeen.steel` cleared in the page: this farm
+  has not met steel) the carrier pair's steel lamb is first-tier (card and stamp, glowing) and an ordinary lamb in the same report is not; exactly one
+  first per unseen rare wool; a later steel lamb is rare but not first. With motion on: Skip stops every running animation, hides itself, keeps all cards and
+  stamps, silences waiting chimes and is not remembered; Short lambing writes `localStorage["blue-sheep-short-lambing"]`, survives a reload (the next report is
+  quick, no Skip, ordinary lambs silent) and the save gains no field. Chimes (`__game.debug.chimes()`): none sound before the first tap on the page, and none
+  after Mute. Shots: `ceremony-ordinary`, `ceremony-first`, `ceremony-short`.
 - **video.mjs**: records 10 s of the idle world with motion on to `idle.webm`.
   Watch it for flicker and jitter.
 
