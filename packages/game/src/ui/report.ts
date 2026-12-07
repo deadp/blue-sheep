@@ -1,10 +1,11 @@
-/** The season report: lambs next to the forecast the player saw, money, orders, the A&P show, event, discoveries, act advance. */
+/** The season report: lambs next to the forecast the player saw, money, orders, the A&P show (and the Golden Fleece), event, discoveries, a new chapter. */
 import {
-  LONG_SHOT, resultLabel, rosetteLabel, MICE_ANNOUNCE, fractionWords, itemName, PET_NAME, paceStep, rareDef, rareWoolOf, seasonLabel, woolOf, type CrossForecast, type GameState, type SeasonReport, type Sheep,
+  LONG_SHOT, chapterLabel, resultLabel, rosetteLabel, MICE_ANNOUNCE, fractionWords, itemName, PET_NAME, paceStep, rareDef, rareWoolOf, seasonLabel, woolOf, type CrossForecast, type GameState, type SeasonReport, type Sheep,
 } from "../core/index.js";
 import { lambTile, litterLooks } from "./forecast.js";
 import { forecastMark, lambTier } from "./ceremony.js";
 import { flipLine } from "./craft.js";
+import { ACT_ICONS } from "./track.js";
 import { cap, discoveryText, discoveryTitle, esc, letterText, portrait, UNLOCK_ICON, UNLOCK_WORDS } from "./util.js";
 import { btn, head, icon, iconize, nm, type IconName } from "./felt/index.js";
 import type { View } from "./view.js";
@@ -87,13 +88,25 @@ function latestSummary(state: GameState): string {
     <div class="row">${btn("Carry on", { kind: "primary", icon: "check", data: { close: "" } })}</div>`;
 }
 
+/** The Supreme: Golden Fleece on show day, next to the forecast the player saw when they entered the collection. */
+export function goldenCard(r: Pick<SeasonReport, "golden">): string {
+  const g = r.golden;
+  if (!g) return "";
+  const piece = (ok: boolean, label: string) => `<li data-golden-piece-result data-met="${ok ? 1 : 0}">${icon(ok ? "check" : "minus", "inl")} ${label}</li>`;
+  return `<div class="dcard show-result golden-result ${g.met ? "sparkle" : ""}" data-golden-result data-met="${g.met ? 1 : 0}">
+    <div class="d-top">${icon("sparkle", "inl")} Supreme: Golden Fleece${g.met ? " <b>Won!</b>" : ""}</div>
+    <div class="meta" data-golden-seen>${icon("dice", "inl")} When you entered (${esc(seasonLabel(g.seen.season))}) the forecast said: ${esc(g.seen.text)}</div>
+    <ul class="plain">${piece(g.rainbow, "A rainbow")}${piece(g.rare, "Rare wool")}${piece(g.knit, "Signature knit")}</ul>
+    <div>${esc(g.text)}</div></div>`;
+}
+
 export function reportHtml(state: GameState, view: View): string {
   const r = view.report;
   if (!r) return latestSummary(state);
   const blocks: string[] = [];
   if (r.actAdvanced) {
     const a = r.actAdvanced;
-    blocks.push(`<div class="act-banner">${icon("rosette", "xl")}<div><div class="act">Act ${a.act + 1} · ${esc(a.title)}</div><blockquote>“${esc(a.line)}”</blockquote>
+    blocks.push(`<div class="act-banner" data-chapter="${a.act}">${icon(ACT_ICONS[a.act] ?? "rosette", "xl")}<div><div class="act">${esc(chapterLabel(a))}</div><blockquote>“${esc(a.line)}” <span class="meta">— ${esc(a.who)}</span></blockquote>
       <div><b>New goal:</b> ${esc(a.goalText)}</div></div></div>`);
   }
   // At most one new concept a season (core/pacing.ts): named, with Old Tom's one-line introduction.
@@ -125,7 +138,7 @@ export function reportHtml(state: GameState, view: View): string {
         ${lead.first ? `<div class="meta">It's in the ${btn("codex", { kind: "ghost", icon: "book", cls: "inline", data: { open: "codex", tab: "rare" } })} now.</div>` : ""}</div></div>`);
     }
   }
-  if (r.endingReached) blocks.push(`<div class="act-banner gold">${icon("rosette", "xl")}<div><div class="act">Your breed is registered!</div><div>The whole village is coming to see.</div></div></div>`);
+  if (r.endingReached) blocks.push(`<div class="act-banner gold" data-ending>${icon("sparkle", "xl")}<div><div class="act">The Golden Fleece is yours!</div><div>The whole valley is at the showground to see.</div></div></div>`);
   const matings = matingRows(state, view, r);
   const soundOn = view.sound?.on ?? true;
   const mute = r.lambs.length ? `<button class="ghost lamb-mute" data-toggle="lamb-sound" aria-pressed="${soundOn ? "false" : "true"}">${icon("sound", "inl")}<span class="b-t">${soundOn ? "Mute lamb sounds" : "Unmute lamb sounds"}</span></button>` : "";
@@ -159,7 +172,7 @@ export function reportHtml(state: GameState, view: View): string {
         ${fr.seen ? `<div class="meta" data-show-seen>${icon("dice", "inl")} You expected: ${esc(fr.seen.text)}</div>` : `<div class="meta">No entry this year.</div>`}
         <div>${esc(fr.text)}</div></div>`;
     }).join("");
-    blocks.push(`${head("rosette", "The A&P show")}<div class="dcards">${cards}</div>`);
+    blocks.push(`${head("rosette", "The A&P show")}<div class="dcards">${cards}${goldenCard(r)}</div>`);
   }
   const money = (i: IconName, v: string, label: string, cls = "") => `<div class="money ${cls}">${icon(i)}<b>${v}</b><span>${label}</span></div>`;
   const lines: string[] = [];

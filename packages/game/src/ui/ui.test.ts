@@ -44,6 +44,8 @@ const VOCAB = new Set([
   "shed-tab", "job", "bench", "pattern", "locked", "cf", "item", "kind", "item-kind", "crafted", "new-pattern",
   // rare wools: the vet's screen (an action) and markers for probes and styles (codex cards, forecast lines, report banners, vet rows)
   "screen", "screened", "screen-forecast", "screen-expected", "rare", "rare-chance", "rare-fact", "rare-wool", "rare-lamb", "rare-expected", "found",
+  // chapters and the Golden Fleece: the report's chapter banner and ending, the entry (an action) and its markers
+  "chapter", "ending", "entergolden", "golden-entry", "entered", "golden-entered", "golden-result", "golden-seen", "golden-piece-result", "ending-golden",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;
@@ -287,11 +289,41 @@ describe("panel content", () => {
     expect(h).toContain("data-close");
   });
 
-  it("ending celebrates with stats and lets you keep farming", () => {
-    const h = renderPanel(fx("act5").state, view({ panel: "ending" }));
+  it("ending celebrates the Golden Fleece with stats, quotes the forecast seen, and lets you keep farming", () => {
+    const s = fx("act5").state;
+    const h = renderPanel(s, view({ panel: "ending" }));
     expect(h).toContain("data-close");
     expect(h).toContain("data-newgame");
     expect(h).toContain("lambs born");
+    expect(h).toContain("The Golden Fleece");
+    expect(h).toContain("data-ending-golden");
+    expect(h).toContain(s.ending!.golden!.seen.text);
+    expect(h).not.toMatch(/registry|breed of your own/i);
+  });
+
+  it("the show panel's Golden Fleece has a real entry with the forecast, and the report's card quotes the forecast seen", async () => {
+    const core = await import("../core/index.js");
+    const { fastForward } = await import("../debug.js");
+    const s = fastForward(7, 5, undefined, true).state;
+    const before = renderPanel(s, view({ panel: "show" }));
+    expect(before).toContain('data-entergolden="1"');
+    expect(before).not.toContain("Entries open soon");
+    checkCommon(before, s, "show/golden");
+    const e = core.enterGolden(s, true)!;
+    const after = renderPanel(s, view({ panel: "show" }));
+    expect(after).toContain('data-entergolden="0"');
+    expect(after).toContain(e.seen.text);
+    const show = s.fair.nextSeason;
+    let r = core.advanceSeason(s);
+    while (r.endedSeason < show) r = core.advanceSeason(s);
+    const rep = renderPanel(s, view({ panel: "report", report: r }));
+    expect(rep).toContain('data-golden-result data-met="1"');
+    expect(rep).toContain(e.seen.text);
+    expect(rep).toContain("data-ending");
+    checkCommon(rep, s, "report/golden");
+    // Before the last chapter there is no Golden Fleece section at all.
+    const c5 = fastForward(7, 4).state;
+    expect(renderPanel(c5, view({ panel: "show" }))).not.toContain("data-golden");
   });
 
   it("settings has motion, sound, export, import and a confirmed new game", () => {
@@ -482,14 +514,15 @@ describe("presentation", () => {
     expect(h).toMatch(/lamb-tile[a-z ]* hit/);
   });
 
-  it("the act track shows six chapter milestones in the board and a mini track in the HUD", () => {
+  it("the story track shows six chapter milestones in the board and a mini track in the HUD", () => {
     for (const name of ["fresh", "act3"]) {
       const s = fx(name).state;
       const b = renderPanel(s, view({ panel: "board" }));
       const track = b.slice(b.indexOf('class="act-track'));
       expect(track.match(/<li class="(done|now|later)"/g)?.length, name).toBe(6);
       expect(track.match(/<li class="done"/g)?.length ?? 0, name).toBe(s.act);
-      expect(b).toContain(`Story progress: act ${s.act + 1} of 6`);
+      expect(b).toContain(`Story progress: chapter ${s.act + 1} of 6`);
+      expect(b).toContain(`Chapter ${s.act + 1} · `);
       expect(hudHtml(s, view())).toContain('class="act-track mini"');
     }
   });
@@ -799,7 +832,9 @@ describe("rare wools in the panels", () => {
     expect(kept).toContain("Before the screen: A screen would show what is hiding.");
     expect(kept).not.toMatch(/has no [a-zé -]+ copy/);
     checkCommon(after, s, "vet/after");
-    const early = fx("act2").state;
+    // The screen opens with chapter index 3 ("True blue"): not a chapter earlier.
+    const early = structuredClone(fx("act2").state) as GameState;
+    early.act = 2;
     expect(renderPanel(early, view({ panel: "vet" }))).not.toContain("data-screen=");
   });
 

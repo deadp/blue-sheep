@@ -4,7 +4,7 @@
  */
 import {
   acceptOrder, advanceSeason, buySheep, buyUpgrade, hasUpgrade, upgradeDef, canBreed, declineOrder, deserialize, enterFair, enterShowItem, forecastCross, forecastFair,
-  forecastShowItem, forecastShowSheep, forecastGoldenFleece, goldenFleeceStatus, showClasses, giveItem, postItemOrder,
+  forecastShowItem, forecastShowSheep, forecastGoldenFleece, goldenFleeceStatus, enterGolden, showClasses, giveItem, postItemOrder,
   forecastOrder, hireVisitingRam, isAdult, isEnding, markEndingShown, newGame, planMating, renameSheep, sellSheep,
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
@@ -81,6 +81,7 @@ export type Action =
   | { type: "enter"; id: string | null }
   /** The A&P show: a finished item (its id) for this year's craft class (null withdraws). */
   | { type: "enterItem"; id: number | null }
+  | { type: "enterGolden"; on: boolean }
   | { type: "hire" }
   | { type: "upgrade"; id: string }
   /** Give a sheep in the flock, or an owned dog/cat, a treat (1 coin, once a season). Greeting is opening its card. */
@@ -938,6 +939,7 @@ export class App {
       else if (d["decline"]) this.mutate(() => declineOrder(this.state, d["decline"]!));
       else if (d["enter"]) this.mutate(() => enterFair(this.state, d["enter"] === "none" ? null : d["enter"]!));
       else if (d["enteritem"]) this.mutate(() => enterShowItem(this.state, d["enteritem"] === "none" ? null : Number(d["enteritem"])));
+      else if (d["entergolden"]) this.mutate(() => { enterGolden(this.state, d["entergolden"] === "1"); });
       else if (d["sleep"]) { void this.sleep().catch((e: unknown) => toast(e instanceof Error ? e.message : String(e))); return; }
       else if (d["rename"]) {
         const s = this.state.sheep[d["rename"]];
@@ -1059,6 +1061,7 @@ export class App {
       case "decline": this.mutate(() => declineOrder(this.state, a.id)); break;
       case "enter": this.mutate(() => enterFair(this.state, a.id && a.id !== "none" ? a.id : null)); break;
       case "enterItem": this.mutate(() => enterShowItem(this.state, a.id ?? null)); break;
+      case "enterGolden": this.mutate(() => { enterGolden(this.state, a.on !== false); }); break;
       case "hire": this.mutate(() => hireVisitingRam(this.state)); break;
       case "upgrade": this.buyUpgrade(a.id); break;
       case "treat": this.treat(a.id); break;

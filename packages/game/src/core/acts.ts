@@ -95,7 +95,7 @@ export function actInfo(state: GameState, act: ActNumber): ActInfo {
   const endless = act === 5 && state.ending !== null;
   const p = endless ? { text: "The Golden Fleece is yours. Keep farming for the joy of it.", progress: 1 } : progressOf(state, act);
   return {
-    act, title: endless ? "Endless pastures" : def.title, line: def.line,
+    act, title: endless ? "Endless pastures" : def.title, line: def.line, who: def.who,
     goalText: endless ? "Keep your rainbow flock happy — and see what else turns up." : def.goalText,
     progressText: p.text, progress: p.progress, unlocks: def.unlocks, flockCap: def.flockCap, endless,
   };
@@ -147,4 +147,9 @@ export function isEnding(state: GameState): boolean {
 
 export function markEndingShown(state: GameState): void {
   if (state.ending) state.ending.shown = true;
+}
+
+/** The chapter as the player reads it: "Chapter 3 · The woolshed" (or "Endless pastures" after the ending). */
+export function chapterLabel(a: Pick<ActInfo, "act" | "title" | "endless">): string {
+  return a.endless ? a.title : `Chapter ${a.act + 1} · ${a.title}`;
 }

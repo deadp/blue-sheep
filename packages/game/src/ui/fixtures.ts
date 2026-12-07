@@ -40,7 +40,7 @@ function toAct(s: GameState, a: 1 | 2 | 3 | 4 | 5): void {
 
 export interface Fixture { name: string; state: GameState; report: SeasonReport | null }
 
-/** fresh (chapter 0), afterFirst (1 + report), midAct1, act2 (woolshed), act3 (numbers, fair, rare screen), act4 (tree, visitor), act5 (ending). */
+/** fresh (chapter 0), afterFirst (1 + report), midAct1, act2 (woolshed), act3 (numbers, fair, rare screen), act4 (tree, visitor), act5 (the Golden Fleece won: the ending). */
 export function fixtures(seed = 7): Fixture[] {
   const out: Fixture[] = [];
   const fresh = newGame(seed);
@@ -78,7 +78,10 @@ export function fixtures(seed = 7): Fixture[] {
   const a5 = clone(a4);
   toAct(a5, 5);
   const r5 = greedySeason(a5);
-  a5.ending = { shown: false, season: a5.season };
+  a5.ending = {
+    shown: false, season: a5.season,
+    golden: { season: a5.season - 1, met: true, pieces: 3, rainbow: true, rare: true, knit: true, seen: { p: 1, text: "Your collection is complete. Bring it on show day.", season: a5.season - 2 }, text: "Supreme: Golden Fleece!" },
+  };
   out.push({ name: "act5", state: a5, report: r5 });
   return out;
 }

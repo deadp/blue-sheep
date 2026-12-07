@@ -251,6 +251,8 @@ export interface ActDef {
   act: ActNumber;
   title: string;
   line: string;
+  /** Who says the line. */
+  who: string;
   goalText: string;
   /**
    * Concepts that become available during this act. In play they arrive one at a time on the pacing
@@ -268,29 +270,29 @@ export interface ActDef {
  */
 export const ACTS: ActDef[] = [
   {
-    act: 0, title: "The old farm", line: "The farm's yours, love. Let's see what the flock gives us.",
+    act: 0, title: "The old farm", who: "Old Tom", line: "The farm's yours, love. Let's see what the flock gives us.",
     goalText: "Plan a mating, then see your first lambs next season.", unlocks: [], flockCap: 10,
   },
   {
-    act: 1, title: "Hidden colours", line: "White on top, colour underneath!",
+    act: 1, title: "Hidden colours", who: "Old Tom", line: "White on top, colour underneath!",
     goalText: "Breed a lamb with a visible colour, and sell three shearings.",
     unlocks: ["cards", "orders", "vet", "farm", "dogs", "cat"], flockCap: 10,
   },
   {
-    act: 2, title: "The woolshed", line: "Wool's worth more with a bit of mahi in it.",
+    act: 2, title: "The woolshed", who: "Aunty Mere", line: "Wool's worth more with a bit of mahi in it.",
     goalText: "Sell three different kinds of item, and fill two orders.", unlocks: ["craft"], flockCap: 12,
   },
   {
-    act: 3, title: "True blue", line: "Now, a blue one. That'd turn heads at the show.",
+    act: 3, title: "True blue", who: "Old Tom", line: "Now, a blue one. That'd turn heads at the show.",
     goalText: "Breed a true blue sheep, and win a ribbon (first to third) at the A&P show.", unlocks: ["numbers", "fair", "visitor"], flockCap: 16,
   },
   {
-    act: 4, title: "Fresh blood and rare wool", line: "Reckon you'll never beat my Romneys.",
+    act: 4, title: "Fresh blood and rare wool", who: "Barry", line: "Reckon you'll never beat my Romneys.",
     goalText: "Shear your first fantasy fleece, and win first in any show class.", unlocks: ["tree"], flockCap: 24,
   },
   {
-    act: 5, title: "The Golden Fleece", line: "A letter from the show committee: the Golden Fleece is open.",
-    goalText: "Win the Golden Fleece at the A&P show.", unlocks: [], flockCap: 24,
+    act: 5, title: "The Golden Fleece", who: "the show committee", line: "A letter from the show committee: the Golden Fleece is open.",
+    goalText: "Win the Golden Fleece at the A&P show: a rainbow, a rare wool and a Signature knit.", unlocks: [], flockCap: 24,
   },
 ];
 

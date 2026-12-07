@@ -51,11 +51,11 @@ export const CONCEPTS: Concept[] = [
   {
     id: "inbreeding", title: "Inbreeding", icon: "family",
     text: "Close kin share hidden copies, so their lambs get two of the same — including weak ones. Inbred lambs come small. Fresh blood from outside keeps a flock hardy.",
-    unlocked: (s) => s.act >= 3, hint: "Something about close kin…",
+    unlocked: (s) => s.act >= 4, hint: "Something about close kin…",
   },
   {
-    id: "breed", title: "Your own breed", icon: "rosette",
-    text: "A breed is a flock that breeds true: blue lambs from blue parents, fine wool, and enough unrelated lines to stay healthy. You're keeping many families, not just one.",
+    id: "breed", title: "A rainbow flock", icon: "rosette",
+    text: "The Golden Fleece wants six strong colours alive at once: red, orange, yellow, green, blue and purple. Each colour is its own little breed — keep a line of each, with enough unrelated sheep to stay healthy, and never sell the last of a colour.",
     unlocked: (s) => s.act >= 5, hint: "The last chapter.",
   },
 ];

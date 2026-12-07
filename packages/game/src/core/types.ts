@@ -308,8 +308,9 @@ export type ActNumber = 0 | 1 | 2 | 3 | 4 | 5;
 export interface ActInfo {
   act: ActNumber;
   title: string;
-  /** Villager hook line spoken on entry. */
+  /** Villager hook line spoken on entry, and who says it. */
   line: string;
+  who: string;
   goalText: string;
   progressText: string;
   /** 0..1 */

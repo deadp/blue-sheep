@@ -1,6 +1,6 @@
 /** Title, help, settings, ending and the HUD. */
 import {
-  TUTORIAL_STEPS, canBreed, currentAct, growingLambs, lambRoom, seasonLabel, seasonOfYear, tutorialInfo, tutorialStep, type GameState,
+  TUTORIAL_STEPS, canBreed, chapterLabel, currentAct, growingLambs, lambRoom, seasonLabel, seasonOfYear, tutorialInfo, tutorialStep, type GameState,
 } from "../core/index.js";
 import { esc, has } from "./util.js";
 import type { PanelName, View } from "./view.js";
@@ -92,14 +92,16 @@ function tookWords(seasons: number): string {
 
 export function endingHtml(state: GameState, _view: View): string {
   const st = state.stats;
+  const g = state.ending?.golden;
   const stat = (i: IconName, n: number, label: string) => `<div class="stat">${icon(i, "lg")}<b>${n}</b><span>${esc(label)}</span></div>`;
   return `<div class="ending">
     <div class="confetti" aria-hidden="true">${"<i></i>".repeat(18)}</div>
-    <div class="title-art" aria-hidden="true">${icon("rosette", "xl")}</div>
-    <h1>A breed of your own</h1>
-    <p>Six blue sheep, fine wool, healthy lines. The registry has a new page with your farm's name on it.</p>
-    <div class="stats">${stat("sheep", st.lambsBorn, "lambs born")}${stat("heart", st.bluesBorn, "true blue lambs")}${stat("sparkle", st.discoveries, "discoveries")}${stat("mail", st.ordersFilled, "orders filled")}${stat("rosette", st.fairsWon, "rosettes")}${stat("coin", st.coinsEarned, "coins earned")}</div>
-    <p class="meta">It took ${tookWords(state.season)}.</p>
+    <div class="title-art" aria-hidden="true">${icon("sparkle", "xl")}</div>
+    <h1>The Golden Fleece</h1>
+    <p>Bunting over the showground, the smell of pavlova from the tent, and Barry shaking your hand. A rainbow of your own breeding, a rare wool and your Signature knit: the Supreme is yours.</p>
+    ${g ? `<div class="ending-reveal" data-ending-golden><div class="meta" data-golden-seen>${icon("dice", "inl")} When you entered (${esc(seasonLabel(g.seen.season))}) the forecast said: ${esc(g.seen.text)}</div><div><b>${esc(seasonLabel(g.season))}:</b> ${esc(g.text)}</div></div>` : ""}
+    <div class="stats">${stat("sheep", st.lambsBorn, "lambs born")}${stat("heart", st.bluesBorn, "true blue lambs")}${stat("sparkle", st.discoveries, "discoveries")}${stat("mail", st.ordersFilled, "orders filled")}${stat("rosette", st.showPlaced ?? st.fairsWon, "ribbons and rosettes")}${stat("coin", st.coinsEarned, "coins earned")}</div>
+    <p class="meta">It took ${tookWords(state.ending?.season ?? state.season)}. The farm is still yours: keep breeding for the joy of it.</p>
     <div class="row center">${btn("Keep farming", { kind: "primary", cls: "big", icon: "sheep", data: { close: "" } })}${btn("Start a new farm", { icon: "sprout", data: { newgame: "" } })}</div>
   </div>`;
 }
@@ -154,7 +156,7 @@ function goalPill(state: GameState): string {
     const def = TUTORIAL_STEPS[tut.step - 1]!;
     return `<button class="pill goal tut" data-open="help" data-hud-piece="goal" title="Tutorial: step ${tut.step} of ${TUTORIAL_STEPS.length}">${icon("tom")}<span class="g-text"><span class="g-act">Tutorial ${tut.step}/${TUTORIAL_STEPS.length}</span>${esc(def.title)}</span></button>`;
   }
-  return `<button class="pill goal" data-open="board" data-hud-piece="goal" title="${esc(`${a.endless ? "Endless" : `Act ${a.act + 1}`} · ${a.title}: ${a.progressText}`)}">${icon(ACT_ICONS[Math.min(a.act, ACT_ICONS.length - 1)]!)}<span class="g-text">${esc(a.goalText)}</span>${actTrack(state, true)}</button>`;
+  return `<button class="pill goal" data-open="board" data-hud-piece="goal" title="${esc(`${chapterLabel(a)}: ${a.progressText}`)}">${icon(ACT_ICONS[Math.min(a.act, ACT_ICONS.length - 1)]!)}<span class="g-text">${esc(a.goalText)}</span>${actTrack(state, true)}</button>`;
 }
 
 /** Everything that can live in the bag's tray, in order, with whether it has arrived yet. */
