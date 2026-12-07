@@ -860,6 +860,13 @@ and tuning is a separate commit only if a target is badly missed.
   against §10.1.
 - **Demo:** the full arc; the ending at the show.
 
+*Phase 7 step B notes (07-12-2026; CONTRACTS §16, `docs/BACKLOG.md` lists the open choices with a ?):* the chapter ladder is the
+one merged in PRs #2, #5, #20 and #28 (index 0–5 in `state.act`, "Chapter 1" to "Chapter 6" on screen). On it: the Golden Fleece is
+entered from the show panel (the entry keeps the forecast shown then; the report and the ending panel quote it next to the result);
+the first win ends the story and free play follows ("Endless pastures"); there is no seventh chapter. The Rare wool show class opens
+at ch4 (§10.3), the Signature knit and the Golden Fleece class at ch5. Not built yet: the ending scene in the valley (bunting, pavlova
+tent, Barry, birds on the rail: the ending is a panel), and §10.5's separate four-step woolshed tutorial.
+
 ### Phase 8: River valley map
 - **Scope:** new `world3d/farm.ts` terrain (a valley heightfield strip, creek spline, bridge,
   road, bush edge levels, showground in the village); zones and hotspots per §9; camera pan with

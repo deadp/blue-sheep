@@ -5,23 +5,17 @@ A cozy, turn-based sheep-breeding game built on realistic genetics (TypeScript, 
 Done: the v3 design is fully built, from pigment colours and breeds to the Golden Fleece ending.
 
 ## Now
-- Branch complete-game is the default and the only branch. CI (typecheck and unit tests, homelab runner) runs on PRs since 22-10-2026 (#14).
+- Default branch complete-game. CI (typecheck and unit tests, homelab runner) runs on PRs since 22-10-2026 (#14).
 - v3 phases 1 to 6 are done: genetics library, pigment colours, breeds and wool types,
   wool store and demand meters, woolshed crafting queue, fantasy wools (15-10-2026).
-- Fleece looks: style e (felted shell with curl shader, fine wavy staple locks) is the default since 15-10-2026;
-  steel wool has ringlets. The `?fleece=a|b|c|d` styles remain as experiments.
-- Phase 7 is partly built: six chapters, ActNumber 0..5, chapter stats, save key v4 (18-10-2026), and the chapter
-  ladder with goal checks, progress lines, rare gate at chapter 3 and remapped unlocks and pacing (19-10-2026).
-- Still to do in Phase 7 (docs/BACKLOG.md): item orders, A&P show, Golden Fleece, pōhutukawa summer-red rule,
-  and the sim check result that the first rare fleece comes by median season 27. The blind sim now prints a
-  chapter/rare-fleece stats block (--seeds n; 21-10-2026), screens a visiting ram before hiring, rare alleles are x2,
-  and the sim is run as four chunks of at most 8 seeds, blind8a to blind8d (27-10-2026, #24; replaces the blind30a-d long runs).
-  PR 20 (chapter 2 goal: sell 3 item kinds, 27-10-2026) and the sim farmer's woolshed spread (chapter 3 earlier, 28-10-2026, #26)
-  are not yet measured: run blind8a to blind8d after them and read the 30-seed numbers (docs/BACKLOG.md).
-- Lambing ceremony steps 1 and 2 of 3 are built (forecast marks, first tier, skip; #23, 27-10-2026).
-- Preview workflow (#25, 27-10-2026): a push to `queue/q<id>` builds the game and force-pushes it to `preview/q<id>`
-  for preview.home; deleting the queue branch removes the preview (the delete half only works from the default branch).
-- Phases 8 to 10 are still to do: river valley map, native birds, optional Blender model refresh.
+- Fleece looks: style e (felted shell with curl shader) is the default; steel wool has ringlets. Cloud wool has three cumulus
+  variants behind `?cloudv=1|2|3` (old look is the default), awaiting the user's pick.
+- Phase 7 steps A and B are built on branch phase7-port (07-12-2026): the A&P show, item and wool-type orders, Signature knit,
+  Golden Fleece checklist, pōhutukawa summer red (A), and the Golden Fleece as the ending (B), on origin's six-chapter ladder.
+  They were first built on a stale clone (branch phase7-local-30-11, now superseded) and ported; the render speed pass came with them.
+- Lambing ceremony steps 1 and 2 of 3 are built (#23). Preview workflow: a push to `queue/q<id>` deploys `preview/q<id>` (#25).
+- Next in Phase 7: step C, sim balance to the §10.1 targets (docs/BACKLOG.md has the ported baseline: Golden Fleece 0/4 seeds).
+- Phases 8 to 10 are still to do (docs/PLAN-v3.md): river valley map, native birds, optional Blender model refresh (dropped for now).
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
 
@@ -41,8 +35,9 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 22-10-2026: CI added (#14); blind sim stats block and seed split (#8, #16); rare alleles x2 and ram screening (#13); board wool letters say 'fine fleece' until numbers unlock (#15).
 - 27-10-2026: lambing ceremony 2/3 (#23); chapter 2 goal is 3 item kinds, constants in config.ts (#20); blind sim in chunks blind8a-d (#24); preview workflow (#25).
 - 28-10-2026: sim farmer spreads woolshed jobs over item kinds while chapter 2 needs them (#26).
+- 07-12-2026: local Phase 7 work ported onto origin, not merged: origin's chapter ladder kept, local steps A, B (Golden Fleece ending) and the render speed pass carried over.
 
 ## Next action
-`Finish v3 Phase 7 (item orders, A&P show, Golden Fleece, pōhutukawa rule, rare-fleece sim check (blind8a-d); see docs/BACKLOG.md); finish only when npm test, typecheck and npm run probe pass.`
+`Review and merge branch phase7-port into complete-game (PR), then Phase 7 step C: run blind8a-d for the 30-seed baseline and tune the sim to the §10.1 targets (docs/BACKLOG.md).`
 
-Last updated: 29-10-2026
+Last updated: 07-12-2026
