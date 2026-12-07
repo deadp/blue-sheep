@@ -33,7 +33,7 @@ export {
 } from "./orders.js";
 export {
   SHEEP_CLASSES, CRAFT_CLASSES, CRAFT_CLASS_ITEMS, PUREBRED, nextShowSeason, showClassesFor, scheduleShow, showClasses, sheepClass, craftClass,
-  craftClassReachable, classLabel, classBlurb, rosetteLabel, resultLabel, showSheepScore, showItemQ, showItemScore, fieldMean, fairOdds, fairText,
+  craftClassReachable, classLabel, classInSentence, classBlurb, rosetteLabel, resultLabel, showSheepScore, showItemQ, showItemScore, fieldMean, fairOdds, fairText,
   forecastShowSheep, forecastFair, forecastShowItem, showSheepEntrants, showItemEntrants, enterFair, enterShowSheep, enterShowItem, judgeShow,
   type ShowForecast,
 } from "./show.js";

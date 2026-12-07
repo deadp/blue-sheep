@@ -491,8 +491,9 @@ ul.past li { display: flex; gap: 8px; align-items: center; }
 @keyframes flipIn { from { transform: rotateY(-180deg); } to { transform: rotateY(0); } }
 .born.surprise .f-front { background: var(--felt-butter); box-shadow: 0 0 0 3px rgba(238, 201, 94, .6), var(--lift-sm); }
 .born.blue .f-front { background: var(--felt-sky); box-shadow: 0 0 0 3px rgba(111, 159, 208, .6), var(--lift-sm); }
-/* a first of its kind: a warm glow round the card and its stamp (static, so it also shows with reduced motion); after the surprise and blue rules so their rings do not win */
-.born.first .f-front { box-shadow: 0 0 0 3px rgba(238, 201, 94, .75), 0 0 22px 6px rgba(246, 205, 110, .55), var(--lift-sm); }
+/* a first of its kind: a warm glow round the card and its stamp (static, so it also shows with reduced motion); one class more
+   specific than the surprise, blue and rare rings (.born.rare comes later in the file), so the glow always wins */
+.born.first.first .f-front { box-shadow: 0 0 0 3px rgba(238, 201, 94, .75), 0 0 22px 6px rgba(246, 205, 110, .55), var(--lift-sm); }
 .born.first .flip-inner { animation-duration: 1.1s; }
 .stamp-cell.first .lamb-stamp { box-shadow: inset 0 0 0 2px rgba(80, 60, 50, .3), 0 0 12px 4px rgba(246, 205, 110, .8); }
 .surprise-tag { font-weight: 800; color: #8a5b1c; }

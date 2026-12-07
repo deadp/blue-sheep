@@ -128,6 +128,12 @@ export function classLabel(c: ShowClass): string {
   }
 }
 
+/** The class's label inside a sentence: only the first letter lowered, so breed names keep their capital ("best of breed: Romney"). */
+export function classInSentence(c: ShowClass): string {
+  const l = classLabel(c);
+  return l.charAt(0).toLowerCase() + l.slice(1);
+}
+
 /** What the judges look for, in one plain line. */
 export function classBlurb(c: ShowClass): string {
   switch (c.id) {
@@ -249,7 +255,7 @@ export function forecastShowSheep(state: GameState, sheepId: string): ShowForeca
   const s = state.sheep[sheepId];
   if (!s) throw new Error("I can't find that sheep.");
   const score = showSheepScore(state, s, sheepClass(state));
-  if (score === null) throw new Error(`${s.name} can't be entered in ${classLabel(sheepClass(state)).toLowerCase()}.`);
+  if (score === null) throw new Error(`${s.name} can't be entered in ${classInSentence(sheepClass(state))}.`);
   return forecastScore(state, score);
 }
 /** The village fair's name for it (the probe hook and the sim farmer still call it this). */
@@ -260,7 +266,7 @@ export function forecastShowItem(state: GameState, itemId: number): ShowForecast
   const it = itemsOf(state).find((x) => x.id === itemId);
   if (!it) throw new Error("That item isn't in the shed.");
   const score = showItemScore(it, craftClass(state));
-  if (score === null) throw new Error(`${itemName(it.kind)} can't go in ${classLabel(craftClass(state)).toLowerCase()}.`);
+  if (score === null) throw new Error(`${itemName(it.kind)} can't go in ${classInSentence(craftClass(state))}.`);
   return forecastScore(state, score);
 }
 
@@ -299,9 +305,9 @@ export function enterFair(state: GameState, sheepId: string | null): void {
   if (!s || !state.flock.includes(sheepId)) throw new Error("Only sheep from your flock can be shown.");
   if (!isAdult(s, state.fair.nextSeason)) throw new Error(`${s.name} will be too young for the show.`);
   const c = sheepClass(state);
-  if (showSheepScore(state, s, c) === null) throw new Error(`${s.name} can't be entered in ${classLabel(c).toLowerCase()}.`);
+  if (showSheepScore(state, s, c) === null) throw new Error(`${s.name} can't be entered in ${classInSentence(c)}.`);
   state.fair.entry = sheepId;
-  addLog(state, `${s.name} is entered for ${classLabel(c).toLowerCase()} at the A&P show.`);
+  addLog(state, `${s.name} is entered for ${classInSentence(c)} at the A&P show.`);
 }
 export const enterShowSheep = enterFair;
 
@@ -312,9 +318,9 @@ export function enterShowItem(state: GameState, itemId: number | null): void {
   const it = itemsOf(state).find((x) => x.id === itemId);
   if (!it) throw new Error("That item isn't in the shed.");
   const c = craftClass(state);
-  if (showItemScore(it, c) === null) throw new Error(`${itemName(it.kind)} can't go in ${classLabel(c).toLowerCase()}.`);
+  if (showItemScore(it, c) === null) throw new Error(`${itemName(it.kind)} can't go in ${classInSentence(c)}.`);
   state.fair.item = itemId;
-  addLog(state, `Your ${itemName(it.kind).toLowerCase()} is entered for ${classLabel(c).toLowerCase()} at the A&P show.`);
+  addLog(state, `Your ${itemName(it.kind).toLowerCase()} is entered for ${classInSentence(c)} at the A&P show.`);
 }
 
 // ---- Judging ----------------------------------------------------------------------------------------------------------
@@ -322,7 +328,7 @@ export function enterShowItem(state: GameState, itemId: number | null): void {
 const ORDINAL = ["first", "second", "third"];
 
 function judgeClass(state: GameState, rng: Rng, c: ShowClass, owners: string[], names: string[]): FairResult {
-  const season = state.season, label = classLabel(c), lower = label.toLowerCase();
+  const season = state.season, label = classLabel(c), lower = classInSentence(c);
   const mu = fieldMean(season);
   const field: FairRival[] = [];
   for (let i = 0; i < FAIR_RIVALS; i++) {

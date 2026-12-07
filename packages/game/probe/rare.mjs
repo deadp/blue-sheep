@@ -65,9 +65,9 @@ export const rare = {
     need(codex.cards === 6, `the Rare wools page should have six silhouettes, found ${codex.cards}`);
     // The codex fills in exactly the wools this farm has seen (state.rareSeen): steel was planted; rare alleles are common enough
     // (RARE_ALLELE_SCALE) that the fixture's own lambings can turn up another one.
-    const seen = await g.page.evaluate(() => Object.keys(/** @type {any} */ (window).__game.state().rareSeen ?? {}).sort());
+    const seenWools = await g.page.evaluate(() => Object.keys(/** @type {any} */ (window).__game.state().rareSeen ?? {}).sort());
     need(codex.ids.includes("steel"), `the codex should show steel filled in, got ${codex.ids}`);
-    need(JSON.stringify([...codex.ids].sort()) === JSON.stringify(seen), `the codex should fill exactly the wools seen (${seen}), got ${codex.ids}`);
+    need(JSON.stringify([...codex.ids].sort()) === JSON.stringify(seenWools), `the codex should fill exactly the wools seen (${seenWools}), got ${codex.ids}`);
     need(codex.unknown === 6 - codex.found, `the ${6 - codex.found} unseen wools should read ???, found ${codex.unknown}`);
     need(codex.sil === 6, `every card should have a silhouette, found ${codex.sil}`);
     need(codex.lore.length > 30, "the steel card should have a line of lore");
@@ -215,7 +215,7 @@ export const rare = {
     await g.page.waitForTimeout(2500); // let the card flips and the sparkle play
     ctx.artifact(await g.screenshot("rare-report"));
     st = await g.state();
-    const lamb = flock(st).filter((s) => s.dam === dam.id && s.sire === sire.id && s.phenotype.steel === "steel" && s.id !== steel.id && s.born === st.season);
+    const lamb = flock(st).filter((s) => (s.dam === dam.id || s.dam === steel.id) && s.sire === sire.id && s.phenotype.steel === "steel" && s.id !== steel.id && s.born === st.season); // either planned ewe
     need(lamb.length >= 1, "the new steel lamb should be in the flock");
     ctx.note(`surprise lamb ${lamb[0].name}: "${seen.banner.slice(0, 120)}"`);
     g.assertNoErrors("in the rare wools probe");
@@ -277,14 +277,16 @@ export const rare = {
     a.assertNoErrors("in the rare looks sheet");
     await a.close();
 
-    // ---- a fresh farm: no rare wool seen yet, the codex page is six ???
+    // ---- a farm with nothing planted: the codex page fills only the wools its own lambs have shown (state.rareSeen; with rare
+    // alleles x4 the fixture's lambings can turn one up), the rest ???
     const e = await ctx.newPage();
     await e.boot("?seed=7&fresh=1&nomotion=1&act=3");
     await e.act({ type: "open", panel: "codex", tab: "rare" });
     await e.waitPanel("codex", 40_000);
     await e.page.waitForTimeout(200);
     const empty = await e.page.evaluate(() => document.querySelectorAll('#overlay .rare-card[data-found="1"]').length);
-    need(empty === 0, `a farm with no rare wool should show 0 of 6, found ${empty}`);
+    const seenHere = await e.page.evaluate(() => Object.keys(/** @type {any} */ (window).__game.state().rareSeen ?? {}).length);
+    need(empty === seenHere, `the codex should fill the ${seenHere} wool(s) this farm has seen, found ${empty}`);
     ctx.artifact(await e.screenshot("rare-codex-empty"));
     e.assertNoErrors("in the rare wools probe (fresh farm)");
     await e.close();

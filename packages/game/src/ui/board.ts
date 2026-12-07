@@ -1,6 +1,6 @@
 /** Shed board (goal, plans, orders, announcements, diary) and the orders panel. */
 import {
-  MAX_ACCEPTED_ORDERS, chapterLabel, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
+  MAX_ACCEPTED_ORDERS, chapterLabel, classInSentence, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
@@ -36,7 +36,7 @@ function upcoming(state: GameState): { icon: IconName; text: string }[] {
     const entry = state.fair.entry ? state.sheep[state.fair.entry]?.name : null;
     const item = state.fair.item != null ? itemsOf(state).find((i) => i.id === state.fair.item) : undefined;
     const entered = [entry, item ? `your ${itemName(item.kind).toLowerCase()}` : null].filter(Boolean);
-    out.push({ icon: "rosette", text: `A&P show ${when <= 0 ? "this season" : `in ${seasonLabel(state.fair.nextSeason)}`}: ${classLabel(sheepClass(state)).toLowerCase()}, and ${classLabel(craftClass(state)).toLowerCase()}. ${entered.length ? `Entered: ${entered.join(" and ")}.` : "No entries yet."}` });
+    out.push({ icon: "rosette", text: `A&P show ${when <= 0 ? "this season" : `in ${seasonLabel(state.fair.nextSeason)}`}: ${classInSentence(sheepClass(state))}, and ${classInSentence(craftClass(state))}. ${entered.length ? `Entered: ${entered.join(" and ")}.` : "No entries yet."}` });
   }
   // What the calendar brings next (core/pacing.ts), so nothing arrives out of the blue.
   const soon = nextDated(state);
