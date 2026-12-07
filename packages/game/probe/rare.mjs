@@ -1,7 +1,7 @@
 // Rare wools probe (DESIGN-v3 Phase 6). From the `?act=4&rare=steel` fixture (a grown steel sheep, its two carrier parents on record
 // and one of its fleeces in the store), asserting from game rules:
 //  - the fixture has a steel sheep, and the world draws it with a metallic material (`__game.debug.world().fantasy`);
-//  - the codex's Rare wools page shows one of six wools filled in (the other five stay "???");
+//  - the codex's Rare wools page fills in exactly the wools the farm has seen, steel among them (the rest stay "???");
 //  - a steel-glove job can be queued from the steel fleece by a real click, and an ordinary fleece cannot make gloves;
 //  - the vet's rare-gene screen forecasts the six genes, charges 20 coins, and then reveals them: all six genes are on record for the
 //    carrier parent, listed on the panel with the facts the records already held (it carries steel), and the forecast falls to nothing;
@@ -63,12 +63,16 @@ export const rare = {
       sil: document.querySelectorAll("#overlay .rare-card svg.rare-sil").length,
     }));
     need(codex.cards === 6, `the Rare wools page should have six silhouettes, found ${codex.cards}`);
-    need(codex.found === 1 && codex.ids[0] === "steel", `the codex should show 1 of 6 filled (steel), got ${codex.found}: ${codex.ids}`);
-    need(codex.unknown === 5, `the five unseen wools should read ???, found ${codex.unknown}`);
+    // The codex fills in exactly the wools this farm has seen (state.rareSeen): steel was planted; rare alleles are common enough
+    // (RARE_ALLELE_SCALE) that the fixture's own lambings can turn up another one.
+    const seen = await g.page.evaluate(() => Object.keys(/** @type {any} */ (window).__game.state().rareSeen ?? {}).sort());
+    need(codex.ids.includes("steel"), `the codex should show steel filled in, got ${codex.ids}`);
+    need(JSON.stringify([...codex.ids].sort()) === JSON.stringify(seen), `the codex should fill exactly the wools seen (${seen}), got ${codex.ids}`);
+    need(codex.unknown === 6 - codex.found, `the ${6 - codex.found} unseen wools should read ???, found ${codex.unknown}`);
     need(codex.sil === 6, `every card should have a silhouette, found ${codex.sil}`);
     need(codex.lore.length > 30, "the steel card should have a line of lore");
     ctx.artifact(await g.screenshot("rare-codex"));
-    ctx.note("codex: 1 of 6 filled (steel)");
+    ctx.note(`codex: ${codex.found} of 6 filled (${codex.ids})`);
 
     // ---- a steel-glove job can be queued; ordinary wool cannot make gloves
     st = await g.state();

@@ -12,8 +12,8 @@ import type { ActInfo, ActNumber, GameState } from "./types.js";
 import { numberWord } from "./words.js";
 
 /**
- * Orders counted toward act 2: up to ORDERS_CARRIED filled before it began (so act-1 orders aren't wasted),
- * plus every order filled since. At least one has to be filled in act 2 itself.
+ * Orders counted toward chapter index 2: up to ORDERS_CARRIED filled before it began (so earlier orders aren't wasted),
+ * plus every order filled since. ORDERS_CARRIED equals ORDERS_FOR_CH2, so two orders filled earlier meet that half on entry.
  */
 export function act2Orders(state: GameState): number {
   const before = Math.min(ORDERS_CARRIED, state.actStart.ordersFilled);
