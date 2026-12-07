@@ -17,6 +17,18 @@ export const FEED_MAX = 6;
 export const MARKET_SIZE = 3;
 /** In the first year the market is quieter: one ewe and one ram, so a new farmer isn't flooded. */
 export const MARKET_SIZE_YEAR1 = 2;
+/**
+ * Chapter index 1 ("Hidden colours") asks for a farm-bred lamb that shows a colour. Until the farm has one, the market's first
+ * ewe always shows a colour (I >= MARKET_COLOUR_MIN_I), so a flock whose founders carry no pigment isn't stuck for years.
+ */
+export const MARKET_COLOUR_ACT = 1;
+export const MARKET_COLOUR_MIN_I = 0.3;
+/**
+ * The last chapter (the Golden Fleece) wants six strong colours. While the flock lacks one, the market's first ewe shows a missing
+ * rainbow colour, but only softly (I from MARKET_COLOUR_MIN_I up to GOLDEN_MIN_I): the pigment is there to breed from, and the
+ * player still breeds it up to the rainbow's strength.
+ */
+export const MARKET_RAINBOW_ACT = 5; // GOLDEN_ACT
 
 /* Wool price per kg and breeding value by colour: core/colour.ts (`woolPricePerKg`, `colourValue`). */
 export const SHEEP_BASE_PRICE = 12;

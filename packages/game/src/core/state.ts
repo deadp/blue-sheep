@@ -1,13 +1,13 @@
 /** Game state: construction, sheep bookkeeping, save/load (v3 saves only: DESIGN-v3 §15 item 5). */
 import {
-  Pedigree, createRng, genomeFromJSON, genomeToJSON, getLocus, observePhenotypes,
+  HUE_FAMILIES, Pedigree, createRng, genomeFromJSON, genomeToJSON, getLocus, observePhenotypes,
   breedFreqs, sampleFounder, type BreedId, type Genome, type Rng, type Species,
 } from "@blue-sheep/genetics";
 import { colourInputFromPhenotype, sheep3, woolColour } from "@blue-sheep/genetics";
 import { marketBreeds } from "./breeds.js";
 import { colourFields } from "./colour.js";
 import {
-  ACTS, ADULT_AGE, EWE_BREED_MAX_AGE, FAIR_SEASON, MARKET_BLUE_FREQ, MARKET_SIZE, MARKET_SIZE_YEAR1, SEASONS, START_MONEY,
+  ACTS, ADULT_AGE, EWE_BREED_MAX_AGE, FAIR_SEASON, MARKET_BLUE_FREQ, GOLDEN_MIN_I, MARKET_COLOUR_ACT, MARKET_COLOUR_MIN_I, MARKET_RAINBOW_ACT, MARKET_SIZE, MARKET_SIZE_YEAR1, SEASONS, START_MONEY,
 } from "./config.js";
 import { EWE_NAMES, RAM_NAMES } from "./names.js";
 import type { ActNumber, GameState, Phenotype, Sex, Sheep, SheepOrigin, Unlock } from "./types.js";
@@ -139,6 +139,33 @@ export function blueCopies(g: Genome): number {
 }
 
 /** True blue, from the genome at average colour strength: the market never sells the goal itself. */
+/** Would this genome's wool show a colour (not white on top, intensity at least `minI`) at average depth? */
+function showsColourGenome(g: Genome, minI: number): boolean {
+  const c = woolColour(colourInputFromPhenotype({ ...observePhenotypes(g, species, createRng(1)), depth: 1 }));
+  return c.family !== "white" && c.intensity >= minI;
+}
+
+/** The wool's colour family and strength at average depth, or null when white on top or dilute (pastel). */
+function genomeWool(g: Genome): { family: string; intensity: number } | null {
+  const c = woolColour(colourInputFromPhenotype({ ...observePhenotypes(g, species, createRng(1)), depth: 1 }));
+  return c.family === "white" || c.dilute ? null : { family: c.family, intensity: c.intensity };
+}
+
+/** Rainbow families no flock sheep shows at the Golden Fleece's strength (full strength, not pastel). */
+function rainbowMissing(state: GameState): Set<string> {
+  const have = new Set<string>();
+  for (const id of state.flock) {
+    const w = woolColour(colourInputFromPhenotype(state.sheep[id]!.phenotype));
+    if (!w.dilute && w.intensity >= GOLDEN_MIN_I) have.add(w.family);
+  }
+  return new Set(HUE_FAMILIES.filter((f) => !have.has(f)));
+}
+
+/** Has the farm bred a lamb that shows a colour (chapter index 1's goal, as core/acts.ts reads it)? */
+function colourLambBredHere(state: GameState): boolean {
+  return Object.values(state.sheep).some((s) => s.dam !== null && s.phenotype["white"] !== "white" && woolColour(colourInputFromPhenotype(s.phenotype)).intensity >= MARKET_COLOUR_MIN_I);
+}
+
 function wouldBeTrueBlue(g: Genome): boolean {
   const ph = observePhenotypes(g, species, createRng(1));
   return woolColour(colourInputFromPhenotype({ ...ph, depth: 1.4 })).trueBlue;
@@ -157,12 +184,19 @@ export function marketFreqs(breed: BreedId) {
  * An unrelated adult founder that can't already be true blue, so the player has to breed for it. Market sheep
  * come from a breed (default Farm); visitors (and the fallback) come from a breed too when given one.
  */
-export function sampleFounderSheep(state: GameState, rng: Rng, sex: Sex, born: number, origin: SheepOrigin, breed?: BreedId): Sheep {
+export function sampleFounderSheep(state: GameState, rng: Rng, sex: Sex, born: number, origin: SheepOrigin, breed?: BreedId, coloured: boolean | Set<string> = false): Sheep {
   const bred = origin === "market" || (origin === "visitor" && breed !== undefined);
   const freqs = bred ? marketFreqs(breed ?? "farm") : undefined;
-  for (let tries = 0; tries < 50; tries++) {
+  // `coloured`: draw until the wool shows a colour (most founders are white on top), or (a set of families) one of those families
+  // softly, below the rainbow's strength; after 200 tries any non-true-blue will do.
+  for (let tries = 0; tries < (coloured ? 250 : 50); tries++) {
     const genome = sampleFounder(species.map, rng, freqs);
     if (wouldBeTrueBlue(genome)) continue;
+    if (coloured === true && tries < 200 && !showsColourGenome(genome, MARKET_COLOUR_MIN_I)) continue;
+    if (coloured instanceof Set && tries < 200) {
+      const w = genomeWool(genome);
+      if (!w || !coloured.has(w.family) || w.intensity < MARKET_COLOUR_MIN_I || w.intensity >= GOLDEN_MIN_I) continue;
+    }
     return addSheep(state, rng, { sex, born, dam: null, sire: null, genome, inbreeding: 0, origin, ...(bred ? { breed: breed ?? "farm" } : {}) });
   }
   throw new Error("could not sample a founder that isn't true blue");
@@ -310,7 +344,7 @@ export function restockMarket(state: GameState, rng: Rng): void {
   state.market = [];
   const n = marketSize(state.season);
   // Distinct breeds where the stock allows, drawn in a shuffled order; once Icelandic has arrived (the reward),
-  // the first ewe is always an Icelandic one.
+  // the first ewe is always an Icelandic one; in Hidden colours she shows a colour (below).
   const pool = marketBreeds(state);
   const order: BreedId[] = [];
   while (order.length < n) {
@@ -320,9 +354,13 @@ export function restockMarket(state: GameState, rng: Rng): void {
   }
   const picks = order.slice(0, n);
   if (pool.includes("icelandic") && !picks.includes("icelandic")) picks[0] = "icelandic";
+  // Hidden colours (MARKET_COLOUR_ACT): until the farm has bred a coloured lamb, the first ewe shows a colour.
+  // The last chapter (MARKET_RAINBOW_ACT): while the rainbow lacks a colour, she shows one of the missing colours, softly.
+  const missing = state.act >= MARKET_RAINBOW_ACT ? rainbowMissing(state) : new Set<string>();
+  const colourEwe: boolean | Set<string> = missing.size ? missing : state.act === MARKET_COLOUR_ACT && !colourLambBredHere(state);
   for (let i = 0; i < n; i++) {
     const sex: Sex = i < n - 1 ? "ewe" : "ram";
-    state.market.push(sampleFounderSheep(state, rng, sex, state.season - ADULT_AGE - rng.int(6), "market", picks[i]).id);
+    state.market.push(sampleFounderSheep(state, rng, sex, state.season - ADULT_AGE - rng.int(6), "market", picks[i], i === 0 ? colourEwe : false).id);
   }
 }
 

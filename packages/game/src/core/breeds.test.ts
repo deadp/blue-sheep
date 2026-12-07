@@ -1,8 +1,8 @@
 import { BREEDS } from "@blue-sheep/genetics";
 import { describe, expect, it } from "vitest";
-import { advanceSeason, breedFractions, breedLine, buyPrice, deserialize, enterAct, icelandicUnlocked, mainBreed, marketBreeds, newGame, planMating, serialize } from "./index.js";
+import { advanceSeason, setColour, woolOf, breedFractions, breedLine, buyPrice, deserialize, enterAct, icelandicUnlocked, mainBreed, marketBreeds, newGame, planMating, serialize } from "./index.js";
 import { restockMarket, rngOf, saveRng } from "./state.js";
-import { BREED_STOCK } from "./config.js";
+import { BREED_STOCK, MARKET_COLOUR_ACT, MARKET_COLOUR_MIN_I } from "./config.js";
 import type { ActNumber, GameState } from "./types.js";
 
 function atAct(seed: number, act: ActNumber): GameState {
@@ -42,7 +42,25 @@ describe("market stock by breed", () => {
     }
   });
 
-  it("market sheep are adults of their breed and never true blue", () => {
+  it("in Hidden colours (index 1) the first market ewe shows a colour until the farm breeds a coloured lamb; not in other chapters", () => {
+    const shows = (s: GameState, id: string) => { const w = woolOf(s.sheep[id]!); return s.sheep[id]!.phenotype["white"] !== "white" && w.family !== "white" && w.intensity >= MARKET_COLOUR_MIN_I; };
+    let elsewhere = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = atAct(seed, MARKET_COLOUR_ACT);
+      expect(s.sheep[s.market[0]!]!.sex).toBe("ewe");
+      expect(shows(s, s.market[0]!), `seed ${seed}`).toBe(true);
+      // Once a coloured lamb has been bred, the market is drawn as usual (most founders are white on top).
+      const lamb = s.sheep[s.flock[0]!]!;
+      lamb.dam = "x"; setColour(lamb.phenotype, { white: false, red: 4, depth: 1 });
+      const rng = rngOf(s); restockMarket(s, rng); saveRng(s, rng);
+      if (shows(s, s.market[0]!)) elsewhere++;
+      const t = atAct(seed, 2);
+      if (shows(t, t.market[0]!)) elsewhere++;
+    }
+    expect(elsewhere).toBeLessThan(12); // 24 ordinary draws: most founders are white on top
+  });
+
+    it("market sheep are adults of their breed and never true blue", () => {
     const s = atAct(3, 3);
     for (const id of s.market) {
       const x = s.sheep[id]!;

@@ -55,9 +55,9 @@ function goalMet(state: GameState, act: ActNumber): boolean {
   }
 }
 
-/** "Two of three <what>" with a capitalised number word. */
+/** "Two of three <what>" with a capitalised number word ("None of three …" for zero). */
 function ofText(n: number, of: number, what: string): string {
-  return `${numberWord(n)} of ${numberWord(of)} ${what}`.replace(/^./, (c) => c.toUpperCase());
+  return `${n === 0 ? "none" : numberWord(n)} of ${numberWord(of)} ${what}`.replace(/^./, (c) => c.toUpperCase());
 }
 
 function progressOf(state: GameState, act: ActNumber): { text: string; progress: number } {
