@@ -17,7 +17,7 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - Lambing ceremony step 3 (probe and screenshots, first-of-kind glow fix) is built on phase7-port (08-12-2026).
 - Phase 7 step C is in progress (08-12-2026): the sim farmer plays each chapter's goal, and a balance proposal (coloured market
   ewes in Hidden colours and, softly, for a missing rainbow colour in the last chapter) awaits the user's yes (BACKLOG).
-  Blind seeds 1-22: chapter arrivals 1, 3, 13, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 54 %, median season 47 (target 80 %, 36).
+  Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 53 %, median season 43 (target 80 %, 36).
 - Phases 8 to 10 are still to do (docs/PLAN-v3.md): river valley map, native birds, optional Blender model refresh (dropped for now).
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
@@ -42,6 +42,6 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026 (overnight, unconfirmed): market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (commit 67ce3fb).
 
 ## Next action
-`User: review branch phase7-port (BACKLOG "Step C in progress" lists the open ? decisions, incl. the market balance proposal), then merge it into complete-game by PR. After that, finish step C: the last chapter's rainbow is the wall (Golden Fleece 54 % of blind seeds within 60 seasons, target 80 %); full probe passes (dressing is timing-sensitive on a busy host).`
+`User: review branch phase7-port (BACKLOG "Step C in progress" lists the open ? decisions, incl. the market balance proposal), then merge it into complete-game by PR. After that, finish step C: the last chapter's rainbow is the wall (Golden Fleece 53 % of 30 blind seeds within 60 seasons, target 80 %); full probe passes (dressing is timing-sensitive on a busy host).`
 
 Last updated: 08-12-2026

@@ -29,7 +29,8 @@ Step C in progress (08-12-2026, overnight; decisions the owner may want a say in
   and the rare-wool piece is protected (the last two rare-wool sheep are kept, carriers and rare chances weigh more when one or none
   shows it; seed 2 had lost it). Seeds 1-22 (22 of 30 done in the hour): arrivals 1, 3, 13, 19, 29 (unchanged); Golden Fleece
   12 of 22 (54 %), median season 47. On the 19 seeds both runs finished: 10 wins (was 9) but the median win later (55, was 43),
-  so this is a small, noisy gain; a full 30-seed run on a quiet host should confirm it.
+  so this is a small, noisy gain. Full 30 seeds (the last 8 run after): arrivals 1, 3, 14, 19, 29 (25 of 30 reach the last
+  chapter); Golden Fleece 16 of 30 (53 %), median season 43 (target 80 %, 36); first true blue median 13; end money median 23 810.
 - Walls left: the last chapter (rainbow) on half the seeds, True blue on a few (seed 1: no cross forecasts over 1 % true blue for
   20 seasons, coins piling up with nothing to buy). Money piles up: a sink or a dearer late game is a design call.
 - World: auto detail now keeps measuring (up to four windows) until it has five frames, so a machine too slow to fit five frames in
