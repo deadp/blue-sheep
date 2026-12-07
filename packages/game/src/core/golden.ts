@@ -13,7 +13,12 @@
  * No judge roll: it is deterministic. `forecastGoldenFleece` gives the odds the collection is complete by the next show from the
  * current sheep plus this season's planned lambs (Monte Carlo over the knowledge-limited cross forecasts, never a genome) and the
  * woolshed queue's quality forecasts. Its randomness is its own `createRng` seeded from the state, so it is deterministic and
- * never moves the game's rng. In this step the class is shown (from GOLDEN_ACT) as a checklist; winning it does not end the game.
+ * never moves the game's rng.
+ *
+ * The class opens with the last chapter (GOLDEN_ACT, "The Golden Fleece"). Decide -> Forecast -> Commit -> Reveal: the show panel shows
+ * the checklist and the forecast; the player enters the collection (`enterGolden`, which keeps the forecast seen at that moment); on
+ * show day the sim judges it (`judgeGolden`, right after the two classes) and the report shows the result next to that forecast. The
+ * first win ends the story (`state.ending`, the ending panel); the farm plays on after it (free play), and may enter again.
  */
 import { createRng, HUE_FAMILIES, sampleFounder } from "@blue-sheep/genetics";
 import { ADULT_AGE, GOLDEN_ACT, GOLDEN_KNIT_Q, GOLDEN_MIN_I } from "./config.js";
@@ -22,19 +27,19 @@ import { fibreOf, itemsOf, jobsOf, pQualityAtLeast } from "./craft.js";
 import { forecastCross } from "./forecast.js";
 import { plannedPairings } from "./breeding.js";
 import { rareWoolsOf } from "./rare.js";
-import { addSheep, computePhenotype, flockSheep, isAdult, pedigreeOf, rngOf, saveRng, setLocus, species, yearOf } from "./state.js";
+import { addLog, addSheep, computePhenotype, flockSheep, isAdult, pedigreeOf, rngOf, saveRng, setLocus, species, yearOf } from "./state.js";
 import { RARE, noteRareWools } from "./rare.js";
 import { giveItem } from "./craft.js";
 import { autoSellOn, isShearingSeason, storeCap, storeOf } from "./woolstore.js";
 import { twinChance } from "./sim.js";
 import { oddsText } from "./words.js";
-import type { GameState, Item, Sheep } from "./types.js";
+import type { GameState, GoldenEntry, GoldenResult, Item, Sheep } from "./types.js";
 
 /** The rainbow, in order. */
 export const RAINBOW: readonly string[] = HUE_FAMILIES;
 
-/** Is the Golden Fleece class on show yet (a stand-in for chapter 5). */
-export const goldenOpen = (state: GameState): boolean => state.act >= GOLDEN_ACT;
+/** Is the Golden Fleece class open: the show has come, and the story has reached its last chapter. */
+export const goldenOpen = (state: GameState): boolean => state.act >= GOLDEN_ACT && state.unlocks.includes("fair");
 
 /** The rainbow families a sheep can stand for: its wool's family when that is a rainbow colour at full strength and not pale. */
 export function rainbowFamilies(s: Pick<Sheep, "phenotype">): string[] {
@@ -193,6 +198,42 @@ export function forecastGoldenFleece(state: GameState): GoldenForecast {
   return { p, rainbow: pRainbow, rare: pRare, knit: pKnit, season: show, text };
 }
 
+// ---- Entering and judging ---------------------------------------------------------------------------------------------
+
+/** Enter (true) or withdraw (false) the collection for this year's Supreme: Golden Fleece. Keeps the forecast seen now. */
+export function enterGolden(state: GameState, on: boolean): GoldenEntry | null {
+  if (!goldenOpen(state)) throw new Error("The Golden Fleece class isn't open to you yet.");
+  if (!on) { state.fair.golden = null; return null; }
+  const f = forecastGoldenFleece(state);
+  const entry: GoldenEntry = { season: state.season, seen: { p: f.p, text: f.text } };
+  state.fair.golden = entry;
+  addLog(state, "Your collection is entered for the Supreme: Golden Fleece at the A&P show.");
+  return entry;
+}
+
+/**
+ * Judge the Supreme: Golden Fleece on show day (the sim calls it right after the two classes, with the entry as it stood before
+ * judging cleared it). Deterministic, no rng. The first win sets `state.ending` (the story's end). Returns null when nothing was
+ * entered.
+ */
+export function judgeGolden(state: GameState, entry: GoldenEntry | null | undefined): GoldenResult | null {
+  if (!entry) return null;
+  const g = goldenFleeceStatus(state);
+  const missing = [!g.rainbowMet ? "the rainbow" : "", !g.rare.met ? "the rare wool" : "", !g.knit.met ? "the Signature knit" : ""].filter(Boolean);
+  const text = g.met
+    ? "Supreme: Golden Fleece! Your rainbow, your rare wool and your Signature knit took the top prize."
+    : `The Golden Fleece wasn't awarded this year: ${missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing[missing.length - 1]}` : missing[0]} ${missing.length > 1 ? "were" : "was"} missing.`;
+  const res: GoldenResult = {
+    season: state.season, met: g.met, pieces: g.pieces, rainbow: g.rainbowMet, rare: g.rare.met, knit: g.knit.met,
+    seen: { ...entry.seen, season: entry.season }, text,
+  };
+  if (g.met && !state.ending) {
+    state.ending = { shown: false, season: state.season, golden: res };
+    addLog(state, "The Golden Fleece is yours. The whole valley comes to the showground to see.");
+  }
+  return res;
+}
+
 // ---- Debug fixture (?golden=1) ----------------------------------------------------------------------------------------
 
 /** Pigment doses (red, yellow, blue; 0-4) that give each rainbow family at full strength (checked against woolColour). */
@@ -235,7 +276,10 @@ export function giveSignatureKnit(state: GameState, q = 78, fantasy?: string): I
   return it;
 }
 
-/** The `?golden=1` fixture: one sheep of each rainbow colour (adding to the flock cap as needed) and a Signature knit. */
+/**
+ * The `?golden=1` fixture: one sheep of each rainbow colour (adding to the flock cap as needed) and a Signature knit. With the
+ * rare-wool piece (planted by the caller, `?rare=`), the farm is one show away from the Golden Fleece.
+ */
 export function plantGoldenFixture(state: GameState): void {
   const have = goldenFleeceStatus(state).rainbow;
   for (const r of have) if (!r.sheep) plantRainbowSheep(state, r.family);

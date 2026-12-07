@@ -1,34 +1,15 @@
-/** Story acts: goals, progress, unlocks and the ending. */
-import {
-  ACTS, ITEM_TYPES_FOR_CH2, ORDERS_CARRIED, ORDERS_FOR_CH2, REGISTRY_BLUES, REGISTRY_MAX_INBREEDING, REGISTRY_MICRONS,
-} from "./config.js";
-import { addLog, flockSheep } from "./state.js";
+/**
+ * Story chapters: goals, progress, unlocks and the ending. The last chapter's goal is the Supreme: Golden Fleece at the
+ * A&P show (core/golden.ts): the sim judges it on show day and the first win sets `state.ending`; free play after.
+ */
+import { ACTS, ITEM_TYPES_FOR_CH2, ORDERS_CARRIED, ORDERS_FOR_CH2 } from "./config.js";
+import { addLog } from "./state.js";
 import { woolOf } from "./colour.js";
 import { grantUnlock } from "./pacing.js";
 import { TUTORIAL_LAMBS, tutorialActive, tutorialLambs } from "./tutorial.js";
 import { upgradeCapBonus } from "./upgrades.js";
-import type { ActInfo, ActNumber, GameState, Sheep } from "./types.js";
+import type { ActInfo, ActNumber, GameState } from "./types.js";
 import { numberWord } from "./words.js";
-
-export interface RegistryStatus {
-  blues: Sheep[];
-  /** The six least-inbred blue sheep (or fewer). */
-  best: Sheep[];
-  meanFineness: number;
-  meanInbreeding: number;
-  met: boolean;
-}
-
-export function registryStatus(state: GameState): RegistryStatus {
-  const flock = flockSheep(state);
-  // Blue for the registry: full (not pale) blue wool of any strength; slate and sky don't count.
-  const blues = flock.filter((s) => woolOf(s).name === "blue");
-  const best = [...blues].sort((a, b) => a.inbreeding - b.inbreeding || Number(a.id.slice(1)) - Number(b.id.slice(1))).slice(0, REGISTRY_BLUES);
-  const meanFineness = flock.length ? flock.reduce((t, s) => t + Number(s.phenotype["fineness"]), 0) / flock.length : 99;
-  const meanInbreeding = best.length ? best.reduce((t, s) => t + s.inbreeding, 0) / best.length : 0;
-  const met = best.length >= REGISTRY_BLUES && meanFineness <= REGISTRY_MICRONS && meanInbreeding < REGISTRY_MAX_INBREEDING;
-  return { blues, best, meanFineness, meanInbreeding, met };
-}
 
 /**
  * Orders counted toward act 2: up to ORDERS_CARRIED filled before it began (so act-1 orders aren't wasted),
@@ -43,20 +24,14 @@ export function act2Orders(state: GameState): number {
 const SHEARINGS_FOR_CH1 = 3;
 /** Intensity at which a lamb's colour counts as visible (DESIGN-v3 §10.1 ch1). */
 const VISIBLE_COLOUR_INTENSITY = 0.3;
-/** Show placings that count as a ribbon. */
-const RIBBON_PLACE = 3;
-
 /** A bred lamb (not a founder or a bought-in sheep) whose wool shows colour at I >= 0.3. */
 function colourLambBred(state: GameState): boolean {
   return Object.values(state.sheep).some((s) => s.dam !== null && s.phenotype["white"] !== "white" && woolOf(s).intensity >= VISIBLE_COLOUR_INTENSITY);
 }
 
-/**
- * A ribbon (1st to 3rd) at the show.
- * TODO(Phase 7 part 2, A&P show): stands in for the A&P show; today it is any top-three placing at the village fair.
- */
+/** A ribbon (1st to 3rd) at the A&P show, in either class. */
 function ribbonWon(state: GameState): boolean {
-  return state.fair.history.some((r) => r.place !== null && r.place <= RIBBON_PLACE);
+  return (state.stats.showPlaced ?? 0) > 0;
 }
 
 function firstWon(state: GameState): boolean {
@@ -75,8 +50,8 @@ function goalMet(state: GameState, act: ActNumber): boolean {
     case 2: return state.stats.itemTypesSold.length >= ITEM_TYPES_FOR_CH2 && act2Orders(state) >= ORDERS_FOR_CH2;
     case 3: return state.stats.bluesBorn >= 1 && ribbonWon(state);
     case 4: return fantasyFleeceShorn(state) && firstWon(state);
-    // TODO(Phase 7 part 2, Golden Fleece): the Golden Fleece class of DESIGN-v3 §10.2; until then the v2 registry goal ends the story.
-    case 5: return registryStatus(state).met;
+    // The Golden Fleece is judged at the show (core/golden.ts), which sets the ending.
+    case 5: return state.ending !== null;
   }
 }
 
@@ -109,14 +84,8 @@ function progressOf(state: GameState, act: ActNumber): { text: string; progress:
       return { text, progress: ((fleece ? 1 : 0) + (first ? 1 : 0)) / 2 };
     }
     case 5: {
-      // TODO(Phase 7 part 2, Golden Fleece): replace with the Golden Fleece checklist; this is the v2 registry progress.
-      const r = registryStatus(state);
-      const pBlue = Math.min(1, r.best.length / REGISTRY_BLUES);
-      const pFine = Math.max(0, Math.min(1, (REGISTRY_MICRONS + 4 - r.meanFineness) / 4));
-      const pInb = r.best.length === 0 ? 0 : r.meanInbreeding < REGISTRY_MAX_INBREEDING ? 1 : Math.max(0, 1 - (r.meanInbreeding - REGISTRY_MAX_INBREEDING) / 0.25);
-      const kin = r.best.length === 0 ? "" : r.meanInbreeding < REGISTRY_MAX_INBREEDING ? " · bloodlines healthy" : " · bloodlines too close";
-      const text = `${r.best.length} of ${REGISTRY_BLUES} blue sheep · flock wool ${r.meanFineness.toFixed(1)} µm (need ${REGISTRY_MICRONS})${kin}`;
-      return { text, progress: (pBlue + pFine + pInb) / 3 };
+      const won = state.ending !== null;
+      return { text: won ? "The Golden Fleece is yours!" : "Not won yet: the show panel has the checklist.", progress: won ? 1 : 0 };
     }
   }
 }
@@ -124,10 +93,10 @@ function progressOf(state: GameState, act: ActNumber): { text: string; progress:
 export function actInfo(state: GameState, act: ActNumber): ActInfo {
   const def = ACTS[act]!;
   const endless = act === 5 && state.ending !== null;
-  const p = endless ? { text: "Your breed is registered. Keep breeding for the joy of it.", progress: 1 } : progressOf(state, act);
+  const p = endless ? { text: "The Golden Fleece is yours. Keep farming for the joy of it.", progress: 1 } : progressOf(state, act);
   return {
     act, title: endless ? "Endless pastures" : def.title, line: def.line,
-    goalText: endless ? "Keep your breed healthy — and see what else turns up." : def.goalText,
+    goalText: endless ? "Keep your rainbow flock happy — and see what else turns up." : def.goalText,
     progressText: p.text, progress: p.progress, unlocks: def.unlocks, flockCap: def.flockCap, endless,
   };
 }
@@ -145,7 +114,6 @@ export type ActBaseline = Pick<GameState["stats"], "ordersFilled" | "fairsWon">;
  * season in which the new act begins count toward its goal (the report shows them next to the new goal).
  */
 export function checkActAdvance(state: GameState, baseline?: ActBaseline): ActInfo | null {
-  // The v2 registry ending still closes the story, now in ch5 (see goalMet).
   if (state.act >= 5 || !goalMet(state, state.act)) return null;
   const next = (state.act + 1) as ActNumber;
   enterAct(state, next, baseline);
@@ -172,16 +140,7 @@ export function enterAct(state: GameState, act: ActNumber, baseline?: ActBaselin
   addLog(state, `“${def.line}”`);
 }
 
-/** Checks the ch5 registry goal (stand-in for the Golden Fleece); sets `state.ending` the first time. Returns true if reached now. */
-export function checkEnding(state: GameState): boolean {
-  if (state.act !== 5 || state.ending) return false;
-  if (!registryStatus(state).met) return false;
-  state.ending = { shown: false, season: state.season };
-  addLog(state, "Your blue sheep are registered as a breed of their own. The whole village comes to see.");
-  return true;
-}
-
-/** Final goal reached and the ending screen not yet shown. */
+/** The Golden Fleece has been won and the ending screen not yet shown. */
 export function isEnding(state: GameState): boolean {
   return state.ending !== null && !state.ending.shown;
 }

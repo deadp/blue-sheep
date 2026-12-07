@@ -228,7 +228,29 @@ export interface FairState {
   entry: string | null;
   /** The item (id) entered in the craft class. */
   item?: number | null;
+  /**
+   * The collection entered for the Supreme: Golden Fleece (chapter 6, core/golden.ts), with the forecast the player saw when they
+   * entered it ("Will your collection be complete by autumn?"). Null or absent: not entered this year.
+   */
+  golden?: GoldenEntry | null;
   history: FairResult[];
+}
+
+/** The Golden Fleece entry: when it was made and the forecast seen at that moment. */
+export interface GoldenEntry { season: number; seen: { p: number; text: string } }
+
+/** The Supreme: Golden Fleece judged on show day (deterministic: all three pieces, or not). */
+export interface GoldenResult {
+  season: number;
+  met: boolean;
+  /** Pieces in hand on show day (0 to 3), and which. */
+  pieces: number;
+  rainbow: boolean;
+  rare: boolean;
+  knit: boolean;
+  /** The forecast the player saw when they entered (the reveal sits next to it). */
+  seen: { p: number; text: string; season: number };
+  text: string;
 }
 
 // ---- Events ---------------------------------------------------------------
@@ -292,7 +314,7 @@ export interface ActInfo {
   progressText: string;
   /** 0..1 */
   progress: number;
-  /** Unlock strings granted on entering this act. */
+  /** Concepts that open during this chapter (one at a time, core/pacing.ts). */
   unlocks: Unlock[];
   flockCap: number;
   /** True once the story is over (endless mode). */
@@ -305,7 +327,7 @@ export interface Stats {
   bluesBorn: number;
   coinsEarned: number;
   discoveries: number;
-  /** First places at the A&P show, in any class (sheep or craft). The act-3 goal counts these. */
+  /** First places at the A&P show, in any class (sheep or craft). Chapter 5's goal counts these from its start. */
   fairsWon: number;
   ordersFilled: number;
   ordersFailed: number;
@@ -376,7 +398,8 @@ export interface GameState {
   hiredRam: string | null;
   events: EventRecord[];
   pendingEvent: PendingEvent | null;
-  ending: { shown: boolean; season: number } | null;
+  /** The Golden Fleece won (the story's end; free play after). `golden`: the winning result, for the ending panel. */
+  ending: { shown: boolean; season: number; golden?: GoldenResult } | null;
   stats: Stats;
   /** Farm improvements bought (absent in older saves: treat as none). */
   upgrades?: UpgradeId[];
@@ -642,7 +665,9 @@ export interface SeasonReport {
   unlocked?: Unlock | null;
   /** Lambs born this turn that show a rare wool (surprise lambs): `first` when it is the first of that wool the farm has seen. */
   rareLambs?: { id: string; wool: string; first: boolean; /** The chance the forecast the player saw gave this wool for the lamb's pair (0 when it wasn't on the forecast). */ expected: number }[];
-  /** True if the act-4 registry goal was reached this season. */
+  /** The Supreme: Golden Fleece judged this season, when a collection was entered (absent or null otherwise). */
+  golden?: GoldenResult | null;
+  /** True if the Golden Fleece was won this season for the first time: the story ends (free play after). */
   endingReached: boolean;
   messages: string[];
   /** What the player saw before sleeping, keyed by ewe id. */

@@ -1,6 +1,7 @@
-/** The season turn: events, shearing, lambing, the A&P show, feed, ageing, orders, discoveries, acts. */
+/** The season turn: events, shearing, lambing, the A&P show (and the Golden Fleece), feed, ageing, orders, discoveries, chapters. */
 import { mate, sheep3 } from "@blue-sheep/genetics";
-import { checkActAdvance, checkEnding } from "./acts.js";
+import { checkActAdvance } from "./acts.js";
+import { judgeGolden } from "./golden.js";
 import { isTrueBlue, woolOf } from "./colour.js";
 import { plannedPairings } from "./breeding.js";
 import { MAX_AGE, SHEARING_BONUS } from "./config.js";
@@ -132,8 +133,14 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   // 4. The A&P show: both classes judged (lambs born this season are on the farm, the woolshed hasn't run yet).
   if (state.unlocks.includes("fair")) {
     if (t === state.fair.nextSeason) {
+      const golden = state.fair.golden; // judging the classes sets next year's show, which clears the entry
+      const hadEnding = state.ending !== null;
       report.showResults = judgeShow(state, rng);
       for (const r of report.showResults) say(r.text);
+      // The Supreme: Golden Fleece (core/golden.ts): deterministic, judged on the farm as it stands on show day. The first win ends the story.
+      report.golden = judgeGolden(state, golden);
+      if (report.golden) say(report.golden.text);
+      report.endingReached = !hadEnding && state.ending !== null;
     } else if (t > state.fair.nextSeason) {
       scheduleShow(state, t + 1);
     }
@@ -203,10 +210,9 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   report.discoveries = updateDiscoveries(state);
   for (const l of tutorialCards) { const c = tutorialHornsCard(state, l); if (c) report.discoveries.unshift(c); }
 
-  // 11. Acts and the ending.
+  // 11. Chapters (the ending was judged at the show).
   report.actAdvanced = checkActAdvance(state, baseline);
   if (report.actAdvanced) say(`“${report.actAdvanced.line}”`);
-  report.endingReached = checkEnding(state);
 
   // 11b. At most one new concept arrives with the new season (core/pacing.ts).
   report.unlocked = checkPacing(state);

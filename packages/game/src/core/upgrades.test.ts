@@ -38,7 +38,7 @@ describe("farm improvements", () => {
     g.money = 10;
     expect(() => buyUpgrade(g, "paddock")).toThrow(/coins/);
     g.money = 1000;
-    expect(upgradeBlocked(g, "shearing")).toMatch(/Act 2/);
+    expect(upgradeBlocked(g, "shearing")).toMatch(/Chapter 2/);
     enterAct(g, 3, undefined, { grant: true });
     expect(upgradeBlocked(g, "meadow")).toMatch(/paddock/);
     buyUpgrade(g, "paddock");

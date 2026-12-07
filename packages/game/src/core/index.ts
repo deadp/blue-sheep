@@ -39,6 +39,7 @@ export {
 } from "./show.js";
 export {
   RAINBOW, goldenOpen, plantRainbowSheep, giveSignatureKnit, plantGoldenFixture, rainbowFamilies, assignRainbow, rareFleecesThisYear, goldenFleeceStatus, forecastGoldenFleece,
+  enterGolden, judgeGolden,
   type GoldenStatus, type GoldenForecast,
 } from "./golden.js";
 export { hireVisitingRam, forecastVisitor } from "./visitor.js";
@@ -54,7 +55,7 @@ export {
 } from "./knowledge.js";
 export { familyTree, type FamilyTree, type TreeNode, type AncestorNode, type DescendantNode } from "./tree.js";
 export {
-  currentAct, actInfo, isEnding, markEndingShown, registryStatus, enterAct, checkActAdvance, checkEnding, type RegistryStatus,
+  currentAct, actInfo, isEnding, markEndingShown, enterAct, checkActAdvance,
 } from "./acts.js";
 export { oddsText, oddsLabel, oddsHint, percentText, shareWord, learnBand, fractionWords, hornKey, LONG_SHOT, MENTION_MIN, ALMOST, CERTAIN, isLongShot } from "./words.js";
 export {

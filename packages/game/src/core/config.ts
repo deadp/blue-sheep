@@ -294,9 +294,6 @@ export const ACTS: ActDef[] = [
   },
 ];
 
-export const REGISTRY_BLUES = 6;
-export const REGISTRY_MICRONS = 28;
-export const REGISTRY_MAX_INBREEDING = 0.125;
 /** Chapter 2 goal: different item kinds sold (DESIGN-v3 §10.1 says 5; 3 so the woolshed, open from season 7, doesn't hold chapter 3 back), and orders filled. */
 export const ITEM_TYPES_FOR_CH2 = 3;
 export const ORDERS_FOR_CH2 = 2;
