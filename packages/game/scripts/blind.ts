@@ -52,6 +52,8 @@ export const blind: Brain = {
       trueBlue: f.trueBlue, blue: pColour(f, "blue"), horns: f.horns, learnBits: f.learnBits,
       pOrder: (o) => { const t = orderTarget(o); return pColour(f, t.colour, t.min); },
       rare: f.rare.reduce((a, r) => a + r.p, 0),
+      near: Object.fromEntries(RAINBOW.map((fam) => [fam, f.swatches.filter((w) => !w.hidden && w.family === fam).reduce((t, w) => t + w.p, 0)])),
+      visible: f.swatches.filter((w) => !w.hidden && w.family !== "white" && w.intensity >= 0.3).reduce((t, w) => t + w.p, 0),
       // The Golden Fleece's rainbow: a lamb at full strength in each family (as forecastGoldenFleece reads the swatches).
       rainbow: Object.fromEntries(RAINBOW.map((fam) => [fam, f.swatches.filter((w) => w.family === fam && w.band === "vivid" && w.intensity >= GOLDEN_MIN_I).reduce((t, w) => t + w.p, 0)])),
     };
