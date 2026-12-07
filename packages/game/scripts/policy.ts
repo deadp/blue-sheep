@@ -86,6 +86,11 @@ const wantsColour = (g: GameState): boolean => g.act === 1 && !Object.values(g.s
 const FINE_ENOUGH = 24;
 const coarse = (x: number) => Math.max(0, x - FINE_ENOUGH);
 
+/** How many flock sheep stand for a rainbow family at the Golden Fleece's strength. */
+function rainbowCount(g: GameState, fam: string): number {
+  return flockSheep(g).filter((x) => rainbowFamilies(x).includes(fam)).length;
+}
+
 /** Rainbow families no flock sheep stands for yet, and those only one sheep stands for (never sell that one). */
 function rainbowGaps(g: GameState): { missing: Set<string>; only: Map<string, string> } {
   const by = new Map<string, string[]>();
@@ -147,7 +152,9 @@ function keepValue(g: GameState, b: Brain, s: Sheep): number {
   // The Golden Fleece (ch4 on, to prepare): every rainbow colour, never the last of one, and parents for the missing ones.
   if (act >= 4) {
     const gaps = rainbowGaps(g);
-    if (rainbowFamilies(s).length) v += act >= 5 ? 8 : 3;
+    // A strong colour counts, but only the first two of a family (a spare); a twentieth blue is no help to the rainbow.
+    const fams = rainbowFamilies(s);
+    if (fams.length) v += act >= 5 ? (fams.some((f) => rainbowCount(g, f) <= 2) ? 8 : -2) : 3;
     if (act >= 5 && gaps.only.has(s.id)) v += 40;
     if (act >= 5) v += rainbowParent(s, gaps.missing) * 8;
     if (act >= 5 && gaps.missing.has(w.family) && !w.dilute) v += 6; // a soft or bright step toward a missing colour
@@ -155,6 +162,12 @@ function keepValue(g: GameState, b: Brain, s: Sheep): number {
   if (s.rosettes.length) v += 1;
   // Rare wools (act 3 on, when the screen is open): a sheep showing one is worth keeping, and so is a likely carrier.
   if (act >= 3 && !process.env["NORARE"]) v += (rareWoolOf(s) ? (wantsFantasy(g) ? 10 : 6) : 0) + Math.min(1, b.carrier?.(g, s) ?? 0) * (wantsFantasy(g) ? 6 : 4);
+  // The Golden Fleece's rare piece: a living sheep showing a rare wool. Never let the last one go; carriers are the next one.
+  if (act >= 5 && !process.env["NORARE"]) {
+    const shown = flockSheep(g).filter((x) => rareWoolOf(x));
+    if (rareWoolOf(s)) v += shown.length <= 2 ? 40 : 8;
+    else if (shown.length <= 1) v += Math.min(1, b.carrier?.(g, s) ?? 0) * 12;
+  }
   const age = ageOf(s, g.season);
   if (age >= 18) v -= (age - 17) * 1.5;
   if (!isAdult(s, g.season)) v += 0.5;
@@ -168,12 +181,13 @@ export function matingScore(g: GameState, b: Brain, ewe: Sheep, ram: Sheep, cach
   if (!c) { c = b.cross(g, ewe.id, ram.id); cache.set(key, c); }
   const act = g.act;
   const F = pedigreeOf(g).offspringInbreeding(ewe.id, ram.id);
-  let v = (wantsTrueBlue(g) ? c.trueBlue * 10 : c.blue * 6 + c.trueBlue * 4) + (blueValue(b.doses(g, ewe)) + blueValue(b.doses(g, ram))) / 2 * 0.5;
+  // The last chapter wants one blue among six colours: blue lambs are worth little there.
+  let v = (wantsTrueBlue(g) ? c.trueBlue * 10 : (c.blue * 6 + c.trueBlue * 4) * (act >= 5 ? 0.15 : 1)) + (blueValue(b.doses(g, ewe)) + blueValue(b.doses(g, ram))) / 2 * (act >= 5 ? 0.1 : 0.5);
   if (wantsTrueBlue(g) && c.learnBits) v += Math.min(2, c.learnBits);
   if (wantsColour(g)) v += (c.visible ?? 0) * 20; // any visible colour finishes the chapter: worth more than a long shot at true blue
   if (act >= 2 && !wantsTrueBlue(g)) v += act >= 4 ? -coarse((fin(ewe) + fin(ram)) / 2) * 1.5 : (FINE_REF - (fin(ewe) + fin(ram)) / 2) * 0.6;
   if (act >= 3) v -= F * (act >= 4 ? 60 : 20);
-  if (act >= 3 && !process.env["NORARE"]) v += (c.rare ?? 0) * (wantsFantasy(g) ? 30 : 15);
+  if (act >= 3 && !process.env["NORARE"]) v += (c.rare ?? 0) * (wantsFantasy(g) || (act >= 5 && flockSheep(g).filter((x) => rareWoolOf(x)).length <= 1) ? 30 : 15);
   // The Golden Fleece: lambs of the rainbow colours still missing (and some for the ones held by a single sheep).
   if (act >= 5 && c.rainbow) {
     const gaps = rainbowGaps(g), single = new Set(gaps.only.values());

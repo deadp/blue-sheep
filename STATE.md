@@ -14,7 +14,10 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
   Golden Fleece checklist, pōhutukawa summer red (A), and the Golden Fleece as the ending (B), on origin's six-chapter ladder.
   They were first built on a stale clone (branch phase7-local-30-11, now superseded) and ported; the render speed pass came with them.
 - Lambing ceremony steps 1 and 2 of 3 are built (#23). Preview workflow: a push to `queue/q<id>` deploys `preview/q<id>` (#25).
-- Next in Phase 7: step C, sim balance to the §10.1 targets (docs/BACKLOG.md has the ported baseline: Golden Fleece 0/4 seeds).
+- Lambing ceremony step 3 (probe and screenshots, first-of-kind glow fix) is built on phase7-port (08-12-2026).
+- Phase 7 step C is in progress (08-12-2026): the sim farmer plays each chapter's goal, and a balance proposal (coloured market
+  ewes in Hidden colours and, softly, for a missing rainbow colour in the last chapter) awaits the user's yes (BACKLOG).
+  Blind seeds 1-22: chapter arrivals 1, 3, 13, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 54 %, median season 47 (target 80 %, 36).
 - Phases 8 to 10 are still to do (docs/PLAN-v3.md): river valley map, native birds, optional Blender model refresh (dropped for now).
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
@@ -36,8 +39,9 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 27-10-2026: lambing ceremony 2/3 (#23); chapter 2 goal is 3 item kinds, constants in config.ts (#20); blind sim in chunks blind8a-d (#24); preview workflow (#25).
 - 28-10-2026: sim farmer spreads woolshed jobs over item kinds while chapter 2 needs them (#26).
 - 07-12-2026: local Phase 7 work ported onto origin, not merged: origin's chapter ladder kept, local steps A, B (Golden Fleece ending) and the render speed pass carried over.
+- 08-12-2026 (overnight, unconfirmed): market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (commit 67ce3fb).
 
 ## Next action
-`Review and merge branch phase7-port into complete-game (PR), then Phase 7 step C: run blind8a-d for the 30-seed baseline and tune the sim to the §10.1 targets (docs/BACKLOG.md).`
+`User: review branch phase7-port (BACKLOG "Step C in progress" lists the open ? decisions, incl. the market balance proposal), then merge it into complete-game by PR. After that, finish step C: the last chapter's rainbow is the wall (Golden Fleece 54 % of blind seeds within 60 seasons, target 80 %); full probe passes (dressing is timing-sensitive on a busy host).`
 
-Last updated: 07-12-2026
+Last updated: 08-12-2026

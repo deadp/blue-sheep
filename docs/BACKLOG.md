@@ -25,6 +25,11 @@ Step C in progress (08-12-2026, overnight; decisions the owner may want a say in
   against §10.1: Chapter 2 1 (1), Chapter 3 3 (5), Chapter 4 13 (11), Chapter 5 19 (18), Chapter 6 29 (27; 17 of 19 reach it).
   Golden Fleece 9 of 19 within 60 seasons (47 %; target 80 %), median season 43 (target 36). First true blue median 13. Median
   end money 18 329. Before tonight (ported baseline, seeds 1-4): 1, 11, 15, 29, 47 and no Golden Fleece.
+- Then (commit after 777a1fe): in the last chapter blue lambs count for little, only two sheep of a colour get the rainbow keep bonus,
+  and the rare-wool piece is protected (the last two rare-wool sheep are kept, carriers and rare chances weigh more when one or none
+  shows it; seed 2 had lost it). Seeds 1-22 (22 of 30 done in the hour): arrivals 1, 3, 13, 19, 29 (unchanged); Golden Fleece
+  12 of 22 (54 %), median season 47. On the 19 seeds both runs finished: 10 wins (was 9) but the median win later (55, was 43),
+  so this is a small, noisy gain; a full 30-seed run on a quiet host should confirm it.
 - Walls left: the last chapter (rainbow) on half the seeds, True blue on a few (seed 1: no cross forecasts over 1 % true blue for
   20 seasons, coins piling up with nothing to buy). Money piles up: a sink or a dearer late game is a design call.
 - World: auto detail now keeps measuring (up to four windows) until it has five frames, so a machine too slow to fit five frames in
