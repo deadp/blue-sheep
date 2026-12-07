@@ -26,13 +26,13 @@ const SHOTS = [
   ["orders", "fx=midAct1&panel=orders"],
   ["market", "fx=act3&panel=market"],
   ["vet", "fx=afterFirst&panel=vet"],
-  ["fair", "fx=act2&panel=fair"],
+  ["fair", "fx=act3&panel=show"],
   ["codex", "fx=act4&panel=codex"],
   ["tree", "fx=act3&panel=tree&sheep=young"],
   ["tree-founder", "fx=act3&panel=tree"],
   ["report-first", "fx=afterFirst&panel=report"],
   ["report-act2", "fx=act2&panel=report"],
-  ["ending", "fx=act4&panel=ending"],
+  ["ending", "fx=act5&panel=ending"],
   ["settings", "fx=fresh&panel=settings&tab=confirm-new"],
 ];
 const SMALL = ["forecast-act2", "report-first", "hud-act3", "hud-fresh", "sheep", "market", "orders"];

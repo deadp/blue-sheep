@@ -51,7 +51,7 @@ export const CONCEPTS: Concept[] = [
   {
     id: "inbreeding", title: "Inbreeding", icon: "family",
     text: "Close kin share hidden copies, so their lambs get two of the same — including weak ones. Inbred lambs come small. Fresh blood from outside keeps a flock hardy.",
-    unlocked: (s) => s.act >= 4, hint: "Something about close kin…",
+    unlocked: (s) => s.act >= 3, hint: "Something about close kin…",
   },
   {
     id: "breed", title: "A rainbow flock", icon: "rosette",

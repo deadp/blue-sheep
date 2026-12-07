@@ -1,5 +1,5 @@
 // Breeds probe (DESIGN-v3 Phase 3): breeds and wool types in the live game. Rules: at ?act=3 the market stocks at
-// least three breeds and no Icelandic (it is the act-4 reward); at ?act=4 the market always has an Icelandic ewe;
+// least three breeds and no Icelandic (it is the chapter-index-4 reward); at ?act=4 the market always has an Icelandic ewe;
 // a bought sheep's card names its breed and a wool type that equals the classifier on its phenotype; the world
 // snapshot carries the breed; the flock shows several breeds after buying one of each.
 // Screenshots breeds-market, breeds-card, breeds-flock, breeds-act4-market.
@@ -18,7 +18,7 @@ export const breeds = {
     const market = () => st.market.map((/** @type {string} */ id) => st.sheep[id]);
     const kinds = new Set(market().map((s) => s.breed ?? "farm"));
     if (kinds.size < 3) throw new ProbeError(`the act-3 market should offer at least three breeds, got ${[...kinds].join(", ")}`);
-    if (kinds.has("icelandic")) throw new ProbeError("Icelandic must not be in the market before act 4");
+    if (kinds.has("icelandic")) throw new ProbeError("Icelandic must not be in the market before chapter index 4");
     ctx.note(`act-3 market breeds: ${[...kinds].join(", ")}`);
 
     // The market card shows breed and wool type for every sheep on offer.

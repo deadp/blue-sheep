@@ -28,7 +28,7 @@ export const MARKET_BLUE_FREQ = 0.15;
 /**
  * Market stock by breed (DESIGN-v3 §3.2, §15 item 19): the first act each breed can be offered, and its price
  * multiplier. Farm and Corriedale from the start, Romney and Perendale from act 1, Merino from act 2, Drysdale
- * from act 3. Icelandic is a reward: it only arrives once the first fair is won (act 4, "Your own breed"),
+ * from act 3. Icelandic is a reward: it arrives with chapter index 4 ("Fresh blood and rare wool"),
  * after the player has learned colour breeding, and then one Icelandic ewe is always among the stock.
  */
 export const BREED_STOCK: Record<BreedId, { minAct: number; price: number }> = {
@@ -36,7 +36,7 @@ export const BREED_STOCK: Record<BreedId, { minAct: number; price: number }> = {
   perendale: { minAct: 1, price: 1.1 }, merino: { minAct: 2, price: 1.6 }, drysdale: { minAct: 3, price: 1.4 },
   icelandic: { minAct: 4, price: 2.0 },
 };
-/** The act whose start brings Icelandic sheep to the market (the reward for winning the first fair). */
+/** The chapter index whose start brings Icelandic sheep to the market (a reward for the rare-wool chapter). */
 export const ICELANDIC_ACT = 4;
 
 /** The Farm breed's average fibre diameter (µm): prices, the fair and words are measured from here. */

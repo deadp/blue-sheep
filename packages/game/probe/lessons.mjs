@@ -6,9 +6,7 @@
 // closed; no fox is announced or raids before dogs are on sale; the first letter asks for horns. The orders,
 // vet, farm, dogs and cat lessons are completed by real clicks where the arrow points (the vet's hut in the
 // world, HUD buttons, Accept, Test, "Got it", "Maybe later"); a lesson left mid-way (dogs) resumes after a sleep, while a new concept replaces an unfinished lesson.
-// Chapter concepts arrive one a season, never in a calendar season: the woolshed with chapter 3 (core index 2), which the played game
-// reaches on its own (staged if not by Year 2 Spring); numbers and the show (index 3), tree and visitors (index 4) staged by setting
-// the chapter (`state.act`).
+// Chapter concepts (numbers, fair, tree, visitor) are staged by setting the chapter (`state.act`) and still arrive one a season.
 // The forecast keeps all ten lambs on one row and long names clear of the hint at 1280×800 and 1024×768.
 // Screenshots: lesson-<id>-1 (each lesson's first step), lesson-vet-2/-3, lesson-dogs-2, lesson-cat-2,
 // lesson-dogs-resumed, forecast-1280, forecast-1024, forecast-lesson-1280.
@@ -16,7 +14,7 @@ import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
 import { arrowTip, assertLayout } from "./tutorial.mjs";
 
-const CALENDAR = { vet: 4, farm: 6, dogs: 8, cat: 10 };
+const CALENDAR = { vet: 4, farm: 6, craft: 7, dogs: 8, cat: 10 };
 const LABEL = (/** @type {number} */ s) => `Year ${Math.floor(s / 4) + 1} ${["Spring", "Summer", "Autumn", "Winter"][s % 4]}`;
 
 /** @param {import("./lib/browser.mjs").GamePage} g */
@@ -166,12 +164,20 @@ export const lessons = {
     await waitLesson(g, "vet", 0, "vet lesson");
     await g.act({ type: "close" });
 
-    // ---- The woolshed comes with chapter 3 ("The woolshed", core index 2), in the first free season after it begins: a played game
-    // gets there on its own (this seed: Year 2 Summer); if not by now, the chapter is staged. By real clicks: open it, queue socks
-    // from the gift fleece, Got it.
-    if (!("craft" in when)) await g.page.evaluate(() => { const s = /** @type {any} */ (window).__game.state(); if (s.act < 2) s.act = 2; });
-    const craftAt = await until("craft");
-    if (Object.values(CALENDAR).includes(craftAt)) throw new ProbeError(`the woolshed arrived in a calendar season (${LABEL(craftAt)})`);
+    // ---- Year 2 Autumn: farm improvements. Leave the lesson mid-way over a sleep: it resumes.
+    await until("farm");
+    await waitLesson(g, "farm", 1, "farm improvements arrived");
+    await shot("lesson-farm-1");
+    how.push(`farm:${await clickSpot(g, "market", "market")}`);
+    await waitLesson(g, "farm", 2, "market opened");
+    const fore = await g.page.locator("#overlay [data-upgrade-card=barn] .u-fore.tut-ring").count();
+    if (!fore) throw new ProbeError("the farm lesson should ring the barn's forecast");
+    await click(g, "#mentor [data-lesson=ack]", "got it (farm)");
+    await waitLesson(g, "farm", 0, "farm lesson");
+    await g.act({ type: "close" });
+
+    // ---- Year 2 Winter: the woolshed, by real clicks: open it, queue socks from the gift fleece, Got it.
+    await until("craft");
     await waitLesson(g, "craft", 1, "the woolshed arrived");
     await shot("lesson-craft-1");
     how.push(`craft:${await clickSpot(g, "woolshed", "woolshed")}`);
@@ -183,18 +189,6 @@ export const lessons = {
     await shot("lesson-craft-3");
     await click(g, "#mentor [data-lesson=ack]", "got it (craft)");
     await waitLesson(g, "craft", 0, "craft lesson");
-    await g.act({ type: "close" });
-
-    // ---- Year 2 Autumn: farm improvements. Leave the lesson mid-way over a sleep: it resumes.
-    await until("farm");
-    await waitLesson(g, "farm", 1, "farm improvements arrived");
-    await shot("lesson-farm-1");
-    how.push(`farm:${await clickSpot(g, "market", "market")}`);
-    await waitLesson(g, "farm", 2, "market opened");
-    const fore = await g.page.locator("#overlay [data-upgrade-card=barn] .u-fore.tut-ring").count();
-    if (!fore) throw new ProbeError("the farm lesson should ring the barn's forecast");
-    await click(g, "#mentor [data-lesson=ack]", "got it (farm)");
-    await waitLesson(g, "farm", 0, "farm lesson");
     await g.act({ type: "close" });
 
     // ---- Year 3 Spring: dogs (fox odds, then Maybe later).

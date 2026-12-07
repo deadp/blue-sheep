@@ -48,9 +48,9 @@ export const nextShowSeason = nextFairSeason;
 
 const isHue = (f: string) => (HUE_FAMILIES as string[]).includes(f);
 
-/** The colour families shown by the flock (hue colours only), in rainbow order. */
-function flockFamilies(state: GameState): string[] {
-  const have = new Set(flockSheep(state).map((s) => woolInSeason(s, state.season)).filter((w) => isHue(w.family)).map((w) => w.family));
+/** The colour families the flock shows in `season` (hue colours only; pōhutukawa is red only in summer), in rainbow order. */
+function flockFamilies(state: GameState, season: number): string[] {
+  const have = new Set(flockSheep(state).map((s) => woolInSeason(s, season)).filter((w) => isHue(w.family)).map((w) => w.family));
   return HUE_FAMILIES.filter((f) => have.has(f));
 }
 
@@ -82,7 +82,7 @@ export function craftClassReachable(state: GameState, id: CraftClassId): boolean
 export function showClassesFor(state: GameState, season: number): ShowClass[] {
   const y = yearOf(season);
   const sheepOpts: ShowClass[] = [];
-  const fams = flockFamilies(state);
+  const fams = flockFamilies(state, season);
   sheepOpts.push({ kind: "sheep", id: "colour", family: fams.length ? fams[y % fams.length]! : HUE_FAMILIES[y % HUE_FAMILIES.length]! });
   sheepOpts.push({ kind: "sheep", id: "fine" }, { kind: "sheep", id: "longwool" });
   const breed = flockBreed(state);
