@@ -12,7 +12,7 @@
 /*
  * Diagnostics (env vars): PROF=1 phase timings, MONEY=1 coin sources per season,
  * ORDERS=1 order outcomes per seed, PLANS=1 matings per season, FLOCK=1 final flock with true genotypes,
- * LEDGER=1 median coins by source over the run, GOLDLOG=1 the Golden Fleece pieces at each show of the last chapter, PERSEED=1 one line per seed, UPACT=N buy farm improvements
+ * LEDGER=1 median coins by source over the run, CHAPLOG=1 the chapter's progress line each season, GOLDLOG=1 the Golden Fleece pieces at each show of the last chapter, PERSEED=1 one line per seed, UPACT=N buy farm improvements
  * only from act N, NOCARE=1 never greet or treat, NODOGS=1 never buy dogs or the cat, NORARE=1 never chase rare wools
  * (no rare-gene screens, no rare weighting in matings or keeps: the pre-Phase-6 farmer), CONTINUE=1 play on after the Golden Fleece
  * ending (to time the first rare fleece beyond it). blind.ts/oracle.ts also take SEEDS=n and FROM=first seed.
@@ -457,6 +457,7 @@ export async function play(seed: number, b: Brain, maxSeasons = 60): Promise<Run
     money.push(g.money);
     if (process.env["MONEY"]) console.log(g.season, g.act, "money", g.money, "wool", r.income, "feed", r.feed, "orders", r.orderResults.reduce((t, o) => t + o.reward, 0), "fair", showPrize(r), "auto", r.autoSold.reduce((t, a) => t + a.price, 0), "flock", g.flock.length, "log", g.log.filter((l) => l.season === g.season - 1 && l.text.startsWith("Sold")).map((l) => l.text.match(/(\d+) coins/)?.[1]).join(","));
     if (r.actAdvanced) actSeason[r.actAdvanced.act] = g.season;
+    if (process.env["CHAPLOG"]) console.log(`seed ${seed} season ${g.season} ch${g.act}: ${currentAct(g).progressText} · flock ${g.flock.length}/${g.flockCap}, money ${g.money}`);
     if (firstTrueBlue === null && r.lambs.some((l) => woolOf(l).trueBlue)) firstTrueBlue = g.season;
     if (firstRareLamb === null && r.lambs.some((l) => rareWoolOf(l))) firstRareLamb = g.season;
     // CONTINUE=1 plays on after the Golden Fleece ending (free play) so the rare-wool timings can be measured beyond it

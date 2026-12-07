@@ -249,8 +249,11 @@ export const life = {
         const r = c.getBoundingClientRect();
         const x = r.left + r.width / 2, y = r.top + r.height * 0.56;
         c.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 7, bubbles: true, button: 0, buttons: 1, pointerType: "touch" }));
-        await new Promise((res) => setTimeout(res, 600));
-        const ring = /** @type {any} */ (window).__game.debug.world().portrait.ring; // before frames (they can be slow here)
+        // The ring shows while the hold fills: watch for it over the first second (frames can be slow or bunched here, so a
+        // single read at a fixed moment can land before the first frame or after the hold completes).
+        let ring = false;
+        for (let k = 0; k < 20 && !ring; k++) { await new Promise((res) => setTimeout(res, 50)); ring = !!(/** @type {any} */ (window).__game.debug.world().portrait.ring); }
+        await new Promise((res) => setTimeout(res, 300));
         await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
         const url = c.toDataURL("image/png");
         const p = /** @type {any} */ (window).__game.debug.world().portrait;
