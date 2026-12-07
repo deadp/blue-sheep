@@ -10,6 +10,26 @@ ported onto origin's chapter ladder (#2, #5, #20, #28) on branch phase7-port (07
 the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece within 60 seasons, including the rare-fleece target
 <= 27 carried over from Phase 6). The ported baseline is below.
 
+Step C in progress (08-12-2026, overnight; decisions the owner may want a say in are marked ?):
+- ? Balance proposal (commit 67ce3fb, revert it to undo): in Hidden colours (index 1), until the farm has bred a coloured lamb, the
+  market's first ewe shows a colour (I >= 0.3); in the last chapter, while the rainbow lacks a colour, the first ewe shows a missing
+  one softly (I 0.3 to under 0.6), so the pigment is there but still has to be bred up. Without the first, seeds whose founders carry
+  no pigment sat in Hidden colours for 20+ seasons (the market rarely offers a coloured sheep); without the second, the blind farmer
+  never completed a rainbow in 60 seasons on seeds 1-6.
+- ? Forecast litter: long shots are not among the ten pictures (8b68579), so a pair that is 83 % white with every colour a long shot
+  shows ten white lambs and the long-shot marker. The old test bound (no class more than one lamb above p x 10) was stale and is
+  now of the named classes' share. If ten white pictures for an 83 % white pair reads too sure, the rule needs a design call.
+- The sim farmer now chases any coloured lamb in Hidden colours (and buys a coloured ewe, selling a white one if short), builds the
+  rainbow a generation at a time (a missing colour at any strength is a step) and stops hoarding blue in the last chapter.
+- Blind farmer, seeds 1-20 (19 finished in the hour; one process per seed, `PERSEED=1 FROM=s SEEDS=1`), median arrival season
+  against §10.1: Chapter 2 1 (1), Chapter 3 3 (5), Chapter 4 13 (11), Chapter 5 19 (18), Chapter 6 29 (27; 17 of 19 reach it).
+  Golden Fleece 9 of 19 within 60 seasons (47 %; target 80 %), median season 43 (target 36). First true blue median 13. Median
+  end money 18 329. Before tonight (ported baseline, seeds 1-4): 1, 11, 15, 29, 47 and no Golden Fleece.
+- Walls left: the last chapter (rainbow) on half the seeds, True blue on a few (seed 1: no cross forecasts over 1 % true blue for
+  20 seasons, coins piling up with nothing to buy). Money piles up: a sink or a dearer late game is a design call.
+- World: auto detail now keeps measuring (up to four windows) until it has five frames, so a machine too slow to fit five frames in
+  the window gets the lighter look instead of never switching (found by the dressing probe on a busy host).
+
 Follow-ups from Phase 7 step B (not started; decisions the owner may want a say in are marked ?):
 - ? The Golden Fleece entry keeps the forecast shown when the player entered (the reveal quotes that, with its season), not a show-day
   forecast; an entry lasts one show; after the win the player can enter again (reported, no second ending). The ending is a panel; the

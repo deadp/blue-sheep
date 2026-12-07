@@ -2128,13 +2128,15 @@ export class WorldView {
     const F = this.farmer, c = this.camera.position;
     return `${c.x.toFixed(4)} ${c.z.toFixed(4)} ${this.halfW.toFixed(4)} ${F.x.toFixed(4)} ${F.z.toFixed(4)} ${F.heading.toFixed(4)} ${+this.walker.root.visible} ${this.night} ${this.ents.size} ${s.toFixed(3)}`;
   }
-  /** Auto detail: collect frame times after the warm-up; after AUTO_MEASURE_MS decide once. */
+  /** Auto detail: collect frame times after the warm-up; after AUTO_MEASURE_MS (longer while under five frames) decide once. */
   private measure(now: number, frameMs: number): void {
     const a = this.autoLite;
     if (a.t0 < 0) a.t0 = now;
     const el = now - a.t0;
     if (el > AUTO_WARMUP_MS && frameMs > 0 && frameMs < 1000 && !document.hidden) a.samples.push(frameMs);
-    if (el < AUTO_MEASURE_MS) return;
+    // A machine slow enough to fit fewer than five frames in the window is the one that most needs lite: keep measuring (up to
+    // four windows) until there are five, rather than deciding on too few and never switching.
+    if (el < AUTO_MEASURE_MS || (a.samples.length < 5 && el < AUTO_MEASURE_MS * 4)) return;
     a.done = true;
     const sorted = [...a.samples].sort((x, y) => x - y);
     a.median = sorted.length ? +sorted[Math.floor(sorted.length / 2)]!.toFixed(1) : 0;
