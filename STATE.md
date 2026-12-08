@@ -44,6 +44,7 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026: market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (67ce3fb; user kept it).
 - 08-12-2026: cloud wool variant 1 (billows) is the default look; forecast litter keeps long shots out of the ten pictures (marker and hint carry them).
 - 08-12-2026: Phase 7 done (Golden Fleece 83 % of 30 blind seeds, median season 43 vs 36 accepted). Phase 8: pan camera for all saves; high country built empty; money sink waits for Phase 9's plantings.
+- 09-12-2026: Phase 8 merged (#36). Phase 9: the kea ships with the other five birds; the kiwi berry dye is out (colour stays genetic).
 
 ## Next action
 `Phase 9 (native birds, docs/PLAN-v3.md; answer Q3 kea timing and Q4 kiwi berry dye first). Open: why a blind farmer with the terraces and high country wins the Golden Fleece less often (BACKLOG Phase 8 follow-ups).`

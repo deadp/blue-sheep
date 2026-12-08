@@ -54,8 +54,8 @@ baseline (30 fps in SwiftShader is not reachable: about 360 ms a frame at full d
 - Fleece link: the tūī adds quality through `benchBonus` in `core/craft.ts`; the kea tests steel fleece items for "Kea-proof"; the kākā shows next-season demand.
 - Cap: bird power at most 15% of income (DESIGN-v3 §13 sim check).
 - Risk: kiwi screens and kākā tips shift the economy and the blind ending rate; rerun the four blind chunks.
-- Q3: does the kea ship in Phase 9, or wait for the steel durability star and ch5?
-- Q4: is the kiwi berry dye (DESIGN-v3 Q2) in or out?
+- Q3 (answered 09-12-2026): the kea ships in Phase 9, in the high country (built empty in Phase 8).
+- Q4 (answered 09-12-2026): the kiwi berry dye is out for now; colour stays purely genetic. The kiwi keeps its rare-gene screen.
 
 ## Phase 10: Blender model refresh
 
