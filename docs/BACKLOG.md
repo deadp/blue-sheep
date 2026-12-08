@@ -10,6 +10,13 @@ ported onto origin's chapter ladder (#2, #5, #20, #28) on branch phase7-port (07
 the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece within 60 seasons, including the rare-fleece target
 <= 27 carried over from Phase 6). The ported baseline is below.
 
+Phase 8 follow-ups (08-12-2026):
+- Balance: a blind farmer that also buys the terraces and the high country wins the Golden Fleece less often (18 of 29 seeds
+  against 25 of 29 without them; median season 47 against 43; end money doubles to ~24 500). The land is optional, so the sim
+  farmer leaves it for now (scripts/policy.ts); find out why a bigger flock breeds worse before Phase 9's money sinks.
+- An opened high country reads as lowland pasture; tussock gold would suit it. The rushy corner stays "Coming later".
+- With eight signposts the pan row wraps onto two lines (6 + 2) at 1280 px; a shorter set or a scroll might read better.
+
 Step C in progress (08-12-2026, overnight; decisions the owner may want a say in are marked ?):
 - (Kept by the user, 08-12-2026) Balance (commit 67ce3fb): in Hidden colours (index 1), until the farm has bred a coloured lamb, the
   market's first ewe shows a colour (I >= 0.3); in the last chapter, while the rainbow lacks a colour, the first ewe shows a missing
@@ -267,6 +274,12 @@ existing saves), then implementation in phases, each probe-verified.
 
 ## Done
 
+- v3 Phase 8, the river valley's last pieces (08-12-2026; PLAN-v3 "Phase 8 build plan", CONTRACTS §4, §6): zones and hotspots
+  as tested data; the terraces ("Lease the terraces", index 4, 300c, +6) and the high country ("Take up the high country", index 5,
+  400c, +8, a tussock shelf) as sheep land with placement, walk grid, pan bounds, minimap and signposts; bush edge I and II by
+  chapter; a Showground signpost; `debug.focus`, `screenPoint`, `crowd`; `probe/hotspots.mjs` (hotspots in view in walk and pan, a
+  full farm of 48 in its zones, the homestead-to-showground pan, bush levels, four seasons) and `crowd.webm`. Perf: 125 draw calls
+  with 40 sheep at play zoom (budget 150).
 - v3 Phase 7 step B on origin's ladder, the Golden Fleece ending (DESIGN-v3 §10.2; CONTRACTS §16; branch phase7-port, 07-12-2026):
   the collection entered from the show panel with its forecast kept, judged after the two classes, the first win ends the story
   (report card, ending panel, free play); ch5's goal; the registry stand-in removed; chapter labels with speakers; `?act=5&golden=1`;

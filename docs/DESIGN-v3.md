@@ -877,6 +877,14 @@ tent, Barry, birds on the rail: the ending is a panel), and §10.5's separate fo
   swiftshader (keep the 60 fps laptop target); screenshots for each season plus `idle.webm`.
 - **Demo:** pan the valley from the homestead to the showground.
 
+*Phase 8 notes (08-12-2026; PLAN-v3 "Phase 8 build plan", CONTRACTS §4):* built on the world pass's valley. The terraces ("Lease the
+terraces", chapter index 4, 300c, +6) and the high country ("Take up the high country", index 5, 400c, +8; a tussock shelf above the
+terraces) are new land; the flats and far bank keep their earlier gates; the most sheep a farm can hold is 48. The bush edge grows
+in two bands by chapter (I with the woolshed, II from True blue) until Phase 9's plantings drive it. Pan mode is for every save (a
+setting, not game state). The perf budget is at most 150 draw calls at play zoom with 40 sheep (125 measured); 30 fps in
+SwiftShader is not reachable and 60 fps on a laptop is a human check. Not built: an opened high country still reads as lowland
+pasture (tussock gold would suit it), and the rushy corner stays "Coming later".
+
 ### Phase 9: Native birds
 - **Scope:** `core/birds.ts` (arrival conditions, care records, powers, forecasts); plantings and
   nest box upgrades; kiwi-aversion and bell; flystrike; world3d `bird.ts` (low-poly birds,
