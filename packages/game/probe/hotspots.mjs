@@ -4,7 +4,9 @@
 //  - the perf crowd: `debug.crowd(n)` brings the drawn flock to 40 sheep, placed by the paddock rule (every stand-in stands in a
 //    land zone); draw calls, triangles and frame rate are written to out/hotspots-perf.json (the Phase 8 budget: at most 150
 //    draw calls at play zoom, and at most +20 % median frame against this baseline).
-// Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png.
+//  - the new land: with the meadow, terraces and high country bought (cap 48), a full farm grazes every open zone, each sheep
+//    inside its zone (`debug.world().zones`), and the signposts glide to the terraces and the high country.
+// Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png, land-high.png, land-terraces.png.
 import fs from "node:fs";
 import path from "node:path";
 import { isMain, runSteps } from "./lib/harness.mjs";
@@ -75,6 +77,46 @@ export const hotspots = {
     await c.page.evaluate(() => /** @type {any} */ (window).__game.debug.crowd(0));
     c.assertNoErrors("in the hotspots probe (crowd)");
     await c.close();
+
+    // ---- the new land (Phase 8): with the long meadow, the terraces and the high country bought, a full farm of 48 spreads over
+    // every open zone, each sheep standing inside its zone; the high country comes into view from its signpost
+    const h = await ctx.newPage();
+    await h.boot("?seed=7&fresh=1&nomotion=1&act=5&detail=full");
+    await h.act({ type: "close" });
+    await h.page.evaluate(() => { const s = /** @type {any} */ (window).__game.state(); s.money = 5000; });
+    for (const id of ["paddock", "meadow", "hill", "high"]) await h.act({ type: "upgrade", id });
+    await h.act({ type: "close" });
+    const hs = await h.state();
+    for (const id of ["paddock", "meadow", "hill", "high"]) if (!(hs.upgrades ?? []).includes(id)) throw new ProbeError(`the ${id} improvement should be bought, upgrades: ${hs.upgrades}`);
+    if (hs.flockCap !== 48) throw new ProbeError(`every land on the last chapter's cap should make 48, got ${hs.flockCap}`);
+    await h.page.evaluate((n) => /** @type {any} */ (window).__game.debug.crowd(n), Math.max(0, 48 - hs.flock.length));
+    await h.page.waitForTimeout(800);
+    const land = await h.page.evaluate(() => /** @type {any} */ (window).__game.snapshot().land);
+    for (const id of ["flats", "farbank", "terraces", "high"]) if (land.find((/** @type {any} */ l) => l.id === id)?.state !== "open") throw new ProbeError(`the ${id} should be open land: ${JSON.stringify(land)}`);
+    const hw = await W(h);
+    const zones = hw.zones ?? null;
+    const byZone = /** @type {Record<string, number>} */ ({});
+    for (const p of Object.values(hw.sheepAt)) byZone[/** @type {any} */ (p).zone] = (byZone[/** @type {any} */ (p).zone] ?? 0) + 1;
+    if (!byZone.hill || !byZone.high) throw new ProbeError(`a full farm should graze the terraces and the high country: ${JSON.stringify(byZone)}`);
+    if (zones) for (const [id, p] of Object.entries(hw.sheepAt)) {
+      const z = zones[/** @type {any} */ (p).zone]; const q = /** @type {any} */ (p);
+      if (z && !(q.x >= z.x0 - 0.01 && q.x <= z.x1 + 0.01 && q.z >= z.z0 - 0.01 && q.z <= z.z1 + 0.01)) throw new ProbeError(`${id} should stand inside its zone ${q.zone}: ${JSON.stringify(q)}`);
+    }
+    ctx.note(`a full farm of 48: ${JSON.stringify(byZone)}`);
+    await h.page.locator(".w3d-switch [data-move=pan]").click();
+    await h.page.waitForTimeout(400);
+    await h.page.locator('.w3d-signs .sign[data-sign="high"]').click();
+    await h.page.waitForTimeout(1200);
+    await h.settle();
+    ctx.artifact(await h.screenshot("land-high"));
+    await h.page.locator('.w3d-signs .sign[data-sign="terraces"]').click();
+    await h.page.waitForTimeout(1200);
+    await h.settle();
+    ctx.artifact(await h.screenshot("land-terraces"));
+    const hp = await W(h);
+    ctx.note(`full farm, pan view of the terraces: ${hp.calls} draw calls, ${hp.triangles} tris`);
+    h.assertNoErrors("in the hotspots probe (new land)");
+    await h.close();
   },
 };
 

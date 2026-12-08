@@ -357,7 +357,7 @@ function groundColour(u: number, v: number, h: number, slope: number, jit: numbe
     [AREAS.home.rect[1] - 0.4, AREAS.home.gate.at, 2.3, "#a88f6a"], [AREAS.home.rect[1] + 1.4, AREAS.home.gate.at - 0.5, 1.8, "#b29a74"],
     [-27.5, 5.7, 2.2, "#ab936e"], [-15.4, 5.6, 2.8, "#c4b489"], [-9, 5.3, 1.9, "#ccb880"], [-26.6, -6.9, 1.6, "#bdb088"],
   ];
-  for (const id of ["flats", "rushy", "farbank", "terraces"] as AreaId[]) {
+  for (const id of AREA_IDS.filter((a) => a !== "home") as AreaId[]) {
     if (!openSet.has(id)) continue;
     const a = AREAS[id], g = a.gate;
     spots.push([g.side === "w" ? a.rect[0] + 0.6 : g.at, g.side === "s" ? a.rect[2] + 0.6 : g.at, 2.1, "#a88f6a"]);
@@ -487,7 +487,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   // ---------------------------------------------------------------- terrain (vertex colours carry paddocks, tracks, the bush)
   const lands = {} as Record<AreaId, Land>;
   const grassTiles: THREE.InstancedMesh[] = [];
-  const lockable: AreaId[] = ["flats", "rushy", "farbank", "terraces"];
+  const lockable: AreaId[] = AREA_IDS.filter((a) => a !== "home");
   for (const id of AREA_IDS) {
     const a = AREAS[id];
     const [u0, u1, v0, v1] = a.rect;
@@ -945,7 +945,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   };
   const scrubMat = std();
   disposables.push(scrubMat);
-  for (const id of ["flats", "rushy", "farbank", "terraces"] as AreaId[]) {
+  for (const id of AREA_IDS.filter((a) => a !== "home") as AreaId[]) {
     const a = AREAS[id], L = lands[id];
     const [u0, u1, v0, v1] = a.rect;
     const pick = (m: number): UV => [lerp(u0 + m, u1 - m, rng()), lerp(v0 + m, v1 - m, rng())];

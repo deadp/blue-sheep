@@ -4,7 +4,7 @@
 import { AREAS, AREA_IDS, BRIDGE, BUSH_AT, FENCES, HEDGES, OBSTACLES, SOLIDS, STONE_WALLS, TREES, areaFence, bushScore, creekV, treeRadius, type AreaId, type UV } from "./valley.js";
 
 export const CELL = 0.5;
-const U0 = -70, U1 = 96, V0 = -31, V1 = 36;
+const U0 = -70, U1 = 96, V0 = -31, V1 = 76; // to the high country (Phase 8)
 const NU = Math.ceil((U1 - U0) / CELL), NV = Math.ceil((V1 - V0) / CELL);
 
 export class Grid {

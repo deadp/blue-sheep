@@ -1,8 +1,8 @@
 // Public world types (CONTRACTS.md §4). Re-exported from ./index.ts.
 
-export type Zone = "paddock" | "paddock2" | "meadow" | "barn" | "market" | "visitor";
+export type Zone = "paddock" | "paddock2" | "meadow" | "hill" | "high" | "barn" | "market" | "visitor";
 /** The farm's land (DESIGN-v3 §9): the home paddock, and land you can open. */
-export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces";
+export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces" | "high";
 /** How the farmer gets about: walking (default) or panning the camera (drag, signposts, minimap). */
 export type MoveMode = "walk" | "pan";
 /** One piece of land as the world shows it. */

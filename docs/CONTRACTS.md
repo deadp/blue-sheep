@@ -345,11 +345,11 @@ Zero imports from `core/`. Pure presentation driven by snapshots. (world3d may i
 `ui/felt/icons.ts` for its own felt chrome; nothing else from `ui/`.)
 
 ```ts
-export type Zone = "paddock" | "paddock2" | "meadow" | "barn" | "market" | "visitor";
-  // paddock = home paddock, paddock2 = creek flats, meadow = the far bank over the bridge
+export type Zone = "paddock" | "paddock2" | "meadow" | "hill" | "high" | "barn" | "market" | "visitor";
+  // paddock = home paddock, paddock2 = creek flats, meadow = the far bank over the bridge, hill = the terraces, high = the high country
 export type Hotspot = "house" | "shed" | "market" | "vet" | "fairground" | "mailbox";
   // homestead (sleep, board), woolshed (notice board), trader's stall, vet's hut, showground, mailbox
-export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces";
+export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces" | "high";
 export type MoveMode = "walk" | "pan";
 export interface LandInfo {
   id: AreaId;
@@ -439,8 +439,10 @@ is `running` then `done`. Reduced motion opens land at once.
 
 Mapping to the game (controller): the creek flats open with `paddock2Open()` (the "Open the far paddock"
 improvement, chapter index 3 or a cap of 16, as before); the far bank opens with "Rent the long meadow"; the terraces with
-"Lease the terraces" (Phase 8); the rushy corner is "Coming later". Flock caps are unchanged. Sheep fill the home paddock (10), then the flats
-(8), then the far bank; ill sheep and winter lambs go to the barn.
+"Lease the terraces" and the high country with "Take up the high country" (Phase 8); the rushy corner is "Coming later". Flock caps are unchanged. Sheep fill the home paddock (10), then the flats
+(8), then the far bank (all the rest, or 12 once the terraces are open), the terraces (the rest, or 8 once the high country is
+open) and the high country; ill sheep and winter lambs go to the barn. The high country is a shelf (`HIGH_SHELF`) above the
+terraces; pan bounds, the walk grid and the minimap reach it, and pan mode has signposts for the terraces and the high country.
 
 **Getting about.** Walk (default): the farmer (gumboots, check shirt, hat, crook; drawn bigger than the
 prototype) with a close camera (half-width 11 world units; wheel 7.5–16) that follows him with a little

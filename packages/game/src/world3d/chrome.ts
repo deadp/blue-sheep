@@ -33,11 +33,13 @@ const SIGNS: { id: string; name: string; ic: IconName; area?: AreaId; spot?: Hot
   { id: "shed", name: "Woolshed", ic: "board", spot: "shed" },
   { id: "flats", name: "Creek flats", ic: "leaf", area: "flats" },
   { id: "farbank", name: "Far bank", ic: "fence", area: "farbank" },
+  { id: "terraces", name: "The terraces", ic: "fence", area: "terraces" },
+  { id: "high", name: "High country", ic: "leaf", area: "high" },
   { id: "road", name: "The road", ic: "store", spot: "market" },
 ];
 
 /** Minimap window over the valley (farm u, v). */
-export const MM = { u0: -66, u1: 92, v0: -30, v1: 40, w: 220, h: 98 };
+export const MM = { u0: -66, u1: 92, v0: -30, v1: 76, w: 220, h: 148 };
 const mmX = (u: number) => ((u - MM.u0) / (MM.u1 - MM.u0)) * MM.w;
 const mmY = (v: number) => MM.h - ((v - MM.v0) / (MM.v1 - MM.v0)) * MM.h;
 export const mmToUV = (x: number, y: number): UV => [MM.u0 + (x / MM.w) * (MM.u1 - MM.u0), MM.v0 + ((MM.h - y) / MM.h) * (MM.v1 - MM.v0)];
