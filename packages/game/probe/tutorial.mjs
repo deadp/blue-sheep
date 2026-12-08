@@ -324,7 +324,7 @@ export const tutorial = {
     await g.page.waitForTimeout(150);
     const hud = await g.page.evaluate(() => ({ mentor: !(/** @type {HTMLElement} */ (document.querySelector("#mentor"))).hidden, goal: document.querySelector("#hud .pill.goal")?.textContent ?? "", arrow: !(/** @type {HTMLElement} */ (document.querySelector("#tut-arrow"))).hidden }));
     if (hud.mentor || hud.arrow) throw new ProbeError(`after the tutorial and its lesson the mentor and arrow should be gone: ${JSON.stringify(hud)}`);
-    if (!/true blue/i.test(hud.goal)) throw new ProbeError(`after the tutorial the HUD should show the act goal, shows "${hud.goal}"`);
+    if (!/three shearings/i.test(hud.goal)) throw new ProbeError(`after the tutorial the HUD should show chapter 2's goal (a clear colour, three shearings), shows "${hud.goal}"`);
     // The codex keeps the Punnet square as a concept card.
     await click(g, "#hud [data-open=codex]", "codex");
     await g.waitPanel("codex");

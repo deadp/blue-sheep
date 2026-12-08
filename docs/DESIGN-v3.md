@@ -442,6 +442,11 @@ lopapeysa, Romney hardy outer knits, and Drysdale rugs.
 | Southerly bush shirt | southerly wool shorn | 1.0 | weave 6 | 32 | any | 130 | 0.40 |
 | **Signature knit** | ch5 | 0.9 | knit 10 | 28 | ≥ 3 of your bred colours with I ≥ 0.5, plus one fantasy yarn band | 250 (show piece) | 0.50 |
 
+Signature knit as built (Phase 7 step A, where the table is silent): the body is one fleece, batt or yarn of any wool
+except carpet (jersey wools suit it best); the "fantasy yarn band" is 0.1 kg taken from a rare-wool lot or stock in the shed when the
+job is queued; "≥ 3 of your bred colours with I ≥ 0.5" is the pattern's gate (three colour families shown at I ≥ 0.5 by living sheep
+bred on the farm). The item counts as that rare wool (a pāua band gets pāua's show bonus).
+
 A job's sale step is how much one sale lowers that item's demand (§7). Unlocks show as a
 *"New pattern!"* card in the report, with the reason (*"because you own Poppy, a vivid red"*). The
 woolshed panel lists locked patterns as silhouettes with their unlock hint, which gives the player
@@ -586,7 +591,9 @@ At any autumn A&P show from ch5, the **Supreme: Golden Fleece** class opens. You
 collection, and the entry wins when all three hold on show day:
 
 1. **Rainbow:** six living flock sheep, one each of red, orange, yellow, green, blue and purple,
-   each at I ≥ 0.6 and not dilute. The same sheep can't count twice.
+   each at I ≥ 0.6 and not dilute. The same sheep can't count twice. A pōhutukawa sheep counts as its own wool here, not as summer red
+   (Phase 7 decision: the rainbow is judged on show day, in autumn; the summer-red rule applies to orders and the show's
+   colour class).
 2. **Rare wool:** a living sheep showing any fantasy wool, with a fleece of it in the store or
    used this year.
 3. **Signature knit:** one *Signature knit* made at ★★★★ or better (quality ≥ 70).
@@ -852,6 +859,13 @@ and tuning is a separate commit only if a target is badly missed.
 - **Sim:** `blind.ts` to the ending over 30 seeds: ≥ 80 % within 60 seasons, chapter medians
   against §10.1.
 - **Demo:** the full arc; the ending at the show.
+
+*Phase 7 step B notes (07-12-2026; CONTRACTS §16, `docs/BACKLOG.md` lists the open choices with a ?):* the chapter ladder is the
+one merged in PRs #2, #5, #20 and #28 (index 0–5 in `state.act`, "Chapter 1" to "Chapter 6" on screen). On it: the Golden Fleece is
+entered from the show panel (the entry keeps the forecast shown then; the report and the ending panel quote it next to the result);
+the first win ends the story and free play follows ("Endless pastures"); there is no seventh chapter. The Rare wool show class opens
+at ch4 (§10.3), the Signature knit and the Golden Fleece class at ch5. Not built yet: the ending scene in the valley (bunting, pavlova
+tent, Barry, birds on the rail: the ending is a panel), and §10.5's separate four-step woolshed tutorial.
 
 ### Phase 8: River valley map
 - **Scope:** new `world3d/farm.ts` terrain (a valley heightfield strip, creek spline, bridge,

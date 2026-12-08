@@ -1,6 +1,6 @@
 /** Shed board (goal, plans, orders, announcements, diary) and the orders panel. */
 import {
-  FAIR_LABEL, MAX_ACCEPTED_ORDERS, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
+  MAX_ACCEPTED_ORDERS, chapterLabel, classInSentence, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
@@ -15,7 +15,7 @@ export function goalCard(state: GameState): string {
   const a = currentAct(state);
   return `<div class="goal-card">
     ${actTrack(state)}
-    <div class="act">${a.endless ? "Endless" : `Act ${a.act + 1}`} · ${esc(a.title)}</div>
+    <div class="act">${esc(chapterLabel(a))}</div>
     <div class="goal">${esc(a.goalText)}</div>
     <div class="bar" role="progressbar" aria-label="Goal progress" title="${esc(a.progressText)}"><span style="${prop("p", a.progress)}"></span></div>
   </div>`;
@@ -34,7 +34,9 @@ function upcoming(state: GameState): { icon: IconName; text: string }[] {
   if (has(state, "fair")) {
     const when = state.fair.nextSeason - state.season;
     const entry = state.fair.entry ? state.sheep[state.fair.entry]?.name : null;
-    out.push({ icon: "rosette", text: `Fair ${when <= 0 ? "this season" : `in ${seasonLabel(state.fair.nextSeason)}`}: ${FAIR_LABEL[state.fair.category].toLowerCase()}. ${entry ? `${entry} is entered.` : "No entry yet."}` });
+    const item = state.fair.item != null ? itemsOf(state).find((i) => i.id === state.fair.item) : undefined;
+    const entered = [entry, item ? `your ${itemName(item.kind).toLowerCase()}` : null].filter(Boolean);
+    out.push({ icon: "rosette", text: `A&P show ${when <= 0 ? "this season" : `in ${seasonLabel(state.fair.nextSeason)}`}: ${classInSentence(sheepClass(state))}, and ${classInSentence(craftClass(state))}. ${entered.length ? `Entered: ${entered.join(" and ")}.` : "No entries yet."}` });
   }
   // What the calendar brings next (core/pacing.ts), so nothing arrives out of the blue.
   const soon = nextDated(state);
@@ -86,6 +88,7 @@ export function boardHtml(state: GameState, _view: View): string {
 // ---- Orders -----------------------------------------------------------------
 
 function orderIcon(o: Order): string {
+  if (o.kind === "item") return `<span class="o-icon" data-order-item="${esc(o.item ?? "")}" title="${esc(itemName(o.item ?? ""))}">${icon(recipeOf(o.item ?? "")?.bench === "felt" ? "hand" : recipeOf(o.item ?? "")?.bench === "weave" ? "board" : "pencil", "lg")}</span>`;
   if (o.kind === "wool") return `<span class="o-icon">${icon("yarn", "lg")}</span>`;
   if (o.kind === "horns") return `<span class="o-icon">${icon("ram", "lg")}</span>`;
   return `<span class="o-icon" data-order-colour="${esc(o.colour ?? "")}">${swatch(hex(o.colour ?? "white"), `big ${o.band ?? ""}`)}</span>`;

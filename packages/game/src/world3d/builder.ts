@@ -1,7 +1,7 @@
 // Geometry batching: many small primitives with per-vertex colour merged into
 // one BufferGeometry, so the whole diorama costs a handful of draw calls.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type V3 = readonly [number, number, number];
 
@@ -107,4 +107,62 @@ export class GeoBatch {
     merged.computeBoundingBox();
     return merged;
   }
+}
+
+/**
+ * three's `mergeVertices` (same vertices in the same order, the same index) without building a string key per vertex:
+ * the quantised components are hashed as numbers and compared exactly, several times faster on the farm's and the
+ * flock's big merged meshes (it was a tenth of the boot in software GL). Geometries it doesn't cover (morph targets,
+ * interleaved or normalised attributes) go to three's version.
+ */
+export function weldVertices(geo: THREE.BufferGeometry, tolerance = 1e-4): THREE.BufferGeometry {
+  tolerance = Math.max(tolerance, Number.EPSILON);
+  const names = Object.keys(geo.attributes);
+  const attrs = names.map((n) => geo.attributes[n] as THREE.BufferAttribute);
+  if (Object.keys(geo.morphAttributes).length || attrs.some((a) => (a as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute || a.normalized || a.itemSize > 4)) {
+    return mergeVertices(geo, tolerance);
+  }
+  const index = geo.getIndex();
+  const count = index ? index.count : geo.getAttribute("position").count;
+  // the same quantisation as three's string hash: trunc(v * 10^log10(1/tol) + tol/2 * 10^log10(1/tol))
+  const mult = Math.pow(10, Math.log10(1 / tolerance));
+  const add = tolerance * 0.5 * mult;
+  const width = attrs.reduce((w, a) => w + a.itemSize, 0);
+  const key = new Float64Array(width);
+  let keys = new Float64Array(Math.max(16, count) * width);
+  const buckets = new Map<number, number | number[]>();
+  const out = attrs.map((a) => new (a.array.constructor as new (n: number) => THREE.TypedArray)(a.count * a.itemSize));
+  const newIndices: number[] = [];
+  let next = 0;
+  for (let i = 0; i < count; i++) {
+    const v = index ? index.getX(i) : i;
+    let h = 0x811c9dc5, c = 0;
+    for (const a of attrs) {
+      const arr = a.array, base = v * a.itemSize;
+      for (let k = 0; k < a.itemSize; k++) {
+        const t = Math.trunc(arr[base + k]! * mult + add);
+        key[c++] = t;
+        h = Math.imul(h ^ (t | 0) ^ Math.floor(t / 4294967296), 16777619);
+      }
+    }
+    let found = -1;
+    const b = buckets.get(h);
+    if (b !== undefined) {
+      for (const id of typeof b === "number" ? [b] : b) {
+        let same = true;
+        for (let k = 0, o = id * width; k < width; k++) if (keys[o + k] !== key[k]) { same = false; break; }
+        if (same) { found = id; break; }
+      }
+    }
+    if (found >= 0) { newIndices.push(found); continue; }
+    if ((next + 1) * width > keys.length) { const grown = new Float64Array(keys.length * 2); grown.set(keys); keys = grown; }
+    keys.set(key, next * width);
+    attrs.forEach((a, j) => { const s = a.itemSize; out[j]!.set(a.array.subarray(v * s, v * s + s), next * s); });
+    if (b === undefined) buckets.set(h, next); else if (typeof b === "number") buckets.set(h, [b, next]); else b.push(next);
+    newIndices.push(next++);
+  }
+  const result = geo.clone();
+  attrs.forEach((a, j) => result.setAttribute(names[j]!, new (a.constructor as typeof THREE.BufferAttribute)(out[j]!.slice(0, next * a.itemSize), a.itemSize, a.normalized)));
+  result.setIndex(newIndices);
+  return result;
 }

@@ -1,6 +1,7 @@
-/** The season turn: events, shearing, lambing, fair, feed, ageing, orders, discoveries, acts. */
+/** The season turn: events, shearing, lambing, the A&P show (and the Golden Fleece), feed, ageing, orders, discoveries, chapters. */
 import { mate, sheep3 } from "@blue-sheep/genetics";
-import { checkActAdvance, checkEnding } from "./acts.js";
+import { checkActAdvance } from "./acts.js";
+import { judgeGolden } from "./golden.js";
 import { isTrueBlue, woolOf } from "./colour.js";
 import { plannedPairings } from "./breeding.js";
 import { MAX_AGE, SHEARING_BONUS } from "./config.js";
@@ -10,12 +11,12 @@ import { announceEvent, applyEvent } from "./events.js";
 import { refillDemand } from "./demand.js";
 import { lotPrice, sellStoreForCash, shearFlock, storeOf } from "./woolstore.js";
 import { announceMice, applyMice } from "./mice.js";
-import { judgeFair } from "./fair.js";
+import { judgeShow, scheduleShow, showClassesFor } from "./show.js";
 import { forecastCross } from "./forecast.js";
 import { updateDiscoveries } from "./knowledge.js";
 import { generateOrders, settleOrders, shearForOrders } from "./orders.js";
 import {
-  addLog, addSheep, ageOf, flockSheep, genomeOf, isAdult, isIll, nextFairSeason, fairCategoryFor, pedigreeOf,
+  addLog, addSheep, ageOf, flockSheep, genomeOf, isAdult, isIll, pedigreeOf,
   restockMarket, rngOf, saveRng, seasonLabel, seasonOfYear, species,
 } from "./state.js";
 import type { CrossForecast, GameState, SeasonReport, Sheep } from "./types.js";
@@ -44,12 +45,14 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   for (const p of pairings) { forecastsSeen[p.ewe] = forecastCross(state, p.ewe, p.ram); matings[p.ewe] = p.ram; }
   const report: SeasonReport = {
     season: t, endedSeason: t, lambs: [], income: 0, shedBonus: 0, fondBonus: 0, mice: null, miceComing: false, feed: 0, deaths: [], autoSold: [], discoveries: [], orderResults: [],
-    newOrders: [], fairResult: null, event: null, announced: null, actAdvanced: null, unlocked: null, endingReached: false, messages: [],
+    newOrders: [], showResults: [], event: null, announced: null, actAdvanced: null, unlocked: null, endingReached: false, messages: [],
     forecastsSeen, matings, rareLambs: [],
   };
   const say = (m: string) => { report.messages.push(m); };
   const wasIll = flockSheep(state).filter((s) => s.ill);
   const baseline = { ordersFilled: state.stats.ordersFilled, fairsWon: state.stats.fairsWon };
+  // An older save has no show classes yet: they are worked out now, from the farm as it stands (the show panel showed the same).
+  if (state.unlocks.includes("fair") && !state.fair.classes) state.fair.classes = showClassesFor(state, state.fair.nextSeason);
 
   // 1. Winter event (announced last season).
   const ev = applyEvent(state, rng);
@@ -127,15 +130,19 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
     if (f >= 0.125) say(`${born.map((b) => b.name).join(" and ")} ${born.length > 1 ? "are" : "is"} a little small — the parents are close kin.`);
   }
 
-  // 4. The fair.
+  // 4. The A&P show: both classes judged (lambs born this season are on the farm, the woolshed hasn't run yet).
   if (state.unlocks.includes("fair")) {
     if (t === state.fair.nextSeason) {
-      report.fairResult = judgeFair(state, rng);
-      say(report.fairResult.text);
+      const golden = state.fair.golden; // judging the classes sets next year's show, which clears the entry
+      const hadEnding = state.ending !== null;
+      report.showResults = judgeShow(state, rng);
+      for (const r of report.showResults) say(r.text);
+      // The Supreme: Golden Fleece (core/golden.ts): deterministic, judged on the farm as it stands on show day. The first win ends the story.
+      report.golden = judgeGolden(state, golden);
+      if (report.golden) say(report.golden.text);
+      report.endingReached = !hadEnding && state.ending !== null;
     } else if (t > state.fair.nextSeason) {
-      state.fair.nextSeason = nextFairSeason(t + 1);
-      state.fair.category = fairCategoryFor(state.fair.nextSeason);
-      state.fair.entry = null;
+      scheduleShow(state, t + 1);
     }
   }
 
@@ -203,10 +210,9 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   report.discoveries = updateDiscoveries(state);
   for (const l of tutorialCards) { const c = tutorialHornsCard(state, l); if (c) report.discoveries.unshift(c); }
 
-  // 11. Acts and the ending.
+  // 11. Chapters (the ending was judged at the show).
   report.actAdvanced = checkActAdvance(state, baseline);
   if (report.actAdvanced) say(`“${report.actAdvanced.line}”`);
-  report.endingReached = checkEnding(state);
 
   // 11b. At most one new concept arrives with the new season (core/pacing.ts).
   report.unlocked = checkPacing(state);

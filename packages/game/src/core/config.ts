@@ -17,6 +17,18 @@ export const FEED_MAX = 6;
 export const MARKET_SIZE = 3;
 /** In the first year the market is quieter: one ewe and one ram, so a new farmer isn't flooded. */
 export const MARKET_SIZE_YEAR1 = 2;
+/**
+ * Chapter index 1 ("Hidden colours") asks for a farm-bred lamb that shows a colour. Until the farm has one, the market's first
+ * ewe always shows a colour (I >= MARKET_COLOUR_MIN_I), so a flock whose founders carry no pigment isn't stuck for years.
+ */
+export const MARKET_COLOUR_ACT = 1;
+export const MARKET_COLOUR_MIN_I = 0.3;
+/**
+ * The last chapter (the Golden Fleece) wants six strong colours. While the flock lacks one, the market's first ewe shows a missing
+ * rainbow colour, but only softly (I from MARKET_COLOUR_MIN_I up to GOLDEN_MIN_I): the pigment is there to breed from, and the
+ * player still breeds it up to the rainbow's strength.
+ */
+export const MARKET_RAINBOW_ACT = 5; // GOLDEN_ACT
 
 /* Wool price per kg and breeding value by colour: core/colour.ts (`woolPricePerKg`, `colourValue`). */
 export const SHEEP_BASE_PRICE = 12;
@@ -28,7 +40,7 @@ export const MARKET_BLUE_FREQ = 0.15;
 /**
  * Market stock by breed (DESIGN-v3 §3.2, §15 item 19): the first act each breed can be offered, and its price
  * multiplier. Farm and Corriedale from the start, Romney and Perendale from act 1, Merino from act 2, Drysdale
- * from act 3. Icelandic is a reward: it only arrives once the first fair is won (act 4, "Your own breed"),
+ * from act 3. Icelandic is a reward: it arrives with chapter index 4 ("Fresh blood and rare wool"),
  * after the player has learned colour breeding, and then one Icelandic ewe is always among the stock.
  */
 export const BREED_STOCK: Record<BreedId, { minAct: number; price: number }> = {
@@ -36,7 +48,7 @@ export const BREED_STOCK: Record<BreedId, { minAct: number; price: number }> = {
   perendale: { minAct: 1, price: 1.1 }, merino: { minAct: 2, price: 1.6 }, drysdale: { minAct: 3, price: 1.4 },
   icelandic: { minAct: 4, price: 2.0 },
 };
-/** The act whose start brings Icelandic sheep to the market (the reward for winning the first fair). */
+/** The chapter index whose start brings Icelandic sheep to the market (a reward for the rare-wool chapter). */
 export const ICELANDIC_ACT = 4;
 
 /** The Farm breed's average fibre diameter (µm): prices, the fair and words are measured from here. */
@@ -209,12 +221,32 @@ export const ORDER_FAIL_REPUTATION = 1;
 /** Rewards grow 5% per reputation point, up to this many points. */
 export const ORDER_REP_BONUS_CAP = 6;
 
-// Fair
+// The A&P show (core/show.ts; DESIGN-v3 §10.3). It replaced the village fair; the field curve and judge roll are the fair's.
 export const FAIR_SEASON = 2; // autumn
-export const FAIR_CATEGORIES: FairCategory[] = ["fine", "heavy", "rare", "big"];
+/** The village fair's old categories in words: only for rosettes and history in older saves. */
 export const FAIR_LABEL: Record<FairCategory, string> = {
   fine: "Finest wool", heavy: "Heaviest fleece", rare: "Most vivid colour", big: "Biggest sheep",
 };
+/** Item quality on the show's common scale: score = (Q + bonus - SHOW_Q_ZERO) / SHOW_Q_SCALE (Q 55 = an average entry, Q 70 = 1.25). */
+export const SHOW_Q_ZERO = 55;
+export const SHOW_Q_SCALE = 12;
+/** Pāua wool's show quality (DESIGN-v3 §4): +10 quality in craft classes, and the same on the score scale for a pāua sheep. */
+export const PAUA_SHOW_Q = 10;
+/** An item that won a ribbon (1st to 3rd) sells for this much more. */
+export const RIBBON_PRICE = 1.2;
+/** The featured craft class's items: their demand meters jump this much at the show (DESIGN-v3 §7). */
+export const SHOW_DEMAND_BUMP = 0.5;
+/** The Rare wool sheep class joins the rotation from this chapter index (4, "Fresh blood and rare wool"). */
+export const RARE_CLASS_ACT = 4;
+/** The Signature knit (DESIGN-v3 §6.2): its pattern is offered from this chapter index (5, "The Golden Fleece"), with this many of your own bred colours at this strength, and a band of rare wool of this many kg. */
+export const SIGNATURE_ACT = 5;
+export const SIGNATURE_COLOURS = 3;
+export const SIGNATURE_MIN_I = 0.5;
+export const SIGNATURE_BAND_KG = 0.1;
+/** The Golden Fleece (DESIGN-v3 §10.2): shown in the show panel from this chapter index (5, "The Golden Fleece"); rainbow strength and the knit's quality. */
+export const GOLDEN_ACT = 5;
+export const GOLDEN_MIN_I = 0.6;
+export const GOLDEN_KNIT_Q = 70;
 export const FAIR_RIVALS = 4;
 export const FAIR_JUDGE_SD = 0.5;
 export const FAIR_FIELD_SD = 1.0;
@@ -231,6 +263,8 @@ export interface ActDef {
   act: ActNumber;
   title: string;
   line: string;
+  /** Who says the line. */
+  who: string;
   goalText: string;
   /**
    * Concepts that become available during this act. In play they arrive one at a time on the pacing
@@ -248,35 +282,32 @@ export interface ActDef {
  */
 export const ACTS: ActDef[] = [
   {
-    act: 0, title: "The old farm", line: "The farm's yours, love. Let's see what the flock gives us.",
+    act: 0, title: "The old farm", who: "Old Tom", line: "The farm's yours, love. Let's see what the flock gives us.",
     goalText: "Plan a mating, then see your first lambs next season.", unlocks: [], flockCap: 10,
   },
   {
-    act: 1, title: "Hidden colours", line: "White on top, colour underneath!",
+    act: 1, title: "Hidden colours", who: "Old Tom", line: "White on top, colour underneath!",
     goalText: "Breed a lamb with a visible colour, and sell three shearings.",
     unlocks: ["cards", "orders", "vet", "farm", "dogs", "cat"], flockCap: 10,
   },
   {
-    act: 2, title: "The woolshed", line: "Wool's worth more with a bit of mahi in it.",
+    act: 2, title: "The woolshed", who: "Aunty Mere", line: "Wool's worth more with a bit of mahi in it.",
     goalText: "Sell three different kinds of item, and fill two orders.", unlocks: ["craft"], flockCap: 12,
   },
   {
-    act: 3, title: "True blue", line: "Now, a blue one. That'd turn heads at the show.",
+    act: 3, title: "True blue", who: "Old Tom", line: "Now, a blue one. That'd turn heads at the show.",
     goalText: "Breed a true blue sheep, and win a ribbon (first to third) at the A&P show.", unlocks: ["numbers", "fair", "visitor"], flockCap: 16,
   },
   {
-    act: 4, title: "Fresh blood and rare wool", line: "Reckon you'll never beat my Romneys.",
+    act: 4, title: "Fresh blood and rare wool", who: "Barry", line: "Reckon you'll never beat my Romneys.",
     goalText: "Shear your first fantasy fleece, and win first in any show class.", unlocks: ["tree"], flockCap: 24,
   },
   {
-    act: 5, title: "The Golden Fleece", line: "A letter from the show committee: the Golden Fleece is open.",
-    goalText: "Win the Golden Fleece at the A&P show.", unlocks: [], flockCap: 24,
+    act: 5, title: "The Golden Fleece", who: "the show committee", line: "A letter from the show committee: the Golden Fleece is open.",
+    goalText: "Win the Golden Fleece at the A&P show: a rainbow, a rare wool and a Signature knit.", unlocks: [], flockCap: 24,
   },
 ];
 
-export const REGISTRY_BLUES = 6;
-export const REGISTRY_MICRONS = 28;
-export const REGISTRY_MAX_INBREEDING = 0.125;
 /** Chapter 2 goal: different item kinds sold (DESIGN-v3 §10.1 says 5; 3 so the woolshed, open from season 7, doesn't hold chapter 3 back), and orders filled. */
 export const ITEM_TYPES_FOR_CH2 = 3;
 export const ORDERS_FOR_CH2 = 2;
@@ -333,6 +364,8 @@ export interface Recipe {
   fantasy?: string;
   /** A farm improvement the job can't be queued without. */
   needs?: UpgradeId;
+  /** Takes a band of rare wool (SIGNATURE_BAND_KG) from the shed as well as its body wool: the Signature knit. */
+  band?: boolean;
   /** Plain line for the pattern card. */
   blurb: string;
 }
@@ -356,6 +389,8 @@ export const RECIPES: Recipe[] = [
   { id: "pauaShawl", name: "Pāua shawl", kg: 0.4, bench: "knit", work: 5, micron: 24, base: 150, step: 0.4, colour: "any", fantasy: "paua", blurb: "A shawl that shimmers blue, green and violet." },
   { id: "christmasJersey", name: "Christmas jersey", kg: 0.8, bench: "knit", work: 8, micron: 28, base: 140, step: 0.4, colour: "any", fantasy: "pohutukawa", blurb: "Crimson for the summer. Everyone wants one by December." },
   { id: "southerlyShirt", name: "Southerly bush shirt", kg: 1, bench: "weave", work: 6, micron: 32, base: 130, step: 0.4, colour: "any", fantasy: "southerly", blurb: "Windproof, for when the southerly buster comes." },
+  // The show piece (DESIGN-v3 §6.2): a body of any wool plus a band of rare wool taken from the shed (SIGNATURE_BAND_KG).
+  { id: "signatureKnit", name: "Signature knit", kg: 0.9, bench: "knit", work: 10, micron: 28, base: 250, step: 0.5, colour: "any", band: true, blurb: "Your farm's own jersey: your colours, with a band of rare wool." },
 ];
 /** Items seasonal targets: warm things want winter, tea cosies want summer (read by core/demand.ts). */
 export const ITEM_WINTER: string[] = ["beanie", "mittens", "gumbootSocks"];

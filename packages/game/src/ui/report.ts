@@ -1,10 +1,11 @@
-/** The season report: lambs next to the forecast the player saw, money, orders, fair, event, discoveries, act advance. */
+/** The season report: lambs next to the forecast the player saw, money, orders, the A&P show (and the Golden Fleece), event, discoveries, a new chapter. */
 import {
-  FAIR_LABEL, LONG_SHOT, MICE_ANNOUNCE, fractionWords, itemName, PET_NAME, paceStep, rareDef, rareWoolOf, seasonLabel, woolOf, type CrossForecast, type GameState, type SeasonReport, type Sheep,
+  LONG_SHOT, chapterLabel, resultLabel, rosetteLabel, MICE_ANNOUNCE, fractionWords, itemName, PET_NAME, paceStep, rareDef, rareWoolOf, seasonLabel, woolOf, type CrossForecast, type GameState, type SeasonReport, type Sheep,
 } from "../core/index.js";
 import { lambTile, litterLooks } from "./forecast.js";
 import { forecastMark, lambTier } from "./ceremony.js";
 import { flipLine } from "./craft.js";
+import { ACT_ICONS } from "./track.js";
 import { cap, discoveryText, discoveryTitle, esc, letterText, portrait, UNLOCK_ICON, UNLOCK_WORDS } from "./util.js";
 import { btn, head, icon, iconize, nm, type IconName } from "./felt/index.js";
 import type { View } from "./view.js";
@@ -23,7 +24,7 @@ function lambReveal(state: GameState, view: View, l: Sheep, f: CrossForecast | u
   const blue = w.trueBlue;
   const words = `${w.word}${blue ? " (true blue)" : ""}${rare ? `, ${rare.name.toLowerCase()}` : ""}${l.phenotype["pattern"] === "spotted" ? ", spotted" : ""}${l.phenotype["horns"] === "horned" ? ", horned" : ""}`;
   const why = rare ? "A rare fleece!" : surprise ? (inTen ? "A long shot!" : "Not one of your ten!") : "";
-  return `<button class="born flip ${surprise ? "surprise" : ""} ${rare ? "rare" : ""} ${blue ? "blue" : ""} ${first ? "first" : ""}" ${rare ? `data-rare-wool="${esc(rare.id)}" ` : ""}data-sheep="${esc(l.id)}" data-family="${esc(w.family)}" data-wool="${esc(w.hex)}" style="--d:${k};--wool:${esc(w.hex)}" aria-label="${esc(`${l.name}, ${words}`)}">
+  return `<button class="born flip ${surprise ? "surprise" : ""} ${rare ? "rare" : ""} ${blue ? "blue" : ""} ${first ? "first" : ""}" ${rare ? `data-rare-wool="${esc(rare.id)}" ` : ""}data-sheep="${esc(l.id)}" data-key="${esc(w.key)}" data-family="${esc(w.family)}" data-wool="${esc(w.hex)}" style="--d:${k};--wool:${esc(w.hex)}" aria-label="${esc(`${l.name}, ${words}`)}">
     <span class="flip-inner">
       <span class="f-back" aria-hidden="true">${icon("sheep", "lg")}</span>
       <span class="f-front">
@@ -74,7 +75,7 @@ function matingRows(state: GameState, view: View, r: SeasonReport): string {
       ${lambs.length ? `<div class="r-stamps">${lambs.map((l, k) => {
         const hit = ex.inTen[k] ?? true;
         const fm = f ? forecastMark(hit) : null;
-        return `<span class="stamp-cell ${tierOf(l) === "first" ? "first" : ""}" style="--d:${k}"><span class="lamb-stamp" aria-hidden="true" style="--wool:${esc(woolOf(l).hex)}"></span>${fm ? `<span class="fc-mark ${hit ? "hit" : "miss"}"><span aria-hidden="true">${fm.mark}</span> ${esc(fm.words)}</span>` : ""}</span>`;
+        return `<span class="stamp-cell ${tierOf(l) === "first" ? "first" : ""}" data-sheep="${esc(l.id)}" style="--d:${k}"><span class="lamb-stamp" aria-hidden="true" style="--wool:${esc(woolOf(l).hex)}"></span>${fm ? `<span class="fc-mark ${hit ? "hit" : "miss"}"><span aria-hidden="true">${fm.mark}</span> ${esc(fm.words)}</span>` : ""}</span>`;
       }).join("")}</div>` : ""}
     </div>`;
   }).join("");
@@ -87,13 +88,25 @@ function latestSummary(state: GameState): string {
     <div class="row">${btn("Carry on", { kind: "primary", icon: "check", data: { close: "" } })}</div>`;
 }
 
+/** The Supreme: Golden Fleece on show day, next to the forecast the player saw when they entered the collection. */
+export function goldenCard(r: Pick<SeasonReport, "golden">): string {
+  const g = r.golden;
+  if (!g) return "";
+  const piece = (ok: boolean, label: string) => `<li data-golden-piece-result data-met="${ok ? 1 : 0}">${icon(ok ? "check" : "minus", "inl")} ${label}</li>`;
+  return `<div class="dcard show-result golden-result ${g.met ? "sparkle" : ""}" data-golden-result data-met="${g.met ? 1 : 0}">
+    <div class="d-top">${icon("sparkle", "inl")} Supreme: Golden Fleece${g.met ? " <b>Won!</b>" : ""}</div>
+    <div class="meta" data-golden-seen>${icon("dice", "inl")} When you entered (${esc(seasonLabel(g.seen.season))}) the forecast said: ${esc(g.seen.text)}</div>
+    <ul class="plain">${piece(g.rainbow, "A rainbow")}${piece(g.rare, "Rare wool")}${piece(g.knit, "Signature knit")}</ul>
+    <div>${esc(g.text)}</div></div>`;
+}
+
 export function reportHtml(state: GameState, view: View): string {
   const r = view.report;
   if (!r) return latestSummary(state);
   const blocks: string[] = [];
   if (r.actAdvanced) {
     const a = r.actAdvanced;
-    blocks.push(`<div class="act-banner">${icon("rosette", "xl")}<div><div class="act">Act ${a.act + 1} · ${esc(a.title)}</div><blockquote>“${esc(a.line)}”</blockquote>
+    blocks.push(`<div class="act-banner" data-chapter="${a.act}">${icon(ACT_ICONS[a.act] ?? "rosette", "xl")}<div><div class="act">${esc(chapterLabel(a))}</div><blockquote>“${esc(a.line)}” <span class="meta">— ${esc(a.who)}</span></blockquote>
       <div><b>New goal:</b> ${esc(a.goalText)}</div></div></div>`);
   }
   // At most one new concept a season (core/pacing.ts): named, with Old Tom's one-line introduction.
@@ -125,7 +138,7 @@ export function reportHtml(state: GameState, view: View): string {
         ${lead.first ? `<div class="meta">It's in the ${btn("codex", { kind: "ghost", icon: "book", cls: "inline", data: { open: "codex", tab: "rare" } })} now.</div>` : ""}</div></div>`);
     }
   }
-  if (r.endingReached) blocks.push(`<div class="act-banner gold">${icon("rosette", "xl")}<div><div class="act">Your breed is registered!</div><div>The whole village is coming to see.</div></div></div>`);
+  if (r.endingReached) blocks.push(`<div class="act-banner gold" data-ending>${icon("sparkle", "xl")}<div><div class="act">The Golden Fleece is yours!</div><div>The whole valley is at the showground to see.</div></div></div>`);
   const matings = matingRows(state, view, r);
   const soundOn = view.sound?.on ?? true;
   const mute = r.lambs.length ? `<button class="ghost lamb-mute" data-toggle="lamb-sound" aria-pressed="${soundOn ? "false" : "true"}">${icon("sound", "inl")}<span class="b-t">${soundOn ? "Mute lamb sounds" : "Unmute lamb sounds"}</span></button>` : "";
@@ -150,6 +163,17 @@ export function reportHtml(state: GameState, view: View): string {
     const pats = cr.newPatterns.map((p) => `<div class="dcard sparkle new-pattern" data-new-pattern="${esc(p.item)}"><div class="d-top">${icon("sparkle", "inl")} New pattern: ${esc(itemName(p.item))}!</div><div class="meta">${esc(p.why)}</div></div>`).join("");
     blocks.push(`${head("yarn", "The woolshed")}${done ? `<div class="dcards">${done}</div>` : ""}${steps.length ? `<ul class="plain">${steps.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}${pats ? `<div class="dcards">${pats}</div>` : ""}`);
   }
+  // The A&P show: each class's result next to the forecast the player saw for the entry.
+  const shows = r.showResults ?? [];
+  if (shows.length) {
+    const cards = shows.map((fr) => {
+      return `<div class="dcard show-result ${fr.place === 1 ? "sparkle" : ""}" data-show-result="${esc(fr.cls?.kind ?? "sheep")}" data-place="${fr.place ?? 0}">
+        <div class="d-top">${icon("rosette", "inl")} ${esc(resultLabel(fr))}${fr.prize ? ` <b>+${fr.prize}</b>` : ""}</div>
+        ${fr.seen ? `<div class="meta" data-show-seen>${icon("dice", "inl")} You expected: ${esc(fr.seen.text)}</div>` : `<div class="meta">No entry this year.</div>`}
+        <div>${esc(fr.text)}</div></div>`;
+    }).join("");
+    blocks.push(`${head("rosette", "The A&P show")}<div class="dcards">${cards}${goldenCard(r)}</div>`);
+  }
   const money = (i: IconName, v: string, label: string, cls = "") => `<div class="money ${cls}">${icon(i)}<b>${v}</b><span>${label}</span></div>`;
   const lines: string[] = [];
   const li = (cls: string, i: IconName, html: string) => lines.push(`<li class="${cls}">${icon(i, "inl")}<span>${html}</span></li>`);
@@ -164,10 +188,7 @@ export function reportHtml(state: GameState, view: View): string {
   }
   if (r.mice) li(`${r.mice.cat ? "good" : "bad"} ev-mice`, "mouse", `${esc(r.mice.text)}${r.mice.wool + r.mice.feed ? ` <b>−${r.mice.wool + r.mice.feed}</b>` : ""}`);
   for (const o of r.orderResults) li(o.outcome === "filled" ? "good" : "bad", o.outcome === "filled" ? "mail" : "heartBroken", `${esc(cap(o.text))}${o.reward ? ` <b>+${o.reward}</b>` : ""}`);
-  if (r.fairResult) {
-    const fr = r.fairResult;
-    li(fr.place === 1 ? "good" : "", "rosette", `${esc(FAIR_LABEL[fr.category])}: ${esc(fr.text)}${fr.prize ? ` <b>+${fr.prize}</b>` : ""}`);
-  }
+
   if (r.event) {
     const k = r.event.kind;
     const i: IconName = k === "fox" ? "fox" : k === "wolf" ? "wolf" : k === "hardWinter" ? "snow" : "coin";

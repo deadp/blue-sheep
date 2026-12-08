@@ -1,5 +1,5 @@
 // Breeds probe (DESIGN-v3 Phase 3): breeds and wool types in the live game. Rules: at ?act=3 the market stocks at
-// least three breeds and no Icelandic (it is the act-4 reward); at ?act=4 the market always has an Icelandic ewe;
+// least three breeds and no Icelandic (it is the chapter-index-4 reward); at ?act=4 the market always has an Icelandic ewe;
 // a bought sheep's card names its breed and a wool type that equals the classifier on its phenotype; the world
 // snapshot carries the breed; the flock shows several breeds after buying one of each.
 // Screenshots breeds-market, breeds-card, breeds-flock, breeds-act4-market.
@@ -18,7 +18,7 @@ export const breeds = {
     const market = () => st.market.map((/** @type {string} */ id) => st.sheep[id]);
     const kinds = new Set(market().map((s) => s.breed ?? "farm"));
     if (kinds.size < 3) throw new ProbeError(`the act-3 market should offer at least three breeds, got ${[...kinds].join(", ")}`);
-    if (kinds.has("icelandic")) throw new ProbeError("Icelandic must not be in the market before act 4");
+    if (kinds.has("icelandic")) throw new ProbeError("Icelandic must not be in the market before chapter index 4");
     ctx.note(`act-3 market breeds: ${[...kinds].join(", ")}`);
 
     // The market card shows breed and wool type for every sheep on offer.
@@ -34,8 +34,17 @@ export const breeds = {
     const bought = [];
     for (const s of market()) {
       if (bought.some((b) => b.breed === s.breed)) continue;
-      const r = await g.act({ type: "buy", id: s.id });
+      let r = await g.act({ type: "buy", id: s.id });
+      // Short of coins or room: sell a grown sheep of the same sex (keeping a ram), as a player would, and try again.
+      for (let k = 0; k < 3 && r.ok === false; k++) {
+        const spare = st.flock.map((/** @type {string} */ id) => st.sheep[id]).find((/** @type {any} */ x) => x.sex === s.sex && x.born <= st.season - 2 && !bought.some((b) => b.id === x.id) && !(x.sex === "ram" && st.flock.filter((/** @type {string} */ id) => st.sheep[id].sex === "ram").length <= 1));
+        if (!spare) break;
+        await g.act({ type: "sell", id: spare.id });
+        st = await g.state();
+        r = await g.act({ type: "buy", id: s.id });
+      }
       if (r.ok !== false) { bought.push(s); st = await g.state(); }
+      else ctx.note(`could not buy ${s.id}: ${r.error}`);
     }
     if (!bought.length) throw new ProbeError("could not buy any market sheep");
     const pick = bought.find((s) => st.season - st.sheep[s.id].born >= 2) ?? bought[0];

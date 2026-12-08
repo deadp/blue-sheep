@@ -38,13 +38,30 @@ export const breedlooks = {
     // buy a market sheep of another breed and pair it with a Farm sheep of the other sex
     const other = st.market.map((/** @type {string} */ id) => st.sheep[id]).find((/** @type {any} */ x) => x.breed && x.breed !== "farm");
     if (!other) throw new ProbeError("the act-3 market has no non-Farm sheep");
-    const r = await g.act({ type: "buy", id: other.id });
-    if (r.ok === false) throw new ProbeError(`could not buy ${other.id}`);
+    let r = await g.act({ type: "buy", id: other.id });
+    // Short of coins or room: sell a grown sheep of the bought sheep's sex (never the mate it needs), as a player would.
+    for (let k = 0; k < 4 && r.ok === false; k++) {
+      const spare = st.flock.map((/** @type {string} */ id) => st.sheep[id]).find((/** @type {any} */ x) => x.sex === other.sex && x.born <= st.season - 2);
+      if (!spare) break;
+      await g.act({ type: "sell", id: spare.id });
+      st = await g.state();
+      r = await g.act({ type: "buy", id: other.id });
+    }
+    if (r.ok === false) throw new ProbeError(`could not buy ${other.id}: ${r.error}`);
     st = await g.state();
     const mate = Object.values(st.sheep).find((/** @type {any} */ x) => st.flock.includes(x.id) && x.sex !== other.sex && !x.breed && x.born <= st.season - 2);
     if (!mate) throw new ProbeError("no adult Farm mate in the flock");
     const [ewe, ram] = other.sex === "ewe" ? [other, mate] : [mate, other];
-    await g.act({ type: "plan", ewe: ewe.id, ram: ram.id });
+    let plan = await g.act({ type: "plan", ewe: ewe.id, ram: ram.id });
+    // No room for a lamb: sell a grown sheep that is neither parent (as a player would), then plan again.
+    for (let k = 0; k < 4 && plan.ok === false; k++) {
+      st = await g.state();
+      const spare = st.flock.map((/** @type {string} */ id) => st.sheep[id]).find((/** @type {any} */ x) => x.id !== ewe.id && x.id !== ram.id && x.born <= st.season - 2 && !(x.sex === "ram" && st.flock.filter((/** @type {string} */ id) => st.sheep[id].sex === "ram").length <= 1));
+      if (!spare) break;
+      await g.act({ type: "sell", id: spare.id });
+      plan = await g.act({ type: "plan", ewe: ewe.id, ram: ram.id });
+    }
+    if (plan.ok === false) throw new ProbeError(`could not plan ${ewe.id} × ${ram.id}: ${plan.error}`);
     await g.act({ type: "sleep" });
     await g.waitPanel("report", 30_000);
     await g.act({ type: "close" });

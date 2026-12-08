@@ -1,5 +1,7 @@
 // Headless Chrome with software WebGL, plus a GamePage wrapper around the window.__game contract.
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { chromium, errors as pwErrors } from "playwright";
 import { CHROME, OUT_DIR } from "./paths.mjs";
@@ -17,15 +19,36 @@ export const CHROME_ARGS = [
 export const VIEWPORT = { width: 1280, height: 800 };
 export const READY_TIMEOUT_MS = 20_000;
 
+/**
+ * SwiftShader splits every draw across one worker thread per CPU and waits for all of them. When the box has
+ * other work too (a test run, another agent, a busy hypervisor), one descheduled worker stalls the whole frame:
+ * on this 6-CPU box a frame took 4-5x longer with 6 workers than with 4 (and spun 7 CPU-seconds per frame). So the
+ * probe's Chrome runs on at most 4 CPUs, leaving two for the rest of the box. `PROBE_CPUS=all` (or a count) overrides.
+ * Linux only (taskset); elsewhere Chrome starts as before.
+ * @returns {string}
+ */
+function chromeExecutable() {
+  const want = process.env.PROBE_CPUS ?? "";
+  if (want === "all" || process.platform !== "linux") return CHROME;
+  const n = os.availableParallelism?.() ?? os.cpus().length;
+  const k = want ? Math.max(1, Math.min(n, Number(want) || n)) : Math.max(2, Math.min(4, n - 2));
+  if (k >= n) return CHROME;
+  try { execFileSync("taskset", ["-c", "0", "true"], { stdio: "ignore" }); } catch { return CHROME; }
+  const wrapper = path.join(os.tmpdir(), `blue-sheep-probe-chrome-${k}.sh`);
+  fs.writeFileSync(wrapper, `#!/bin/sh\nexec taskset -c 0-${k - 1} ${JSON.stringify(CHROME)} "$@"\n`, { mode: 0o755 });
+  return wrapper;
+}
+
 /** @returns {Promise<import("playwright").Browser>} */
 export async function launchBrowser() {
+  const exe = chromeExecutable();
   const browser = await chromium.launch({
-    executablePath: CHROME, headless: true, args: CHROME_ARGS,
+    executablePath: exe, headless: true, args: CHROME_ARGS,
     // Our cleanup handler owns signals, so the run reports "interrupted" instead of bogus step failures.
     handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false,
   });
   onCleanup(() => browser.close());
-  log("browser", `launched ${CHROME} ${browser.version()}`);
+  log("browser", `launched ${CHROME} ${browser.version()}${exe !== CHROME ? ` (${path.basename(exe)}: pinned to fewer CPUs, see chromeExecutable)` : ""}`);
   return browser;
 }
 
@@ -105,10 +128,24 @@ export class GamePage {
     }
   }
 
-  /** Save a full-viewport PNG to probe/out/<name>.png and return its path. @param {string} name */
+  /**
+   * Wait until the world has drawn the current state and put it on screen (`__game.settled()`; with reduced
+   * motion the world draws only when something changes). Bounded, so a page without the hook or a hung
+   * world can't stall a probe: the screenshot then shows whatever is on screen.
+   */
+  async settle(timeout = 15_000) {
+    await this.page.evaluate((ms) => {
+      const g = /** @type {any} */ (window).__game;
+      if (typeof g?.settled !== "function") return;
+      return Promise.race([g.settled(), new Promise((r) => setTimeout(r, ms))]);
+    }, timeout).catch(() => {});
+  }
+
+  /** Save a full-viewport PNG to probe/out/<name>.png (after the world has settled) and return its path. @param {string} name */
   async screenshot(name) {
     fs.mkdirSync(OUT_DIR, { recursive: true });
     const file = path.join(OUT_DIR, `${name}.png`);
+    await this.settle();
     await this.page.screenshot({ path: file });
     log("shot", path.relative(process.cwd(), file));
     return file;

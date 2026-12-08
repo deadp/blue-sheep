@@ -9,23 +9,31 @@ import {
 import { removeFromFlock } from "./economy.js";
 import { flockStats, traitRecords } from "./forecast.js";
 import { lambChanceBySample, lambOutcomesBySample, posteriors } from "./knowledge.js";
-import { dressWool, targetWords, woolMatches, woolOf, type Band, type ColourTarget } from "./colour.js";
+import { dressWool, targetWords, woolInSeason, woolMatches, type Band, type ColourTarget } from "./colour.js";
+import { allSources, benchCapacity, craftOn, forecastJob, itemName, itemsOf, jobsOf, patternsOf, pQualityAtLeast, recipeOf, starsWord, type JobForecast } from "./craft.js";
+import { demandLevel, itemKey } from "./demand.js";
+import { woolTypeOf, WOOL_TYPE_LABEL, type WoolType } from "./wool.js";
+import { DEMAND_MAX } from "./config.js";
 import { woolColour } from "@blue-sheep/genetics";
 import { clipKg, isShearingSeason } from "./woolstore.js";
 import { rareWoolOf } from "./rare.js";
 import { VILLAGERS } from "./names.js";
 import { addLog, ageOf, canBreed, flockSheep, isAdult, seasonLabel } from "./state.js";
-import { oddsText } from "./words.js";
-import type { GameState, Order, OrderResult, Pairing, Sheep } from "./types.js";
+import { numberWord, oddsText } from "./words.js";
+import type { GameState, Item, Order, OrderResult, Pairing, Sheep } from "./types.js";
 
 const TWIN_P = 0.2;
 
-export function sheepMatchesOrder(s: Sheep, o: Order): boolean {
-  if (o.kind === "wool") return false;
+/**
+ * Does this sheep fill a colour or horns order in `season` (default 0, a spring)? A pōhutukawa sheep counts
+ * as vivid red in summer (core/colour.ts `woolInSeason`).
+ */
+export function sheepMatchesOrder(s: Sheep, o: Order, season = 0): boolean {
+  if (o.kind === "wool" || o.kind === "item") return false;
   // Colour and horns orders are "breed me one": only lambs born after the order was posted count.
   if (s.born <= o.posted) return false;
   if (o.sex && s.sex !== o.sex) return false;
-  if (o.colour && !woolMatches(woolOf(s), orderTarget(o))) return false;
+  if (o.colour && !woolMatches(woolInSeason(s, season), orderTarget(o))) return false;
   if (o.horns && s.phenotype["horns"] !== o.horns) return false;
   return true;
 }
@@ -119,7 +127,7 @@ function matchChance(state: GameState, o: Order, ewe: string, ram: string): Floa
 }
 
 function pFillBreed(state: GameState, o: Order): number {
-  if (flockSheep(state).some((s) => sheepMatchesOrder(s, o))) return 1;
+  if (flockSheep(state).some((s) => sheepMatchesOrder(s, o, state.season))) return 1;
   const seasons = o.deadline - state.season;
   if (seasons <= 0) return 0;
   const memo = new Map<string, Float64Array>();
@@ -153,13 +161,18 @@ function hashSeed(...xs: number[]): number {
   return h;
 }
 
+/** Does a sheep's fleece fit a wool order: the wool type asked for (any when none) and fine enough. */
+function fleeceFits(s: Sheep, o: Order): boolean {
+  return (!o.woolType || woolTypeOf(s) === o.woolType) && Number(s.phenotype["fineness"]) <= (o.microns ?? 0);
+}
+
 /** kg of qualifying fleece the current flock would give at the shearing in season t. */
 function woolAt(state: GameState, o: Order, t: number, anySeason = false): number {
   if (!anySeason && !isShearingSeason(t)) return 0;
   let kg = 0;
   for (const s of flockSheep(state)) {
     if (t - s.born < 2 || ageOf(s, t) >= MAX_AGE) continue;
-    if (Number(s.phenotype["fineness"]) <= (o.microns ?? 0)) kg += clipKg(s);
+    if (fleeceFits(s, o)) kg += clipKg(s);
   }
   return kg;
 }
@@ -186,7 +199,9 @@ function pFillWool(state: GameState, o: Order): number {
     }
     return v;
   };
-  const best = bestSet(state, (e, r) => 50 - cross(e, r).fin.mean);
+  // A lamb's wool type is only counted on when both parents have the type asked for.
+  const typed = (e: string, r: string) => !o.woolType || (woolTypeOf(state.sheep[e]!) === o.woolType && woolTypeOf(state.sheep[r]!) === o.woolType);
+  const best = bestSet(state, (e, r) => (typed(e, r) ? 50 - cross(e, r).fin.mean : 0));
   const planned = plannedPairings(state);
   const first = planned.length ? planned : best;
   const rng = createRng(hashSeed(state.seed, state.season, Number(o.id.slice(1))));
@@ -196,6 +211,7 @@ function pFillWool(state: GameState, o: Order): number {
     const extra = new Map<number, number>(); // shearing season -> extra kg
     for (let t = 0; t < matingSeasons; t++) {
       for (const p of t === 0 ? first : best) {
+        if (!typed(p.ewe, p.ram)) continue;
         const c = cross(p.ewe, p.ram);
         const litter = rng.chance(TWIN_P) ? 2 : 1;
         for (let l = 0; l < litter; l++) {
@@ -213,16 +229,78 @@ function pFillWool(state: GameState, o: Order): number {
   return ok / trials;
 }
 
+// ---- Item orders ---------------------------------------------------------------------------------------------------
+
+/** The lowest quality of each star count (core/craft.ts `starsOf`). */
+const STAR_Q = [0, 0, 35, 55, 70, 85];
+
+/** Finished items in the shed that fit an item order, the plainest first (those are the ones handed over). */
+export function itemsForOrder(state: GameState, o: Order): Item[] {
+  return itemsOf(state).filter((i) => i.kind === o.item && i.stars >= (o.stars ?? 1))
+    .sort((a, b) => Number(state.fair.item === a.id) - Number(state.fair.item === b.id) || (a.ribbon ? 1 : 0) - (b.ribbon ? 1 : 0) || a.q - b.q || a.id - b.id);
+}
+
+/** P(at least k of these independent chances come off). */
+function atLeast(ps: number[], k: number): number {
+  if (k <= 0) return 1;
+  let dist = [1];
+  for (const p of ps) {
+    const next = new Array(dist.length + 1).fill(0);
+    dist.forEach((v, i) => { next[i] += v * (1 - p); next[i + 1] += v * p; });
+    dist = next;
+  }
+  return dist.slice(k).reduce((a, b) => a + b, 0);
+}
+
+/**
+ * P(fill) for an item order from the woolshed: items in the shed, plus each job of that item on the benches that finishes by
+ * the deadline (at the quality band the player was shown), plus more the player could still queue from the best wool in the shed
+ * now (one after another on that item's bench).
+ */
+function pFillItem(state: GameState, o: Order): number {
+  const need = (o.count ?? 1) - itemsForOrder(state, o).length;
+  if (need <= 0) return 1;
+  const r = o.item ? recipeOf(o.item) : undefined;
+  if (!r) return 0;
+  const thr = STAR_Q[o.stars ?? 1] ?? 0;
+  const ps: number[] = [];
+  for (const j of jobsOf(state)) if (j.item === o.item && j.seen.finish <= o.deadline) ps.push(pQualityAtLeast(j.seen.qLo, j.seen.qHi, thr));
+  let best: JobForecast | null = null, units = 0;
+  for (const src of allSources(state)) {
+    const f = forecastJob(state, { item: r.id, source: src.key });
+    if (!f.ok) continue;
+    units += Math.floor(src.mat.kg / r.kg + 1e-9);
+    if (!best || f.q0 > best.q0) best = f;
+  }
+  if (best) {
+    const per = r.work / Math.max(0.01, benchCapacity(state, r.bench));
+    for (let i = 0; i < Math.min(need, units); i++) if (best.finish + Math.floor(i * per) <= o.deadline) ps.push(pQualityAtLeast(best.qLo, best.qHi, thr));
+  }
+  return atLeast(ps, need);
+}
+
+/** Items a villager might ask for: patterns the farm knows (not the Signature knit, the show piece). Empty before the woolshed. */
+export function orderableItems(state: GameState): string[] {
+  if (!craftOn(state)) return [];
+  return patternsOf(state).filter((k) => k !== "signatureKnit" && recipeOf(k));
+}
+
 /** Probability of filling the order in time (knowledge-limited), plus a short sentence. */
 export function forecastOrderFor(state: GameState, o: Order): { pFill: number; text: string } {
   if (o.status === "filled") return { pFill: 1, text: "Done — nicely handled." };
   if (o.status === "failed" || o.status === "expired") return { pFill: 0, text: "This one has passed." };
+  if (o.kind === "item") {
+    const have = itemsForOrder(state, o).length, need = o.count ?? 1;
+    if (have >= need) return { pFill: 1, text: "You've the goods in the shed already." };
+    const pFill = pFillItem(state, o);
+    return { pFill, text: pFill <= 0 ? "Nothing in the woolshed could make it in time." : oddsText(pFill) };
+  }
   if (o.kind === "wool") {
     const pFill = pFillWool(state, o);
     const now = woolAt(state, o, state.season, true) >= (o.kg ?? 0);
     return { pFill, text: now ? "Your flock could fill this at the next shearing." : pFill >= 0.999 ? "Your flock will manage this as it grows up." : oddsText(pFill) };
   }
-  const have = flockSheep(state).some((s) => sheepMatchesOrder(s, o));
+  const have = flockSheep(state).some((s) => sheepMatchesOrder(s, o, state.season));
   if (have) return { pFill: 1, text: "You've already bred one that would do." };
   const pFill = pFillBreed(state, o);
   return { pFill, text: oddsText(pFill) };
@@ -257,9 +335,27 @@ function deadlineWords(deadline: number): string {
   return `by ${seasonLabel(deadline)}`;
 }
 
+const PAIRS = ["socks", "gumbootSocks", "cloudSocks", "mittens", "slippers", "steelGloves"];
+const SETS = ["dryerBalls"];
+
+/** "a pair of socks", "two beanies", "a set of dryer balls". */
+export function itemCountWords(kind: string, n: number): string {
+  const name = itemName(kind).toLowerCase();
+  const num = n === 1 ? "a" : numberWord(n);
+  if (PAIRS.includes(kind)) return `${num} pair${n === 1 ? "" : "s"} of ${name.replace(/^felted /, "felted ")}`;
+  if (SETS.includes(kind)) return `${num} set${n === 1 ? "" : "s"} of ${name}`;
+  if (n === 1) return `${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;
+  const plural = name.endsWith("y") && !name.endsWith("ey") ? `${name.slice(0, -1)}ies` : name.endsWith("f") ? `${name.slice(0, -1)}ves` : `${name}s`;
+  return `${num} ${plural}`;
+}
+
 function orderText(o: Order): string {
   const who = o.villager.charAt(0).toUpperCase() + o.villager.slice(1);
-  if (o.kind === "wool") return `${who} wants ${o.kg} kg of fleece finer than ${o.microns} µm from one shearing, ${deadlineWords(o.deadline)}.`;
+  if (o.kind === "item") return `${who} would like ${itemCountWords(o.item ?? "", o.count ?? 1)}, ${starsWord(o.stars ?? 1)} or better, ${deadlineWords(o.deadline)}.`;
+  if (o.kind === "wool") {
+    const type = o.woolType ? `${WOOL_TYPE_LABEL[o.woolType as WoolType].toLowerCase()} fleece` : "fleece";
+    return `${who} wants ${o.kg} kg of ${type} finer than ${o.microns} µm from one shearing, ${deadlineWords(o.deadline)}.`;
+  }
   const lamb = o.sex ? `${o.sex} lamb` : "lamb";
   if (o.kind === "horns") return `${who} needs a ${o.horns} ${lamb} for the hill flock, ${deadlineWords(o.deadline)}.`;
   return `${who} would love ${article(targetWords(orderTarget(o)))} ${lamb} bred on your farm, ${deadlineWords(o.deadline)}.`;
@@ -268,7 +364,7 @@ function orderText(o: Order): string {
 function blankOrder(state: GameState, rng: Rng): Order {
   return {
     id: `o${state.nextOrderId}`, kind: "colour", villager: VILLAGERS[rng.int(VILLAGERS.length)]!, text: "",
-    colour: null, band: null, horns: null, sex: null, kg: null, microns: null,
+    colour: null, band: null, horns: null, sex: null, kg: null, microns: null, woolType: null, item: null, count: null, stars: null,
     posted: state.season, expires: state.season + ORDER_OFFER_SEASONS, deadline: state.season + 4,
     reward: 0, reputation: 1, status: "open", filledBy: [], resolvedSeason: null,
   };
@@ -277,12 +373,28 @@ function blankOrder(state: GameState, rng: Rng): Order {
 function proposeOrder(state: GameState, rng: Rng, first = false): Order | null {
   const o = blankOrder(state, rng);
   // The very first letter asks for horns: the Punnet square from the tutorial, put to work.
-  const kinds: Order["kind"][] = first ? ["horns"] : state.act >= 2 ? ["colour", "colour", "wool", "wool", "horns"] : ["colour", "colour", "horns"];
+  // Once the woolshed is open, items are the main kind (only patterns the farm knows).
+  const items = orderableItems(state);
+  const kinds: Order["kind"][] = first ? ["horns"]
+    : [...(state.act >= 2 ? ["colour", "colour", "wool", "wool", "horns"] as const : ["colour", "colour", "horns"] as const), ...(items.length ? ["item", "item", "item"] as const : [])];
   o.kind = kinds[rng.int(kinds.length)]!;
-  if (o.kind === "wool") {
+  if (o.kind === "item") {
+    const kind = items[rng.int(items.length)]!;
+    const r = recipeOf(kind)!;
+    // Ask for what the shed's best wool could make now, or a star less.
+    let bestStars = 2;
+    for (const src of allSources(state)) { const f = forecastJob(state, { item: kind, source: src.key }); if (f.ok) bestStars = Math.max(bestStars, f.starsLo); }
+    o.item = kind;
+    o.stars = Math.max(1, Math.min(5, bestStars - rng.int(2)));
+    o.count = r.base < 30 ? 2 + rng.int(2) : r.base < 80 ? 1 + rng.int(2) : 1;
+    o.deadline = state.season + 4 + rng.int(3);
+  } else if (o.kind === "wool") {
     const adults = flockSheep(state).filter((s) => isAdult(s, state.season));
     if (adults.length < 2) return null;
-    const fins = adults.map((s) => Number(s.phenotype["fineness"])).sort((a, b) => a - b);
+    // A wool type the flock grows now (types sorted, so the pick is deterministic).
+    const types = [...new Set(adults.map((s) => woolTypeOf(s)))].sort();
+    o.woolType = types[rng.int(types.length)]!;
+    const fins = adults.filter((s) => woolTypeOf(s) === o.woolType).map((s) => Number(s.phenotype["fineness"])).sort((a, b) => a - b);
     const target = fins[Math.floor(fins.length * (0.3 + rng.next() * 0.3))]!;
     o.microns = Math.round(target * 2) / 2;
     const have = woolAt(state, { ...o }, state.season, true);
@@ -300,12 +412,15 @@ function proposeOrder(state: GameState, rng: Rng, first = false): Order | null {
     o.sex = rng.chance(0.4) ? (rng.chance(0.5) ? "ewe" : "ram") : null;
     o.deadline = state.season + 3 + rng.int(3);
   }
-  if (state.orders.some((x) => x.kind === o.kind && x.colour === o.colour && x.band === o.band && x.horns === o.horns && x.sex === o.sex)) return null;
+  if (state.orders.some((x) => x.kind === o.kind && x.colour === o.colour && x.band === o.band && x.horns === o.horns && x.sex === o.sex
+    && (x.item ?? null) === o.item && (x.woolType ?? null) === o.woolType)) return null;
   const { pFill } = forecastOrderFor(state, o);
   if (pFill < ORDER_MIN_PFILL) return null;
   const difficulty = 0.8 + 0.8 * (1 - pFill);
   const repBonus = 1 + 0.05 * Math.min(ORDER_REP_BONUS_CAP, Math.max(0, state.reputation));
-  const base = o.kind === "wool" ? 10 + 4 * (o.kg ?? 0) : o.kind === "horns" ? 18 : COLOUR_REWARD[o.colour === "true blue" ? "trueblue" : o.band ?? "any"] ?? 20;
+  // An item order pays a little over what the goods would sell for at rest demand: the villager wants them made to order.
+  const base = o.kind === "item" ? (o.count ?? 1) * recipeOf(o.item ?? "")!.base * (0.5 + (STAR_Q[o.stars ?? 1] ?? 0) / 100) * 1.25
+    : o.kind === "wool" ? 10 + 4 * (o.kg ?? 0) : o.kind === "horns" ? 18 : COLOUR_REWARD[o.colour === "true blue" ? "trueblue" : o.band ?? "any"] ?? 20;
   o.reward = Math.round(base * difficulty * repBonus);
   o.reputation = pFill < 0.5 ? 2 : 1;
   o.text = orderText(o);
@@ -330,9 +445,24 @@ export function generateOrders(state: GameState, rng: Rng): Order[] {
     state.nextOrderId++;
     state.orders.push(o);
     fresh.push(o);
+    // Word gets round: posting an item order lifts that item's demand (DESIGN-v3 §7).
+    if (o.kind === "item" && o.item) { const key = itemKey(o.item); (state.demand ??= {})[key] = Math.min(DEMAND_MAX, demandLevel(state, key) + 0.2); }
     addLog(state, o.text);
   }
   return fresh;
+}
+
+/** Post an item order now (fixtures and the probe's debug hook): the usual text and reward, from the given villager. */
+export function postItemOrder(state: GameState, item: string, count: number, stars: number, deadline = state.season + 4): Order {
+  if (!recipeOf(item)) throw new Error(`no such item: ${item}`);
+  const o = blankOrder(state, createRng(state.nextOrderId));
+  Object.assign(o, { kind: "item", item, count, stars, deadline, reputation: 1 });
+  o.reward = Math.round(count * recipeOf(item)!.base * (0.5 + (STAR_Q[stars] ?? 0) / 100) * 1.25);
+  o.text = orderText(o);
+  state.nextOrderId++;
+  state.orders.push(o);
+  addLog(state, o.text);
+  return o;
 }
 
 // ---- Player actions -------------------------------------------------------------
@@ -376,9 +506,10 @@ function payOrder(state: GameState, o: Order): OrderResult {
   state.stats.coinsEarned += o.reward;
   state.stats.ordersFilled += 1;
   state.reputation += o.reputation;
-  const names = o.filledBy.map((id) => state.sheep[id]?.name ?? "?").join(" and ");
+  const names = o.filledBy.filter((id) => !id.startsWith("item:")).map((id) => state.sheep[id]?.name ?? "?").join(" and ");
   const text = o.kind === "wool"
     ? `${o.villager} took the fine fleece from ${names} and paid ${o.reward} coins.`
+    : o.kind === "item" ? `${o.villager} took ${itemCountWords(o.item ?? "", o.count ?? 1)} from the woolshed and paid ${o.reward} coins. Thank you!`
     : `${names} went to ${o.villager}, who paid ${o.reward} coins. Thank you!`;
   return { order: o, outcome: "filled", reward: o.reward, reputation: o.reputation, text };
 }
@@ -395,7 +526,7 @@ export function shearForOrders(state: GameState): { results: OrderResult[]; used
     const o = state.orders.find((x) => x.id === id);
     if (!o || o.kind !== "wool") continue;
     const pool = flockSheep(state)
-      .filter((s) => isAdult(s, state.season) && !used.has(s.id) && Number(s.phenotype["fineness"]) <= (o.microns ?? 0))
+      .filter((s) => isAdult(s, state.season) && !used.has(s.id) && fleeceFits(s, o))
       .sort((a, b) => clipKg(b) - clipKg(a));
     const total = pool.reduce((t, s) => t + clipKg(s), 0);
     if (total < (o.kg ?? 0)) continue;
@@ -416,8 +547,20 @@ export function settleOrders(state: GameState): OrderResult[] {
   for (const id of [...state.acceptedOrders]) {
     const o = state.orders.find((x) => x.id === id);
     if (!o) continue;
-    if (o.kind !== "wool") {
-      const match = flockSheep(state).filter((s) => sheepMatchesOrder(s, o))
+    if (o.kind === "item") {
+      // Finished goods from the shed (the plainest that will do; an item entered for the show only if nothing else will).
+      const fit = itemsForOrder(state, o);
+      if (fit.length >= (o.count ?? 1)) {
+        const take = fit.slice(0, o.count ?? 1);
+        const ids = new Set(take.map((i) => i.id));
+        state.items = itemsOf(state).filter((i) => !ids.has(i.id));
+        if (state.fair.item != null && ids.has(state.fair.item)) state.fair.item = null;
+        o.filledBy.push(...take.map((i) => `item:${i.id}`));
+        results.push(payOrder(state, o));
+        continue;
+      }
+    } else if (o.kind !== "wool") {
+      const match = flockSheep(state).filter((s) => sheepMatchesOrder(s, o, state.season))
         .sort((a, b) => b.born - a.born || Number(b.id.slice(1)) - Number(a.id.slice(1)))[0];
       if (match) {
         o.filledBy.push(match.id);

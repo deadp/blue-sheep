@@ -16,8 +16,8 @@ export function actTrack(state: GameState, mini = false): string {
   const items = ACTS.map((d, i) => {
     const cls = done(i) ? "done" : i === a.act ? "now" : "later";
     const fill = i < a.act ? 1 : i === a.act ? a.progress : 0;
-    return `<li class="${cls}" style="${prop("p", fill)}" title="${esc(`Act ${i + 1} · ${d.title}${cls === "done" ? " — done" : cls === "now" ? " — you are here" : ""}`)}">
-      <span class="ms">${mini ? "" : `<span class="ms-ico">${icon(ACT_ICONS[i]!)}</span>`}${cls === "done" && !mini ? `<span class="tick">${icon("check", "sm")}</span>` : ""}</span>${mini ? "" : `<span class="ms-lbl"><b>Act ${i + 1}</b>${esc(d.title)}</span>`}</li>`;
+    return `<li class="${cls}" style="${prop("p", fill)}" title="${esc(`Chapter ${i + 1} · ${d.title}${cls === "done" ? " — done" : cls === "now" ? " — you are here" : ""}`)}">
+      <span class="ms">${mini ? "" : `<span class="ms-ico">${icon(ACT_ICONS[i]!)}</span>`}${cls === "done" && !mini ? `<span class="tick">${icon("check", "sm")}</span>` : ""}</span>${mini ? "" : `<span class="ms-lbl"><b>Chapter ${i + 1}</b>${esc(d.title)}</span>`}</li>`;
   }).join("");
-  return `<ol class="act-track ${mini ? "mini" : ""}" aria-label="Story progress: act ${a.act + 1} of ${ACTS.length}">${items}</ol>`;
+  return `<ol class="act-track ${mini ? "mini" : ""}" aria-label="Story progress: chapter ${a.act + 1} of ${ACTS.length}">${items}</ol>`;
 }

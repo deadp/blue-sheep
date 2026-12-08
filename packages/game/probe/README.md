@@ -8,7 +8,7 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → ui → life → world → dressing → voices → tutorial → lessons → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → world → dressing → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
 | `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
@@ -28,6 +28,15 @@ to lite on a slow machine, which headless software GL always is). `GamePage.boot
 therefore adds `detail=full` to every query that doesn't already say `detail=` or
 `lite=`, so screenshots are stable. Pass `detail=lite` / `lite=1` / `detail=auto`
 explicitly to test the other modes.
+
+With `nomotion=1` the world draws a frame only when something changes. `GamePage.screenshot`
+awaits `__game.settled()` first (the current state drawn and on screen); call `g.settle()` before
+any `g.page.screenshot(...)` you take yourself.
+
+Software GL (SwiftShader) splits each draw over one thread per CPU and waits for all of them, so a
+busy box stalls it badly (a frame took 4-5x longer with 6 threads than with 4 here). The harness
+therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the box has);
+`PROBE_CPUS=all` or `PROBE_CPUS=<n>` overrides.
 
 ## Steps
 
@@ -74,11 +83,27 @@ explicitly to test the other modes.
   none); a steel-glove job is queued by a real click from the steel fleece and refused for an ordinary one; the vet's rare-gene screen forecasts
   in words (and the forecast is positive; the unit test checks it equals the entropy a real screen removes), costs 20 coins, tests all six genes and lists each with its confidence dot, the carrier
   parent being told it carries steel; the carrier pair's forecast says "about one lamb in four could have steel wool"; a steel lamb arrives
-  within 14 seasons and the report names it with Old Tom's line and a sparkling card. Then `?rare=all`: every fantasy sheep is in the snapshot
+  within 14 seasons (the carrier pair and the steel ewe with the carrier ram are both planned each season, selling a spare sheep when the farm is full) and the report names it with Old Tom's line and a sparkling card. Then `?rare=all`: every fantasy sheep is in the snapshot
   with its wool id, steel is metallic, pāua is a `MeshPhysicalMaterial` with iridescence, only cloud sheep lift off the grass, the glow-worm
   fleece's emissive rises at night (`debug.night(1)`), pōhutukawa is crimson-tinged except in winter, and a contact sheet of the six portraits is
   written. Shots: `rare-steel-card`, `rare-codex`, `rare-codex-empty`, `rare-gloves`, `rare-vet-before`, `rare-vet-after`, `rare-forecast`,
   `rare-report`, `rare-glow-night`, `rare-looks`. `panels.mjs` also has `codex-rare` and `vet-screen` (both `rare=steel`).
+- **show.mjs**: the A&P show (DESIGN-v3 Phase 7, step A). `?seed=7&act=3&panel=fair` (the old panel name is an alias) opens the show
+  panel with exactly two classes, one sheep and one craft (state and `[data-show-class]` agree). Two twin items of the craft class at
+  quality 100 come from `__game.debug.giveItem`; the best sheep and one twin are entered by real clicks; sleeping to the show gives two
+  `[data-show-result]` cards whose `[data-show-seen]` quotes the forecast the player saw for each entry; a placed item wears a ribbon
+  and its Sell price is 1.2× its twin's (±1 coin). An item order (`__game.debug.itemOrder`) is accepted by a click, shows on the board
+  with its forecast, and fills from stock at the next turn. Then `?act=5&rare=steel&golden=1`: the Golden Fleece checklist shows three
+  ticks and six filled swatches; selling the sheep that stands for a colour (until no other can) leaves two. Shots: `show-sheep`,
+  `show-craft`, `show-craft-1024`, `show-report`, `show-ribbon`, `order-item-letters`, `order-item-board`, `show-golden`,
+  `show-golden-1024`, `show-golden-two`. `panels.mjs` has `show` and `show-golden`.
+- **chapters.mjs**: the six chapters and the Golden Fleece ending (DESIGN-v3 Phase 7, step B; CONTRACTS §16). `?act=N` is the chapter's
+  core index (0–5; the player reads "Chapter N+1"). Rules: six stops in the HUD and on the board; at `?act=4` no Golden Fleece class and
+  the entry is refused; the vet's rare-gene screen is absent at `?act=2` and offered at `?act=3`; on `?act=5&golden=1` the collection is
+  entered by a real click (the entry keeps the forecast shown), Next season never ends the game before show day, the show-day report's
+  Golden Fleece card and then the ending panel quote that forecast, `state.ending` is set on show day, and after "Keep farming" the HUD
+  goal is the endless one and a further season brings no second ending. Shots: `chapters-board`, `golden-entry`, `golden-entered`,
+  `golden-report`, `ending`, `endless-hud`, `gate-show-ch5`, `gate-vet-ch3`.
 - **dressing.mjs**: the world dressing pass (DESIGN-v3 §15 item 27). Six fixed views at 1280×800 (boot walk
   view, home paddock with the flock, woolshed, creek/bush edge, winter, pan overview), full and lite, into
   `out/dressing/` with `perf.json` (draw calls, triangles, the world's `__game.debug.breakdown()`). Asserts lite
@@ -107,6 +132,15 @@ explicitly to test the other modes.
   orders, vet, farm, dogs and cat lessons are completed by real clicks; a lesson
   resumes after a sleep; the forecast keeps ten lambs on one row and long names
   clear of the hint at 1280×800 and 1024×768. Screenshots `lesson-*`, `forecast-*`.
+- **ceremony.mjs**: the lambing ceremony (stamps, forecast marks, first-of-kind tier, Skip, Short lambing, chimes). From `?seed=7&fresh=1&nomotion=1`
+  a mating is planned by real clicks and the HUD's Next season pressed: every lamb in the report has one stamped swatch in its wool and exactly one
+  fc-mark, and the mark is the rule's (a hit when the lamb's wool class is an unused one of the ten tiles the report quotes; a hit's class is among the
+  classes of `forecast.cross` taken before planning); three lambings are checked. On `?act=4&rare=steel` (with `rareSeen.steel` cleared in the page: this farm
+  has not met steel) the carrier pair's steel lamb is first-tier (card and stamp, glowing) and an ordinary lamb in the same report is not; exactly one
+  first per unseen rare wool; a later steel lamb is rare but not first. With motion on: Skip stops every running animation, hides itself, keeps all cards and
+  stamps, silences waiting chimes and is not remembered; Short lambing writes `localStorage["blue-sheep-short-lambing"]`, survives a reload (the next report is
+  quick, no Skip, ordinary lambs silent) and the save gains no field. Chimes (`__game.debug.chimes()`): none sound before the first tap on the page, and none
+  after Mute. Shots: `ceremony-ordinary`, `ceremony-first`, `ceremony-short`.
 - **video.mjs**: records 10 s of the idle world with motion on to `idle.webm`.
   Watch it for flicker and jitter.
 
@@ -131,7 +165,7 @@ Defined in `docs/CONTRACTS.md` §6. In short:
 
 1. Create `probe/<name>.mjs` that exports a `Step`, i.e. `{ name, run(ctx) }`.
    `ctx.newPage()` returns a `GamePage` (`boot`, `act`, `state`, `waitPanel`,
-   `waitState`, `screenshot`, `assertNoErrors`). Use `ctx.artifact(path)` and
+   `waitState`, `settle`, `screenshot`, `assertNoErrors`). Use `ctx.artifact(path)` and
    `ctx.note(text)` to add lines to the summary. Throw `ProbeError` to fail.
 2. End the file with `if (isMain(import.meta.url)) runSteps([step]);`.
 3. Register it in `ALL` in `run.mjs`.

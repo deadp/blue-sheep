@@ -179,6 +179,23 @@ export class WorldView {
   private land = new Map<AreaId, LandInfo>();
   private reveal: Reveal | null = null;
   private revealsDone: AreaId[] = [];
+  // rendering on demand (reduced motion: the world is still, so a frame is drawn only when something changed)
+  /** Something changed that the signature below can't see (a material, a visibility, the lighting): draw a frame. */
+  private dirty = true;
+  /** Animating last frame: draw one more after it stops, so the settled pose is on screen. */
+  private wasBusy = false;
+  /** Camera, farmer and flock placement at the last drawn frame. */
+  private lastSig = "";
+  /** settled() callers: waiting for a frame that shows the current state, then for the next frame (it's on screen by then). */
+  private settleWait: (() => void)[] = [];
+  private settleNext: (() => void)[] = [];
+  /** The main view's last draw (portraits render with the same renderer, so renderer.info can be theirs). */
+  private lastInfo = { calls: 0, triangles: 0 };
+  /** Main-view frames drawn (for probes and the dev harness). */
+  private drawn = 0;
+  /** Reduced motion: the flock's layout is settled for this farmer position and snapshot. */
+  private layoutKey = "";
+  private layoutSeq = 0;
 
   constructor(container: HTMLElement, handlers: WorldHandlers, opts: WorldOptions = {}) {
     this.container = container;
@@ -350,6 +367,8 @@ export class WorldView {
 
   setSnapshot(s: WorldSnapshot): void {
     if (this.disposed) return;
+    this.dirty = true;
+    this.layoutSeq++;
     const first = this.snap === null;
     this.snap = s;
     if (s.season !== this.season) this.applySeason(s.season);
@@ -408,6 +427,7 @@ export class WorldView {
   /** Walk (the farmer, default) or pan (drag, signposts, minimap). */
   setMoveMode(m: MoveMode): void {
     if (this.disposed || m === this.mode) return;
+    this.dirty = true;
     this.mode = m;
     this.keys.clear();
     this.brushing = null;
@@ -447,6 +467,7 @@ export class WorldView {
   }
 
   private applyLite(on: boolean): void {
+    this.dirty = true;
     this.lite = on;
     this.shadows = !on;
     this.renderer.shadowMap.enabled = !on;
@@ -463,6 +484,22 @@ export class WorldView {
     this.keysOn = on;
     if (!on) { this.keys.clear(); this.brushing = null; }
   }
+  /**
+   * Ask for a frame. With motion on the world draws every animation frame anyway; with reduced motion it draws
+   * only when something changed (cheap when nothing moves), and every change that the camera/flock signature
+   * can't see calls this.
+   */
+  invalidate(): void { this.dirty = true; }
+
+  /**
+   * Resolves once a frame showing everything asked of the world so far has been drawn and the browser has had
+   * the next animation frame to put it on screen (probes await it before a screenshot: `__game.settled()`).
+   */
+  settled(): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    return new Promise((resolve) => this.settleWait.push(resolve));
+  }
+
   portrait(sheep: WorldSheep, px = 96): string {
     if (this.disposed) return "";
     px = Math.max(16, Math.min(512, Math.round(px)));
@@ -534,6 +571,7 @@ export class WorldView {
   celebrate(id: string): void {
     const e = this.ents.get(id);
     if (!e || this.disposed) return;
+    this.dirty = true;
     const n = 34;
     const mesh = new THREE.InstancedMesh(this.markers.sparkGeo, this.markers.sparkMat, n);
     const cols = ["#ffd257", "#ff9cc2", "#ffffff", "#8fd0ff", "#b9f09a"];
@@ -564,6 +602,7 @@ export class WorldView {
    */
   love(id: string, n = 3): void {
     if (this.disposed) return;
+    this.dirty = true;
     const e = this.ents.get(id);
     const p = e ? new THREE.Vector3(e.x, groundY(e.x, -e.z) + (e.geos.dims.top + 0.35) * e.geos.dims.rootScale, e.z) : this.petTop(id);
     if (!p) return;
@@ -650,6 +689,7 @@ export class WorldView {
       to = new THREE.Vector3(a[0], 0, a[2]);
     }
     if (!to) return;
+    this.dirty = true;
     if (this.mode === "walk") this.camHold = true;
     this.glide(to, this.halfW);
   }
@@ -687,6 +727,7 @@ export class WorldView {
   attend(id: string | null, opts: AttendOptions = {}): void {
     if (this.disposed) return;
     if (id === this.attended) return;
+    this.dirty = true;
     const prev = this.attended ? this.ents.get(this.attended) : undefined;
     this.attended = null;
     this.flockCtx.attended = null;
@@ -762,6 +803,7 @@ export class WorldView {
 
   /** Not part of the contract: jump to night (1) or day (0) with no animation (probe sheets). */
   debugNight(n: number): void {
+    this.dirty = true;
     this.nightAnim = null;
     this.night = clamp(n, 0, 1);
     this.updateLighting();
@@ -842,6 +884,7 @@ export class WorldView {
 
   resize(): void {
     if (this.disposed) return;
+    this.dirty = true;
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
@@ -1236,6 +1279,7 @@ export class WorldView {
     if (this.disposed) return;
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
+    for (const r of [...this.settleNext.splice(0), ...this.settleWait.splice(0)]) r();
     this.resizeObs?.disconnect();
     const cv = this.renderer.domElement;
     cv.removeEventListener("pointermove", this.onPointerMove);
@@ -1284,6 +1328,7 @@ export class WorldView {
 
   /** Not part of the contract: point the camera at (x, z) with half-width `halfW` (dev harness, probe sheets). */
   debugCamera(x: number, z: number, halfW: number): void {
+    this.dirty = true;
     this.camHold = true;
     this.focusAnim = null;
     this.target.set(x, 0, z);
@@ -1333,7 +1378,7 @@ export class WorldView {
 
   /** Not part of the contract: render stats and the farmer/camera/land for the dev harness and probes. */
   debugStats(): {
-    calls: number; triangles: number; sheep: number; geometries: number; dog: boolean; dogs: DogKind[]; cat: boolean; hearts: number;
+    calls: number; triangles: number; frames: number; sheep: number; geometries: number; dog: boolean; dogs: DogKind[]; cat: boolean; hearts: number;
     attended: string | null; bubble: string | null; portrait: PortraitStats; lite: boolean; shadows: boolean;
     detail: Detail; autoLite: { median: number; samples: number; done: boolean; switched: boolean }; ambient: AmbientStats;
     mode: MoveMode; farmer: { x: number; z: number; moving: boolean; path: number; visible: boolean };
@@ -1348,7 +1393,7 @@ export class WorldView {
     const sheepAt: Record<string, { x: number; z: number; zone: Zone }> = {};
     for (const [id, e] of this.ents) sheepAt[id] = { x: +e.x.toFixed(2), z: +e.z.toFixed(2), zone: e.zone };
     return {
-      calls: i.render.calls, triangles: i.render.triangles, sheep: this.ents.size, geometries: i.memory.geometries,
+      calls: this.lastInfo.calls, triangles: this.lastInfo.triangles, frames: this.drawn, sheep: this.ents.size, geometries: i.memory.geometries,
       dog: DOG_KINDS.some((k) => this.dogs[k].visible), dogs: DOG_KINDS.filter((k) => this.dogs[k].visible), cat: this.cat.visible,
       hearts: this.hearts.active, attended: this.attended, bubble: this.bubble.id ? this.bubble.el.textContent : null,
       portrait: this.live?.stats() ?? { mounted: false, id: null, calls: 0, frames: 0, brush: 0, hold: 0, ring: false, holding: false, fluff: 0, hearts: 0, brushDone: false },
@@ -1397,6 +1442,7 @@ export class WorldView {
   }
 
   private updateLighting(): void {
+    this.dirty = true;
     const L = SEASONS[this.season] ?? SEASONS[0]!;
     const n = this.night;
     const lerpC = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), n);
@@ -1519,6 +1565,7 @@ export class WorldView {
   }
 
   private removeSparkle(sp: Sparkle): void {
+    this.dirty = true;
     const i = this.sparkles.indexOf(sp);
     if (i >= 0) this.sparkles.splice(i, 1);
     this.scene.remove(sp.mesh);
@@ -1672,7 +1719,7 @@ export class WorldView {
     const { rig, geos } = e;
     const d = geos.dims;
     // cloud wool is so light the sheep floats a finger's width off the grass, bobbing gently
-    const lift = e.ws.fantasy === "cloud" ? (0.1 + (this.reduced ? 0 : Math.sin(this.time * 1.7 + e.phase) * 0.035)) * d.rootScale : 0;
+    const lift = e.ws.fantasy === "cloud" ? (0.22 + (this.reduced ? 0 : Math.sin(this.time * 1.7 + e.phase) * 0.05)) * d.rootScale : 0;
     e.lift = lift;
     if (rig.shadow) rig.shadow.position.y = 0.03 - lift / Math.max(0.001, rig.root.scale.x);
     rig.root.position.set(e.x, groundY(e.x, -e.z) + lift, e.z);
@@ -1737,6 +1784,7 @@ export class WorldView {
   private setHover(t: HoverTarget): void {
     const same = (a: HoverTarget, b: HoverTarget) => (a === null && b === null) || (!!a && !!b && a.kind === b.kind && a.id === b.id);
     if (same(t, this.hover)) return;
+    this.dirty = true;
     const prev = this.hover;
     this.hover = t;
     if (prev?.kind === "sheep") { const e = this.ents.get(prev.id); if (e) this.applyOutline(e); }
@@ -1802,6 +1850,7 @@ export class WorldView {
 
   private readonly onPointerDown = (ev: PointerEvent): void => {
     if (ev.button !== 0) return;
+    this.dirty = true;
     this.drag = { x: ev.clientX, y: ev.clientY, tx: this.target.x, tz: this.target.z, moved: false, id: ev.pointerId, lx: ev.clientX, ly: ev.clientY, lt: performance.now() };
     this.panVel.set(0, 0);
     try { this.renderer.domElement.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
@@ -1810,6 +1859,7 @@ export class WorldView {
   private readonly onPointerUp = (ev: PointerEvent): void => {
     const d = this.drag;
     this.drag = null;
+    this.dirty = true;
     try { this.renderer.domElement.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
     if (!d || ev.button !== 0) return;
     if (d.moved) {
@@ -1842,6 +1892,7 @@ export class WorldView {
 
   private readonly onWheel = (ev: WheelEvent): void => {
     ev.preventDefault();
+    this.dirty = true;
     const [lo, hi] = ZOOM_LIMITS[this.mode];
     const z = clamp(this.halfW * Math.exp(ev.deltaY * 0.0012), lo, hi);
     if (z === this.halfW) return;
@@ -1876,6 +1927,7 @@ export class WorldView {
     const el = ev.target as HTMLElement | null;
     if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
     const k = ev.key.toLowerCase();
+    this.dirty = true;
     if (!this.keysOn || this.reveal) return;
     if (k === "tab") {
       const a = document.activeElement;
@@ -1905,6 +1957,7 @@ export class WorldView {
   };
 
   private readonly onKeyUp = (ev: KeyboardEvent): void => {
+    this.dirty = true;
     const k = ev.key.toLowerCase();
     this.keys.delete(k);
     if (k === "f") this.brushing = null;
@@ -1916,6 +1969,8 @@ export class WorldView {
 
   private readonly frame = (): void => {
     if (this.disposed) return;
+    // the frame drawn last time is on screen now: wake whoever waited for it
+    if (this.settleNext.length) for (const r of this.settleNext.splice(0)) r();
     const now = performance.now();
     const dt = this.lastT < 0 ? 0 : Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
@@ -1932,7 +1987,7 @@ export class WorldView {
       }
     }
     this.flockCtx.night = this.night;
-    this.sheepMats.update(this.time, this.night);
+    this.sheepMats.update(this.time, this.night, this.reduced);
     this.flockCtx.farmer = this.walkerOn() ? { x: this.farmer.x, z: this.farmer.z, moving: Math.hypot(this.farmer.vx, this.farmer.vz) > 0.5 } : null;
     // the farmer, brushing and the reveal keep real time even when frames are slow (software GL): small substeps
     const raw = this.lastRaw < 0 ? 0 : Math.min(0.25, (now - this.lastRaw) / 1000);
@@ -1996,11 +2051,21 @@ export class WorldView {
         if (sp.t >= 1.2) this.removeSparkle(sp);
         else this.updateSparkle(sp);
       }
-    } else if (this.walkerOn()) this.separate([...this.ents.values()]);
+    } else if (this.walkerOn()) {
+      // reduced motion: settle the flock round the farmer at once, and only when the flock or the farmer changed
+      // (one separation step a frame takes many frames to settle, and each would be a redraw)
+      const key = `${this.farmer.x} ${this.farmer.z} ${this.layoutSeq}`;
+      if (key !== this.layoutKey) {
+        this.layoutKey = key;
+        const live = [...this.ents.values()];
+        for (let i = 0; i < 60; i++) this.separate(live);
+      }
+    }
     this.syncTransforms();
     this.stepDog(dt);
     this.stepBlobs();
-    this.hearts.step(dt);
+    // (reduced motion: still hearts keep real time, so a slow machine doesn't redraw them for many frames)
+    this.hearts.step(this.reduced ? raw : dt);
     this.placeBubble();
     if (this.tapMarker.visible) {
       this.tapT += dt;
@@ -2030,15 +2095,48 @@ export class WorldView {
       const view = ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).map(([x, y]) => { const g = this.groundAt(new THREE.Vector2(x, y)); return g ? uvOf(g.x, g.z) : ([0, 0] as UV); });
       this.chrome.drawMinimapLive(view, [...this.ents.values()].map((e) => ({ u: e.x, v: -e.z, hex: woolHex(e.ws) })), null);
     }
-    this.render();
+    // With motion on something always moves. With reduced motion draw only when something changed: an explicit
+    // invalidate (materials, lighting, visibility), an animation still running (or just finished), or a moved camera,
+    // farmer, sheep or pet. Auto detail keeps drawing while it measures (it times real frames).
+    const busy = this.busy();
+    const sig = this.reduced ? this.viewSig() : "";
+    if (!this.reduced || this.dirty || busy || this.wasBusy || sig !== this.lastSig) {
+      this.dirty = false;
+      this.lastSig = sig;
+      this.render();
+    }
+    this.wasBusy = busy;
+    if (this.settleWait.length) this.settleNext.push(...this.settleWait.splice(0));
   };
-  /** Auto detail: collect frame times after the warm-up; after AUTO_MEASURE_MS decide once. */
+
+  /** Something is animating under reduced motion (a few things still play out: a walk, a fade, a reveal). */
+  private busy(): boolean {
+    const F = this.farmer;
+    return !!(this.focusAnim || this.nightAnim || this.reveal || this.brushing || this.drag || this.tapMarker.visible
+      || this.hearts.active || this.puffs.active || this.sparkles.length || this.dying.length || this.keys.size
+      || F.path.length || F.chase || Math.abs(F.vx) + Math.abs(F.vz) > 1e-3 || this.panVel.lengthSq() > 1e-4
+      || (this.detail === "auto" && !this.lite && !this.autoLite.done));
+  }
+
+  /** Where the camera, the farmer, the flock and the pets stand (a change means a new frame). */
+  private viewSig(): string {
+    // (to a hundredth of a unit, well under a pixel: separation settles geometrically and would never quite stop)
+    const q = (v: number) => Math.round(v * 100);
+    let s = 0, k = 1;
+    for (const e of this.ents.values()) { s += (q(e.x) * 1.31 + q(e.z) * 2.71 + q(e.heading) * 0.73 + q(e.fold) * 0.37) * k; k = (k * 1.618) % 7 + 1; }
+    for (const d of DOG_KINDS) { const g = this.dogs[d]; if (g.visible) s += q(g.x) * 3.1 + q(g.z) * 1.7 + q(g.heading); }
+    const F = this.farmer, c = this.camera.position;
+    return `${c.x.toFixed(4)} ${c.z.toFixed(4)} ${this.halfW.toFixed(4)} ${F.x.toFixed(4)} ${F.z.toFixed(4)} ${F.heading.toFixed(4)} ${+this.walker.root.visible} ${this.night} ${this.ents.size} ${s.toFixed(3)}`;
+  }
+  /** Auto detail: collect frame times after the warm-up; after AUTO_MEASURE_MS (longer while under five frames) decide once. */
   private measure(now: number, frameMs: number): void {
     const a = this.autoLite;
     if (a.t0 < 0) a.t0 = now;
     const el = now - a.t0;
     if (el > AUTO_WARMUP_MS && frameMs > 0 && frameMs < 1000 && !document.hidden) a.samples.push(frameMs);
-    if (el < AUTO_MEASURE_MS) return;
+    // A machine slow enough to fit fewer than five frames in the window is the one that most needs lite: keep measuring (up to
+    // four windows) until there are five, rather than deciding on too few and never switching.
+    if (el < AUTO_MEASURE_MS || (a.samples.length < 5 && el < AUTO_MEASURE_MS * 4)) return;
     a.done = true;
     const sorted = [...a.samples].sort((x, y) => x - y);
     a.median = sorted.length ? +sorted[Math.floor(sorted.length / 2)]!.toFixed(1) : 0;
@@ -2107,6 +2205,9 @@ export class WorldView {
 
   private render(): void {
     this.renderer.render(this.scene, this.camera);
+    const i = this.renderer.info.render;
+    this.lastInfo = { calls: i.calls, triangles: i.triangles };
+    this.drawn++;
   }
 }
 

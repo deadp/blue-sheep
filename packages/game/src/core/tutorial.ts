@@ -12,7 +12,7 @@
  * no handover: the player keeps the tutorial flock and grows it themselves. New systems arrive later, one at a
  * time (core/pacing.ts); the letters come the moment the tutorial ends (`tutorialOver`).
  *
- * The tutorial is act 0, and the story's first act ("Hidden colours! Breed me a blue sheep") waits for the
+ * The tutorial is chapter index 0, and the story's next chapter ("Hidden colours": "White on top, colour underneath!") waits for the
  * coloured lamb, the third lambing (core/acts.ts); in a normal game it begins with the first lamb.
  */
 import { discretePhenotype, sheep3, type Genome } from "@blue-sheep/genetics";

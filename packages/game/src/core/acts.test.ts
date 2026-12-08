@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACTS, advanceSeason, checkActAdvance, currentAct, enterAct, flockSheep, isEnding, markEndingShown, newGame, registryStatus, setColour,
+  ACTS, advanceSeason, checkActAdvance, currentAct, enterAct, enterGolden, enterShowItem, flockSheep, forecastGoldenFleece, giveItem,
+  goldenFleeceStatus, goldenOpen, isEnding, judgeGolden, markEndingShown, newGame, patternHint, RARE_CLASS_ACT, setColour, showClassesFor,
 } from "./index.js";
-import type { FairResult } from "./index.js";
+import { fastForward } from "../debug.js";
 import { GENOTYPE_RE, planAll } from "./testkit.js";
 
 const colourLamb = (g: ReturnType<typeof newGame>) => {
@@ -11,9 +12,6 @@ const colourLamb = (g: ReturnType<typeof newGame>) => {
   setColour(lamb.phenotype, { red: 4, depth: 1 });
   return lamb;
 };
-const fairPlace = (place: number | null): FairResult => ({
-  season: 3, category: "fine", entry: null, entryName: null, place, prize: 0, entryScore: null, field: [], text: "",
-});
 
 describe("acts", () => {
   it("act 0 → 1 when the first lambs are born; only the codex arrives with it (one concept at a time)", () => {
@@ -92,25 +90,13 @@ describe("acts", () => {
     enterAct(g, 3);
     g.stats.bluesBorn = 1;
     expect(checkActAdvance(g)).toBeNull(); // no ribbon
-    g.fair.history.push(fairPlace(4), fairPlace(null));
-    expect(checkActAdvance(g)).toBeNull(); // 4th and no entry are not ribbons
-    g.fair.history.push(fairPlace(3));
+    g.stats.showPlaced = 1; // a ribbon (1st to 3rd) at the A&P show, either class
     g.stats.bluesBorn = 0;
     expect(checkActAdvance(g)).toBeNull(); // ribbon but no blue
     expect(currentAct(g).progress).toBe(0.5);
     g.stats.bluesBorn = 1;
     expect(checkActAdvance(g)?.act).toBe(4);
     expect(g.flockCap).toBe(ACTS[4]!.flockCap);
-  });
-
-  it("ch3 stand-in: 1st, 2nd or 3rd at the village fair counts as the A&P ribbon", () => {
-    for (const place of [1, 2, 3]) {
-      const g = newGame(27);
-      enterAct(g, 3);
-      g.stats.bluesBorn = 1;
-      g.fair.history.push(fairPlace(place));
-      expect(checkActAdvance(g)?.act).toBe(4);
-    }
   });
 
   it("ch4: a first fantasy fleece and a 1st, both needed; a 1st before the chapter doesn't count", () => {
@@ -133,7 +119,7 @@ describe("acts", () => {
     enterAct(g, 3);
     g.stats.bluesBorn = 1;
     g.stats.firstFantasyFleeceSeason = 3;
-    g.fair.history.push(fairPlace(1));
+    g.stats.showPlaced = 1;
     const baseline = { ordersFilled: g.stats.ordersFilled, fairsWon: g.stats.fairsWon };
     g.stats.fairsWon += 1;
     expect(checkActAdvance(g, baseline)?.act).toBe(4);
@@ -141,36 +127,22 @@ describe("acts", () => {
     expect(checkActAdvance(g)?.act).toBe(5);
   });
 
-  it("ch5 stand-in: the v2 registry goal ends the story, once, then endless mode (TODO Golden Fleece)", () => {
-    const g = newGame(14);
-    enterAct(g, 5);
-    expect(registryStatus(g).met).toBe(false);
-    expect(currentAct(g).progress).toBeLessThan(1);
-    // Make six unrelated fine blue sheep.
-    const blue = { blue: 4, depth: 1 };
-    for (const s of flockSheep(g)) { setColour(s.phenotype, blue); s.phenotype["fineness"] = 20; }
-    const extra = g.market.slice(0, 2);
-    for (const id of extra) { g.flock.push(id); setColour(g.sheep[id]!.phenotype, blue); g.sheep[id]!.phenotype["fineness"] = 20; }
-    // …and the two long-gone mothers of the starter pair, back on the farm for the photo (unrelated founders).
-    for (const s of Object.values(g.sheep).filter((x) => !g.flock.includes(x.id) && !g.market.includes(x.id))) {
-      g.flock.push(s.id); s.born = g.season - 4; setColour(s.phenotype, blue); s.phenotype["fineness"] = 20;
-    }
-    expect(registryStatus(g).met).toBe(true);
-    expect(checkActAdvance(g)).toBeNull(); // ch5 is the last chapter
-    const r = advanceSeason(g);
-    expect(r.endingReached).toBe(true);
-    expect(isEnding(g)).toBe(true);
-    markEndingShown(g);
-    expect(isEnding(g)).toBe(false);
-    expect(currentAct(g).endless).toBe(true);
-    expect(advanceSeason(g).endingReached).toBe(false);
+  it("the Golden Fleece class opens with ch5; the Rare wool class with ch4; the Signature knit with ch5", () => {
+    const c4 = fastForward(7, 4, "steel").state;
+    expect(RARE_CLASS_ACT).toBe(4);
+    expect([0, 1, 2, 3, 4, 5].some((y) => showClassesFor(c4, 2 + 4 * y)[0]!.id === "rare")).toBe(true);
+    expect(goldenOpen(c4)).toBe(false);
+    expect(() => enterGolden(c4, true)).toThrow();
+    expect(patternHint(c4, "signatureKnit")).toMatch(/later/);
+    expect(goldenOpen(fastForward(7, 5).state)).toBe(true);
   });
 
-  it("the registry ending does not fire before ch5", () => {
+  it("no ending before ch5", () => {
     const g = newGame(16);
     enterAct(g, 4);
     advanceSeason(g);
     expect(g.ending).toBeNull();
+    expect(checkActAdvance(g)).toBeNull();
   });
 
   it("act texts carry no genotype strings", () => {
@@ -180,5 +152,71 @@ describe("acts", () => {
       const info = currentAct(g);
       for (const t of [info.title, info.line, info.goalText, info.progressText]) expect(t).not.toMatch(GENOTYPE_RE);
     }
+  });
+});
+
+describe("the Golden Fleece ending", () => {
+  const golden = () => fastForward(7, 5, undefined, true).state;
+
+  it("?act=5&golden=1 is one show away: all three pieces, the class open", () => {
+    const g = golden();
+    expect(g.act).toBe(5);
+    expect(goldenFleeceStatus(g).met).toBe(true);
+    expect(forecastGoldenFleece(g).p).toBe(1);
+  });
+
+  it("winning it at the show (entered) ends the story once; the report shows it next to the forecast seen; free play after", () => {
+    const g = golden();
+    const entry = enterGolden(g, true)!;
+    expect(g.fair.golden?.seen.text).toBe(entry.seen.text);
+    const show = g.fair.nextSeason;
+    let r = advanceSeason(g);
+    for (let i = 0; i < 4 && r.endedSeason !== show; i++) {
+      expect(r.endingReached).toBe(false);
+      expect(g.ending).toBeNull();
+      r = advanceSeason(g);
+    }
+    expect(r.endedSeason).toBe(show);
+    expect(r.golden?.met).toBe(true);
+    expect(r.golden?.seen.text).toBe(entry.seen.text);
+    expect(r.golden?.seen.season).toBe(entry.season);
+    expect(r.endingReached).toBe(true);
+    expect(isEnding(g)).toBe(true);
+    expect(g.ending?.golden?.met).toBe(true);
+    expect(g.fair.golden).toBeNull(); // the entry is for one show
+    markEndingShown(g);
+    expect(currentAct(g).endless).toBe(true);
+    expect(currentAct(g).progress).toBe(1);
+    // Free play: the seasons go on, no second ending, the chapter stays the last.
+    for (let i = 0; i < 5; i++) { const x = advanceSeason(g); expect(x.endingReached).toBe(false); }
+    expect(g.act).toBe(5);
+    expect(isEnding(g)).toBe(false);
+  });
+
+  it("not entered, a complete collection wins nothing; entered but a piece short, it is not awarded", () => {
+    const g = golden();
+    const show = g.fair.nextSeason;
+    for (let r = advanceSeason(g); r.endedSeason < show; r = advanceSeason(g)) { /* to show day */ }
+    expect(g.ending).toBeNull();
+    const h = golden();
+    enterGolden(h, true);
+    h.items = (h.items ?? []).filter((i) => i.kind !== "signatureKnit");
+    const res = judgeGolden(h, h.fair.golden);
+    expect(res?.met).toBe(false);
+    expect(res?.knit).toBe(false);
+    expect(res?.text).toMatch(/Signature knit/);
+    expect(h.ending).toBeNull();
+    expect(judgeGolden(h, null)).toBeNull();
+  });
+
+  it("withdrawing clears the entry; entering again keeps the newer forecast", () => {
+    const g = golden();
+    enterGolden(g, true);
+    enterGolden(g, false);
+    expect(g.fair.golden).toBeNull();
+    giveItem(g, "socks", 60);
+    expect(() => enterShowItem(g, null)).not.toThrow();
+    const e = enterGolden(g, true)!;
+    expect(e.season).toBe(g.season);
   });
 });

@@ -5,7 +5,88 @@ time or in parallel, depending on the user's capacity. Items move to "Done" with
 
 ## In progress / next
 
-Next: v3 Phase 7 (chapters, item orders, A&P show, Golden Fleece; DESIGN-v3 §13).
+v3 Phase 7 runs in three steps. Steps A and B are done (see Done; CONTRACTS §15 and §16). Both were built on a stale clone and
+ported onto origin's chapter ladder (#2, #5, #20, #28) on branch phase7-port (07-12-2026). Next: step C (sim policy and balance to
+the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece within 60 seasons, including the rare-fleece target
+<= 27 carried over from Phase 6). The ported baseline is below.
+
+Step C in progress (08-12-2026, overnight; decisions the owner may want a say in are marked ?):
+- (Kept by the user, 08-12-2026) Balance (commit 67ce3fb): in Hidden colours (index 1), until the farm has bred a coloured lamb, the
+  market's first ewe shows a colour (I >= 0.3); in the last chapter, while the rainbow lacks a colour, the first ewe shows a missing
+  one softly (I 0.3 to under 0.6), so the pigment is there but still has to be bred up. Without the first, seeds whose founders carry
+  no pigment sat in Hidden colours for 20+ seasons (the market rarely offers a coloured sheep); without the second, the blind farmer
+  never completed a rainbow in 60 seasons on seeds 1-6.
+- (Decided 08-12-2026: keep the rule; the long-shot marker and the hint carry the rest.) Forecast litter: long shots are not among the ten pictures (8b68579), so a pair that is 83 % white with every colour a long shot
+  shows ten white lambs and the long-shot marker. The old test bound (no class more than one lamb above p x 10) was stale and is
+  now of the named classes' share. If ten white pictures for an 83 % white pair reads too sure, the rule needs a design call.
+- The sim farmer now chases any coloured lamb in Hidden colours (and buys a coloured ewe, selling a white one if short), builds the
+  rainbow a generation at a time (a missing colour at any strength is a step) and stops hoarding blue in the last chapter.
+- Blind farmer, seeds 1-20 (19 finished in the hour; one process per seed, `PERSEED=1 FROM=s SEEDS=1`), median arrival season
+  against §10.1: Chapter 2 1 (1), Chapter 3 3 (5), Chapter 4 13 (11), Chapter 5 19 (18), Chapter 6 29 (27; 17 of 19 reach it).
+  Golden Fleece 9 of 19 within 60 seasons (47 %; target 80 %), median season 43 (target 36). First true blue median 13. Median
+  end money 18 329. Before tonight (ported baseline, seeds 1-4): 1, 11, 15, 29, 47 and no Golden Fleece.
+- Then (commit after 777a1fe): in the last chapter blue lambs count for little, only two sheep of a colour get the rainbow keep bonus,
+  and the rare-wool piece is protected (the last two rare-wool sheep are kept, carriers and rare chances weigh more when one or none
+  shows it; seed 2 had lost it). Seeds 1-22 (22 of 30 done in the hour): arrivals 1, 3, 13, 19, 29 (unchanged); Golden Fleece
+  12 of 22 (54 %), median season 47. On the 19 seeds both runs finished: 10 wins (was 9) but the median win later (55, was 43),
+  so this is a small, noisy gain. Full 30 seeds (the last 8 run after): arrivals 1, 3, 14, 19, 29 (25 of 30 reach the last
+  chapter); Golden Fleece 16 of 30 (53 %), median season 43 (target 80 %, 36); first true blue median 13; end money median 23 810.
+- Walls left: the last chapter (rainbow) on half the seeds, True blue on a few (seed 1: no cross forecasts over 1 % true blue for
+  20 seasons, coins piling up with nothing to buy). Money piles up: a sink or a dearer late game is a design call.
+- World: auto detail now keeps measuring (up to four windows) until it has five frames, so a machine too slow to fit five frames in
+  the window gets the lighter look instead of never switching (found by the dressing probe on a busy host).
+
+Follow-ups from Phase 7 step B (not started; decisions the owner may want a say in are marked ?):
+- ? The Golden Fleece entry keeps the forecast shown when the player entered (the reveal quotes that, with its season), not a show-day
+  forecast; an entry lasts one show; after the win the player can enter again (reported, no second ending). The ending is a panel; the
+  valley scene of §10.2 (bunting, pavlova tent, Barry, birds on the rail) waits for the world phases.
+- ? Chapter 4's ribbon is any placing 1st-3rd at the A&P show in either class (`stats.showPlaced`); chapter 5's first place any class.
+- ? Gates: the Rare wool show class from ch4 (§10.3), the Signature knit and the Golden Fleece class from ch5. Origin's ladder keeps
+  visiting rams and the rare-gene screen at ch3, wolves from ch2.
+- ? The codex's last concept is "A rainbow flock" (it was "Your own breed", about the registry); the registry ending is gone.
+- ? Each chapter's line names its speaker (Old Tom, Aunty Mere, Barry, the show committee).
+- `?golden=1` plants a steel sheep and its fleece when no `rare=` is given, tops coins up to 600 and un-accepts colour orders, so
+  `?act=5&golden=1` is one show away from winning. `?act=N` now reaches index 5 (it stopped at 4).
+- The sim farmer only learned enough for the last chapter (step C tunes it): it keeps the last sheep of each rainbow colour, mates for
+  missing colours (and the paints that mix into them), buys market sheep with those paints, keeps one rare fleece in the store from
+  ch4, queues one Signature knit, and enters the collection whenever its forecast is above zero. `GOLDLOG=1` prints the pieces at each
+  show of the last chapter. Its ch4 fineness pull (`coarse`, from the registry days) is still on and may now be pointless.
+- Ported baseline for step C (seeds 1-4, 60 seasons, `npx vite-node packages/game/scripts/blind.ts --seeds 4`), median arrival season
+  of each chapter against §10.1's target: Chapter 2 1 (1), Chapter 3 11 (5), Chapter 4 15 (11), Chapter 5 29 (18), Chapter 6 47 (27).
+  Golden Fleece 0/4 (target 80 % by 60, median 36). First rare fleece median 46, 1 of 4 by 27. Money piles up (median 31 031 at the
+  end). Run blind8a-d for the 30-seed numbers before tuning.
+
+Follow-ups from Phase 7 step A (not started; decisions the owner may want a say in are marked ?):
+- ? Pōhutukawa counts as vivid red only in summer, and the show is in autumn, so in practice the rule only reaches colour orders settled
+  in summer; it never counts toward the rainbow (judged on show day). If the owner meant the show too, the show (or a summer show
+  class) would need to move.
+- ? The show's classes are fixed when the show's date is set (a year ahead) so the player can plan; a class that names a colour picks
+  one the flock shows at that moment. Best of breed only joins the rotation when a breed has a purebred (75 %) sheep in the flock.
+- ? Craft class rule: the first of socks, felt, lopapeysa, rug (going round from the year's own) for which a pattern is known or an
+  item is held. Socks are known from the woolshed's start, so socks come up often early.
+- ? 1st place in a craft class counts for chapter 5's first-place goal, so it is easier than with one sheep class.
+- ? Rosette for a sheep only for 1st (as the fair); ribbons for an item 1st to 3rd (DESIGN-v3 §10.1 ch3 says "a ribbon (1st-3rd)",
+  `stats.showPlaced` counts both). Prizes 30/15/8 in each class (so a show can pay 60).
+- ? Signature knit: body any wool (not carpet), the rare "band" is 0.1 kg taken from a rare-wool lot or stock in the shed; the "three
+  bred colours at I >= 0.5" is the pattern's gate (living farm-bred sheep), not a quality factor; the knit must be in the shed on show day
+  for the Golden Fleece (not just "made once": `stats.signatureBest` keeps the best ever for B if that reading is wanted).
+- ? Golden Fleece rare piece: "a fleece of it used this year" counts stock fibre, a job on the benches (or a knit's band) and an item
+  finished this year; sold fleeces don't count.
+- The Golden Fleece forecast counts this season's planned lambs only (not matings in later seasons before the show), so it is
+  pessimistic when the show is several seasons away. It treats the pieces as independent.
+- Item-order forecast: "could still be queued" uses the shed's best wool for that item now and stacks extra jobs on the item's bench;
+  it ignores wool from shearings still to come.
+- The sim farmer (scripts/policy.ts) now accepts item orders and enters both show classes; it was not retuned (step C). In blind runs
+  seeds 1 and 5 now stall in act 1 with a flock fixed at two blue doses and inbreeding near 0.5 while holding thousands of coins: the
+  existing "flock fixed on the wrong alleles" weakness, reached because the item orders shift the random draws (with item orders
+  switched off the seed replays the old run exactly). Step C: make `flockLacksBlue` notice a flock fixed below true blue.
+- Probe environment (found 29-11-2026; fixed 30-11-2026, see Done "Software GL performance"): the full probe timed out on the
+  act-3 world in SwiftShader. `show.mjs` and `rare.mjs` still wait 40 s for their panels; they no longer need to.
+- Probe robustness (changed in step A, because the show shifts the random draws): `rare.mjs` sells a spare sheep when the farm is full
+  and plans both the carrier pair and the steel ewe with the carrier ram (the old single-pair loop hit "no room" and then a 1-in-13 dry run);
+  `breedlooks.mjs` sells a grown sheep when it can't afford the market sheep it buys.
+- Not done: steel gaiters and the pot scrubber, the second recipe per rare wool, the show's own world dressing (`showToday`), birds on
+  the grandstand rail (later phases).
 
 Measure PR 20 (27-10-2026): PR 20 (chapter 2 goal: sell 3 item kinds) merged 27-10. Baseline: chapter 3 median season 16-17, rare fleece 2 of 30 by season 27.
 Target: chapter 3 about season 11, rare fleece 15 of 30. Run seeds 1-30 as four chunks (each under the 90 minute LONGRUN limit):
@@ -23,7 +104,6 @@ the shader for Romney / Icelandic / Drysdale by breed mix); the old look is `?fl
 default stays the lock-bubble look. User verdict: D (shader curls) looks best now; aim for a mix of A (felted
 shell, soft lumpy outline) and D (curl shader); B's staple locks only if made much finer (Icelandic, Romney).
 The wool types need work one by one, possibly with per-type shader options. Steel springs still read as hex nuts.
-Phase 7 also makes pōhutukawa count as vivid red in summer for orders and the show (DESIGN-v3 §15 item 33).
 
 Phase 6 ending-rate check (15-10-2026): the blind ending fell 97% to 87% on seeds 1-30. Mostly seed noise:
 seeds 31-60 are 100% before and after, and seeds 1-60 combined are 93% (above the 90% target). A small real cost
@@ -44,12 +124,11 @@ Follow-ups from Phase 6, fantasy wools (not started; decisions the user may want
   Plan: Phase 7 puts chapter 3 at about season 11; then open the screen and the southern visitors with it, re-run `blind.ts` (`CONTINUE=1` for the tail), and if
   it is still short raise the alleles to x2 first. The sim also never screens a visiting ram before hiring him (the screen works before the hire):
   worth fixing in `rareScreens` with the Phase 7 re-run. The numbers above are not comparable seed by seed (every change shifts the random draws).
-- ? The rare-gene screen opens at act 3 (`RARE_SCREEN_ACT`, with the vet); chapters (Phase 7) should replace that gate (DESIGN-v3 says ch3).
+- (Done on origin's ladder: the rare-gene screen opens with ch3, "True blue", as DESIGN-v3 says.)
 - Not done (Phase 7 and later; DESIGN-v3 §4 items Phase 6 left out): the steel "ting" in the bleat, the steel pot scrubber (sells to Sheryl for 1 coin) and
-  steel gaiters (a second steel item), steel's Kea-proof durability star (needs the Kea, Phase 9), pōhutukawa counting as vivid red in summer for orders and
-  the fair (it only changes the look), pāua's +10 show-class quality (needs the A&P show, Phase 7), glow-worm's night items (the lantern cosy and the
-  night-lambing beanie), the second recipe for each wool (cloud beanie, pāua shimmer band, Christmas variants, storm hat; Phase 6 has one each), and the
-  signature knit's fantasy band (Phase 7).
+  steel gaiters (a second steel item), steel's Kea-proof durability star (needs the Kea, Phase 9), glow-worm's night items (the lantern cosy and the
+  night-lambing beanie), and the second recipe for each wool (cloud beanie, pāua shimmer band, Christmas variants, storm hat; Phase 6 has one each).
+  (Done in Phase 7 step A: pōhutukawa as summer red for orders and the show, pāua's +10 show quality, the Signature knit's band.)
 - The inference package has a new exact sampler for single-gene traits (`posteriorDiscrete(..., { exact: true })`). The colour genes (W, Dl, S, P)
   still use the Gibbs chain, which can stick on a carrier with many plain lambs; moving them over would sharpen their facts (and change the
   seeded numbers, so it needs its own balance check).
@@ -65,20 +144,24 @@ Follow-ups from Phase 2, pigment colours (not started):
 - Oracle money runs high late (median end 1088, p90 ~7800 when the ending is late); revisit with the wool store
   and two clips a year (Phase 4, §15 item 3).
 
-Follow-ups from the world dressing pass (not started):
-- The flock is now the biggest cost at play zoom (wool locks: ~75k triangles and ~40 draws for 13 sheep in
-  the home-paddock view, plus their shadow pass). Candidates: a cheaper shadow proxy per sheep,
-  distance-based lock detail, merging each sheep's head into its body mesh.
+Follow-ups from the world dressing pass (perf items measured 30-11-2026; SwiftShader on 4 CPUs, act 3, 1280×800, full detail,
+one frame 360 ms: flock ~135 ms (its fleece shader ~60, its ~66k triangles + shadow pass the rest), terrain ~75 (fill), shadows ~70
+(receiving ~50, the shadow map ~20), grass ~50 (triangles), props ~20, sky/clear ~30):
+- Not done: a cheaper shadow proxy per sheep (the sheep's shadow pass is only ~13 ms, and a proxy changes the self-shadow on the
+  fleece); merging each sheep's meshes; fewer fleece triangles (at play zoom an ortho camera draws every sheep the same size, so
+  "distance" detail would be a zoom-level detail, and fewer shell segments change the outline).
 - Runtime auto-lite keeps what was built (terrain resolution, tuft count, wool-lock detail, antialias); only a
   fresh world (the Detail setting, `?lite=1`) gets the full lite build. Rebuilding the flock's wool at lite
   detail on the switch would help slow machines further.
 - The locked lands draw as whole-area instanced meshes (their bounding spheres span the land), so rank grass
-  and scrub on the flats and far bank are often drawn off screen; tile them like the pasture tufts.
+  and scrub on the flats and far bank are often drawn off screen; tile them like the pasture tufts (~10-35 ms at act 3).
+- Motion on is still slow in software GL on a busy box (act 3 ~1.5 s a frame with all 6 CPUs, 0.39 s on 4); the probe pins
+  Chrome to 4 CPUs. Real GPUs are not affected.
 - Ambient life is cosmetic only: birds don't land on the woolshed benches or react to the farmer; the bird
   helpers phase (§8/§15 item 7) can reuse the perches (`FarmBuild.perches`).
 
 Follow-ups from the world pass (not started):
-- Performance in software GL: see the dressing follow-ups above (terrain tiles done in the dressing pass).
+- Performance in software GL: see the dressing follow-ups above (terrain tiles done in the dressing pass; the 30-11-2026 pass in Done).
 - Birds at the woolshed stations (the three benches stand empty), the bush-edge perches and the rushy corner /
   terraces as real expansions arrive with their phases (§9, §15 item 7).
 - The farmer stays put at night; he could walk home to the homestead for the sleep transition.
@@ -176,6 +259,31 @@ existing saves), then implementation in phases, each probe-verified.
 - **Sheep redesign** (user, 2026-09-27): revisit sheep models after v3; the cute pass was "a good improvement".
 
 ## Done
+
+- v3 Phase 7 step B on origin's ladder, the Golden Fleece ending (DESIGN-v3 §10.2; CONTRACTS §16; branch phase7-port, 07-12-2026):
+  the collection entered from the show panel with its forecast kept, judged after the two classes, the first win ends the story
+  (report card, ending panel, free play); ch5's goal; the registry stand-in removed; chapter labels with speakers; `?act=5&golden=1`;
+  tutorial and codex text; the sim farmer plays the last chapter (untuned); `chapters.mjs` probe. Step A (CONTRACTS §15) and the
+  software GL performance pass were ported with it.
+- Software GL performance (30-11-2026; the full `npm run probe` passes again). Where a frame went was measured per subsystem
+  (hide one kind, time `render` + a pixel read-back, on 4 CPUs) and the fixes keep the look: (1) with reduced motion the world draws
+  only when something changes, and `__game.settled()` (CONTRACTS §6) lets probes wait for a drawn frame before a screenshot;
+  (2) the fleece shader's four slope samples share one pass over the Worley cells (same pixels within one level; the fleece's cost
+  halves); (3) under reduced motion the flock settles round the farmer at once instead of redrawing for 8 frames at boot;
+  (4) `weldVertices` replaces three's string-keyed `mergeVertices` (same meshes, unit test) and the farm tiler reads raw arrays;
+  (5) the probe runs Chrome on at most 4 CPUs: SwiftShader waits for one worker per CPU per draw, and with anything else on the box
+  a frame took 4-5x longer on all 6 (`PROBE_CPUS=all` to compare). Act 3, full, 1280×800, 4 CPUs: a frame 426 -> 360 ms, boot to
+  `data-ready` 7.8 -> 4.5 s (nomotion; 17 s -> 5.5 s on all 6 CPUs); season 0: 284 -> 256 ms, 5.7 -> 3.4 s; lite act 3 169 -> 133 ms.
+  Full `npm run probe`: all 18 steps pass in 26.5 min.
+
+- v3 Phase 7 step A, the A&P show, item orders, the Signature knit and the Golden Fleece checklist (DESIGN-v3 §10.2-10.4, §15 item 33;
+  CONTRACTS §15; see git log): `core/show.ts` (replaces `core/fair.ts`: a sheep class and a craft class each autumn, classes fixed a year
+  ahead, reachable craft class, item quality judged with pāua's +10, ribbons x1.2, forecast seen kept for the report), `core/golden.ts`
+  (status with a proper rainbow matching, Monte Carlo forecast with its own seeded rng, fixtures), item and wool-type orders with a
+  queue-based forecast, the Signature knit recipe with a rare-wool band, pōhutukawa as summer red (`woolInSeason`), stats for the
+  chapters, the `show` panel (`fair` alias) with the Golden Fleece checklist, report cards, `show.mjs` probe, `?golden=1` fixture. The
+  act ladder is unchanged. Blind sim (seeds 1-20, before -> after): ending 17/20 -> 18/20, seeds stalling in act 1 move from 11 to 1 and 5
+  (draw noise on the known "fixed on the wrong alleles" weakness), median end season 36 -> 38 (1-10) and 23 -> 28 (11-20).
 
 - v3 Phase 6, fantasy wools (DESIGN-v3 §4, §13; CONTRACTS §14; see git log): the six rare wools in play. Sports (mu 0.001 per lamb per gene) in lambing;
   sport detection in `core/knowledge.ts` (the records' contradiction finds the sheep, `knownSports`, "X is a sport, a brand-new mutation!" card, the sheep

@@ -455,24 +455,26 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   const tiled = (b: GeoBatch, m: THREE.Material, cast: boolean, receive: boolean, smooth: boolean, parent: THREE.Object3D = group, tile = TILE, kind = ""): void => {
     const g = b.build();
     if (!g) return;
-    const pos = g.getAttribute("position"), col = g.getAttribute("color");
-    const buckets = new Map<string, number[]>();
-    for (let t = 0; t < pos.count; t += 3) {
-      const cx = (pos.getX(t) + pos.getX(t + 1) + pos.getX(t + 2)) / 3, cz = (pos.getZ(t) + pos.getZ(t + 1) + pos.getZ(t + 2)) / 3;
-      const off = tile >= 1000 ? tile / 2 : 0; // one huge tile (lite) must not split at x = 0 / z = 0
-      const key = `${Math.floor((cx + off) / tile)},${Math.floor((cz + off) / tile)}`;
+    // (merged batches are plain non-indexed float xyz / rgb, so the arrays are read directly)
+    const pa = g.getAttribute("position").array as Float32Array, ca = g.getAttribute("color").array as Float32Array;
+    const buckets = new Map<number, number[]>();
+    const off = tile >= 1000 ? tile / 2 : 0; // one huge tile (lite) must not split at x = 0 / z = 0
+    for (let t = 0; t < pa.length / 3; t += 3) {
+      const o = t * 3;
+      const cx = (pa[o]! + pa[o + 3]! + pa[o + 6]!) / 3, cz = (pa[o + 2]! + pa[o + 5]! + pa[o + 8]!) / 3;
+      const key = Math.floor((cx + off) / tile) * 65536 + Math.floor((cz + off) / tile);
       let list = buckets.get(key);
       if (!list) { list = []; buckets.set(key, list); }
       list.push(t);
     }
     for (const list of buckets.values()) {
       const P = new Float32Array(list.length * 9), C = new Float32Array(list.length * 9);
-      list.forEach((t, k) => { for (let v = 0; v < 3; v++) { P.set([pos.getX(t + v), pos.getY(t + v), pos.getZ(t + v)], k * 9 + v * 3); C.set([col.getX(t + v), col.getY(t + v), col.getZ(t + v)], k * 9 + v * 3); } });
+      list.forEach((t, k) => { P.set(pa.subarray(t * 3, t * 3 + 9), k * 9); C.set(ca.subarray(t * 3, t * 3 + 9), k * 9); });
       let tg = new THREE.BufferGeometry();
       tg.setAttribute("position", new THREE.BufferAttribute(P, 3));
       tg.setAttribute("color", new THREE.BufferAttribute(C, 3));
-      tg.computeVertexNormals();
-      if (smooth) tg = smoothGeo(tg);
+      // (smoothGeo welds and computes its own normals)
+      if (smooth) tg = smoothGeo(tg); else tg.computeVertexNormals();
       tg.computeBoundingSphere();
       disposables.push(tg);
       const mesh = new THREE.Mesh(tg, m);

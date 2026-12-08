@@ -20,6 +20,7 @@ export const woolstore = {
     const before = (st.store ?? []).length;
     const adults = st.flock.filter((/** @type {string} */ id) => st.season - st.sheep[id].born >= 2).length;
     if (adults < 3) throw new ProbeError(`need at least three adults to shear, the fixture has ${adults}`);
+    const ordersBefore = st.acceptedOrders.length; // an accepted wool order takes its fleeces at the shearing (and is then filled)
     await g.act({ type: "sleep" });
     await g.waitPanel("report", 30_000);
     await g.act({ type: "close" });
@@ -28,7 +29,7 @@ export const woolstore = {
     // wool orders may take some fleeces first; with none accepted, every adult gives one lot (capped by the store, the rest sold at once)
     const cap = st.upgrades?.includes("shearing") ? 24 : 12;
     const expect = Math.min(adults, Math.max(0, cap - before));
-    if (st.acceptedOrders.length === 0 && gained !== expect) throw new ProbeError(`the store should gain ${expect} lots (${adults} adults), it gained ${gained}`);
+    if (ordersBefore === 0 && gained !== expect) throw new ProbeError(`the store should gain ${expect} lots (${adults} adults), it gained ${gained}`);
     ctx.note(`shearing: ${adults} adults, store ${before} -> ${(st.store ?? []).length} lots, no auto-sell`);
 
     // --- selling three lots by clicking: pays the price on the button, lowers that meter

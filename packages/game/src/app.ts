@@ -3,7 +3,8 @@
  * saving, the sleep flow, and exposes `window.__game` for the probes (CONTRACTS.md §6 and §8).
  */
 import {
-  acceptOrder, advanceSeason, buySheep, buyUpgrade, hasUpgrade, upgradeDef, canBreed, declineOrder, deserialize, enterFair, forecastCross, forecastFair,
+  acceptOrder, advanceSeason, buySheep, buyUpgrade, hasUpgrade, upgradeDef, canBreed, declineOrder, deserialize, enterFair, enterShowItem, forecastCross, forecastFair,
+  forecastShowItem, forecastShowSheep, forecastGoldenFleece, goldenFleeceStatus, enterGolden, showClasses, giveItem, postItemOrder,
   forecastOrder, hireVisitingRam, isAdult, isEnding, markEndingShown, newGame, planMating, renameSheep, sellSheep,
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
@@ -15,7 +16,7 @@ import {
 } from "./core/index.js";
 import { Hold, WorldView, type AreaId, type Hotspot, type LandInfo, type MoveMode, type PetKind, type WorldSheep, type WorldSnapshot, type Zone } from "./world3d/index.js";
 import {
-  Overlay, PANEL_NAMES, defaultView, delegateActions, hudHtml, panelOptions, renderPanel, toast,
+  Overlay, panelNamed, defaultView, delegateActions, hudHtml, panelOptions, renderPanel, toast,
   mentorHtml, tutorialStepMet, tutorialTarget, lessonShown, lessonTarget, lessonMentorHtml,
   type ActionData, type PanelName, type TutorialTarget, type View,
 } from "./ui/index.js";
@@ -76,7 +77,11 @@ export type Action =
   | { type: "screen"; id: string }
   | { type: "accept"; id: string }
   | { type: "decline"; id: string }
+  /** The A&P show: the sheep for this year's sheep class (null withdraws). */
   | { type: "enter"; id: string | null }
+  /** The A&P show: a finished item (its id) for this year's craft class (null withdraws). */
+  | { type: "enterItem"; id: number | null }
+  | { type: "enterGolden"; on: boolean }
   | { type: "hire" }
   | { type: "upgrade"; id: string }
   /** Give a sheep in the flock, or an owned dog/cat, a treat (1 coin, once a season). Greeting is opening its card. */
@@ -167,7 +172,7 @@ export class App {
     const seedParam = q.get("seed");
     const seed = seedParam !== null && Number.isFinite(Number(seedParam)) ? Math.floor(Number(seedParam)) : null;
     if (q.get("act") !== null) {
-      const ff = fastForward(seed ?? 7, Number(q.get("act")), q.get("rare") ?? undefined);
+      const ff = fastForward(seed ?? 7, Number(q.get("act")), q.get("rare") ?? undefined, q.get("golden") === "1");
       this.state = ff.state;
       this.view.report = ff.report;
       this.persist = false;
@@ -185,8 +190,9 @@ export class App {
       this.persist = true;
       panel = "title";
     }
-    const want = q.get("panel");
-    if (want && (PANEL_NAMES as string[]).includes(want)) panel = want as PanelName;
+    // ?panel=<name> (old names too: ?panel=fair opens the A&P show).
+    const want = panelNamed(q.get("panel"));
+    if (want) panel = want;
 
     // ---- DOM
     this.worldEl = document.querySelector<HTMLElement>("#world") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "world" }));
@@ -214,7 +220,8 @@ export class App {
     this.exposeHook();
     // Ready after the first frame and the felt fonts (so screenshots never catch a fallback face).
     const fonts = (document as { fonts?: FontFaceSet }).fonts;
-    const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => { document.body.dataset.ready = "1"; }));
+    // (settled: the world has drawn a frame of this state and it is on screen; with reduced motion it draws on demand)
+    const ready = () => void this.world.settled().then(() => requestAnimationFrame(() => { document.body.dataset.ready = "1"; }));
     if (fonts) void Promise.race([fonts.load("16px 'Patrick Hand'").then(() => fonts.load("700 16px Nunito")), new Promise((r) => setTimeout(r, 1500))]).then(ready, ready);
     else ready();
   }
@@ -308,7 +315,11 @@ export class App {
       if (quick && !first) continue;
       const at = quick ? 0.1 : 0.5 + Math.max(0, rows.indexOf(dam)) * 0.6 + k * 0.45;
       const play = (f: number, d: number, g: number, len?: number): void => {
-        this.chimeTimers.push(setTimeout(() => this.voices.chime(f, 0, g, len), d * 1000));
+        const t = setTimeout(() => {
+          this.chimeTimers = this.chimeTimers.filter((x) => x !== t);
+          this.voices.chime(f, 0, g, len);
+        }, d * 1000);
+        this.chimeTimers.push(t);
       };
       if (first) {
         // a warm rising triad, ringing longer than the ordinary chime
@@ -356,11 +367,11 @@ export class App {
     if (this.sleeping) return;
     const s = this.state;
     const map: Record<Hotspot, PanelName> = {
-      house: "board", shed: "board", market: "market", vet: "vet", fairground: "fair", mailbox: "orders",
+      house: "board", shed: "board", market: "market", vet: "vet", fairground: "show", mailbox: "orders",
     };
     if (h === "mailbox" && !s.unlocks.includes("orders")) { toast("The mailbox is empty. Letters will come once folk hear about your flock."); return; }
     if (h === "vet" && !s.unlocks.includes("vet")) { toast("The vet's hut is shut for now."); return; }
-    if (h === "fairground" && !s.unlocks.includes("fair")) { toast("The fairground is quiet. The village fair comes later."); return; }
+    if (h === "fairground" && !s.unlocks.includes("fair")) { toast("The showground is quiet. The A&P show comes later."); return; }
     this.openPanel(map[h], undefined);
     this.render();
   }
@@ -827,8 +838,10 @@ export class App {
   }
 
   /** Point the view at a panel. `id` picks the sheep for sheep/forecast/tree/vet. */
-  private openPanel(panel: PanelName, id: string | undefined, tab: string | null = null): void {
-    if (!(PANEL_NAMES as string[]).includes(panel)) throw new Error(`There is no "${String(panel)}" panel.`);
+  private openPanel(name: PanelName, id: string | undefined, tab: string | null = null): void {
+    // Old names still work ("fair" is the A&P show).
+    const panel = panelNamed(name);
+    if (!panel) throw new Error(`There is no "${String(name)}" panel.`);
     const s = this.state;
     const flock = s.flock.map((x) => s.sheep[x]!);
     if (id !== undefined && !s.sheep[id] && !(panel === "animal" && isPetId(id))) throw new Error("I can't find that sheep.");
@@ -929,6 +942,8 @@ export class App {
       else if (d["accept"]) this.mutate(() => acceptOrder(this.state, d["accept"]!));
       else if (d["decline"]) this.mutate(() => declineOrder(this.state, d["decline"]!));
       else if (d["enter"]) this.mutate(() => enterFair(this.state, d["enter"] === "none" ? null : d["enter"]!));
+      else if (d["enteritem"]) this.mutate(() => enterShowItem(this.state, d["enteritem"] === "none" ? null : Number(d["enteritem"])));
+      else if (d["entergolden"]) this.mutate(() => { enterGolden(this.state, d["entergolden"] === "1"); });
       else if (d["sleep"]) { void this.sleep().catch((e: unknown) => toast(e instanceof Error ? e.message : String(e))); return; }
       else if (d["rename"]) {
         const s = this.state.sheep[d["rename"]];
@@ -1049,6 +1064,8 @@ export class App {
       case "accept": this.mutate(() => acceptOrder(this.state, a.id)); break;
       case "decline": this.mutate(() => declineOrder(this.state, a.id)); break;
       case "enter": this.mutate(() => enterFair(this.state, a.id && a.id !== "none" ? a.id : null)); break;
+      case "enterItem": this.mutate(() => enterShowItem(this.state, a.id ?? null)); break;
+      case "enterGolden": this.mutate(() => { enterGolden(this.state, a.on !== false); }); break;
       case "hire": this.mutate(() => hireVisitingRam(this.state)); break;
       case "upgrade": this.buyUpgrade(a.id); break;
       case "treat": this.treat(a.id); break;
@@ -1203,6 +1220,11 @@ export class App {
       state: () => this.state,
       act: (a: Action) => this.act(a),
       snapshot: () => this.snapshot(),
+      /**
+       * Resolves once the world has drawn a frame showing the current state and it is on screen. With reduced
+       * motion the world draws only when something changes, so probes await this before a screenshot.
+       */
+      settled: () => this.world.settled(),
       version: VERSION,
       /** The tutorial's current step ({ step, id, done }), or null for a game without one. */
       tutorial: () => { const t = tutorialInfo(this.state); return t ? { ...t } : null; },
@@ -1221,6 +1243,9 @@ export class App {
       /** Not part of the contract: render stats (draw calls, live portrait, the dog) for probes. */
       debug: {
         world: () => this.world.debugStats(),
+        /** Fixtures for probes: a finished item in the shed (returns its id), and an item order on the board (returns its id). */
+        giveItem: (kind: string, q: number) => { let id = 0; this.mutate(() => { id = giveItem(this.state, kind, q).id; }); this.render(); return id; },
+        itemOrder: (kind: string, count: number, stars: number) => { let id = ""; this.mutate(() => { id = postItemOrder(this.state, kind, count, stars).id; }); this.render(); return id; },
         /** Jump the world to night (1) or day (0) with no animation (probe sheets only). */
         night: (n: number) => this.world.debugNight(n),
         /** Point the world camera at (x, z) with half-width halfW (probe sheets only). */
@@ -1233,6 +1258,8 @@ export class App {
           } as WorldSheep, px),
         /** What the world would draw now, by kind (meshes, triangles, shadow-pass meshes), for the perf budget. */
         breakdown: () => this.world.debugBreakdown(),
+        /** Lambing chimes: asked for, really sounded (never before the first tap, never when muted), why the last one did not, and how many are still waiting to play. */
+        chimes: () => ({ ...this.voices.chimeStats(), pending: this.chimeTimers.length }),
         /** The voice params of the last bleat (played or not: `played`/`reason` say which). */
         lastSound: () => this.voices.lastSound(),
         /** The stable voice of a sheep (or a dog/cat by PetId), without playing it. */
@@ -1254,6 +1281,11 @@ export class App {
         cross: (ewe: string, ram: string) => forecastCross(this.state, ewe, ram),
         order: (id: string) => forecastOrder(this.state, id),
         fair: (id: string) => forecastFair(this.state, id),
+        /** The A&P show: this year's classes, and the forecast for a sheep (its id) or an item (a number) in its class. */
+        show: (entry?: string | number) => entry === undefined ? showClasses(this.state)
+          : typeof entry === "number" ? forecastShowItem(this.state, entry) : forecastShowSheep(this.state, entry),
+        /** The Golden Fleece: where the three pieces stand, and the odds they're complete by the next show. */
+        golden: () => ({ status: goldenFleeceStatus(this.state), forecast: forecastGoldenFleece(this.state) }),
         /** What an improvement would change (dogs: fox/wolf risk now and with it; the cat: mice cost). */
         upgrade: (id: string) => forecastUpgrade(this.state, id as UpgradeId),
         /** The vet's rare-gene screen: the bits it would settle, the entropy over the six genes, a sentence. */

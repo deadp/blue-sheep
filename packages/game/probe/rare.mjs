@@ -1,12 +1,12 @@
 // Rare wools probe (DESIGN-v3 Phase 6). From the `?act=4&rare=steel` fixture (a grown steel sheep, its two carrier parents on record
 // and one of its fleeces in the store), asserting from game rules:
 //  - the fixture has a steel sheep, and the world draws it with a metallic material (`__game.debug.world().fantasy`);
-//  - the codex's Rare wools page shows one of six wools filled in (the other five stay "???");
+//  - the codex's Rare wools page fills in exactly the wools the farm has seen, steel among them (the rest stay "???");
 //  - a steel-glove job can be queued from the steel fleece by a real click, and an ordinary fleece cannot make gloves;
 //  - the vet's rare-gene screen forecasts the six genes, charges 20 coins, and then reveals them: all six genes are on record for the
 //    carrier parent, listed on the panel with the facts the records already held (it carries steel), and the forecast falls to nothing;
 //  - the parents' carrier facts are on the sheep card in words (no genotype letters);
-//  - a carrier pair soon has a steel lamb: the report names it with Old Tom's line, the lamb is in the flock showing steel, and the
+//  - known carriers (the carrier pair, and the steel ewe with the carrier ram) soon have a steel lamb: the report names it with Old Tom's line, the lamb is in the flock showing steel, and the
 //    codex still says one of six (steel was already seen).
 // The looks of all six wools (`rare=all`): materials and lift in `debugStats().fantasy`, the glow-worm fleece brighter at night, pōhutukawa crimson by
 // season, and a contact sheet of portraits. Shots: rare-looks.png, rare-glow-night.png, rare-steel-card.png, rare-codex.png, rare-codex-empty.png, rare-gloves.png, rare-vet-before.png,
@@ -63,12 +63,16 @@ export const rare = {
       sil: document.querySelectorAll("#overlay .rare-card svg.rare-sil").length,
     }));
     need(codex.cards === 6, `the Rare wools page should have six silhouettes, found ${codex.cards}`);
-    need(codex.found === 1 && codex.ids[0] === "steel", `the codex should show 1 of 6 filled (steel), got ${codex.found}: ${codex.ids}`);
-    need(codex.unknown === 5, `the five unseen wools should read ???, found ${codex.unknown}`);
+    // The codex fills in exactly the wools this farm has seen (state.rareSeen): steel was planted; rare alleles are common enough
+    // (RARE_ALLELE_SCALE) that the fixture's own lambings can turn up another one.
+    const seenWools = await g.page.evaluate(() => Object.keys(/** @type {any} */ (window).__game.state().rareSeen ?? {}).sort());
+    need(codex.ids.includes("steel"), `the codex should show steel filled in, got ${codex.ids}`);
+    need(JSON.stringify([...codex.ids].sort()) === JSON.stringify(seenWools), `the codex should fill exactly the wools seen (${seenWools}), got ${codex.ids}`);
+    need(codex.unknown === 6 - codex.found, `the ${6 - codex.found} unseen wools should read ???, found ${codex.unknown}`);
     need(codex.sil === 6, `every card should have a silhouette, found ${codex.sil}`);
     need(codex.lore.length > 30, "the steel card should have a line of lore");
     ctx.artifact(await g.screenshot("rare-codex"));
-    ctx.note("codex: 1 of 6 filled (steel)");
+    ctx.note(`codex: ${codex.found} of 6 filled (${codex.ids})`);
 
     // ---- a steel-glove job can be queued; ordinary wool cannot make gloves
     st = await g.state();
@@ -170,12 +174,32 @@ export const rare = {
 
     // ---- a carrier pair soon has a steel lamb: the surprise reveal
     let seen = null;
+    /** @type {string[]} */
+    const tries = [];
     for (let i = 0; i < 14 && !seen; i++) {
       st = await g.state();
       if (st.act < 4) break;
-      await g.act({ type: "plan", ewe: dam.id, ram: sire.id });
+      // A full farm refuses the mating ("No room for more lambs"): make room by selling a sheep that isn't one of the carriers,
+      // as a player would (the act-4 farm fills up within a few seasons).
+      // The carrier ewe and the steel ewe herself both go to the carrier ram (forecasts: one lamb in four, one in two), so the
+      // rule doesn't hang on a short run of luck (the carrier ewe retires a few seasons in).
+      /** @type {string[]} */
+      const how = [];
+      for (const ewe of [dam.id, steel.id]) {
+        let p = await g.act({ type: "plan", ewe, ram: sire.id });
+        for (let k = 0; k < 3 && !p.ok && /room/i.test(p.error); k++) {
+          const spare = st.flock.find((/** @type {string} */ id) => id !== dam.id && id !== sire.id && id !== steel.id && st.sheep[id].phenotype.steel !== "steel" && st.sheep[id].dam !== dam.id && st.sheep[id].dam !== steel.id);
+          if (!spare) break;
+          await g.act({ type: "sell", id: spare });
+          st = await g.state();
+          p = await g.act({ type: "plan", ewe, ram: sire.id });
+        }
+        how.push(`${ewe === dam.id ? "carrier" : "steel"} ewe ${p.ok ? "planned" : p.error}`);
+      }
+      const lambsBefore = (await g.state()).stats.lambsBorn;
       await g.act({ type: "sleep" });
       await g.waitPanel("report", 40_000);
+      tries.push(`${st.season}: ${how.join(", ")}: +${(await g.state()).stats.lambsBorn - lambsBefore}`);
       const r = await g.page.evaluate(() => ({
         banner: document.querySelector("#overlay .act-banner.rare-lamb")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
         wool: document.querySelector("#overlay .act-banner.rare-lamb")?.getAttribute("data-rare-lamb") ?? "",
@@ -184,14 +208,14 @@ export const rare = {
       if (r.banner) { seen = r; break; }
       await g.act({ type: "close" });
     }
-    need(!!seen, "a pair of known carriers should have a steel lamb within 14 seasons");
+    need(!!seen, `known carriers should have a steel lamb within 14 seasons (season: lambs or why not: ${tries.join("; ")})`);
     need(seen.wool === "steel", `the banner should be about steel, got ${seen.wool}`);
     need(/Well, I'll be\. Never seen a fleece do that\./.test(seen.banner) || /another rare fleece/.test(seen.banner), `Old Tom should react, got "${seen.banner}"`);
     need(seen.reveal >= 1, "the lamb's reveal card should sparkle (.born.rare)");
     await g.page.waitForTimeout(2500); // let the card flips and the sparkle play
     ctx.artifact(await g.screenshot("rare-report"));
     st = await g.state();
-    const lamb = flock(st).filter((s) => s.dam === dam.id && s.sire === sire.id && s.phenotype.steel === "steel" && s.id !== steel.id && s.born === st.season);
+    const lamb = flock(st).filter((s) => (s.dam === dam.id || s.dam === steel.id) && s.sire === sire.id && s.phenotype.steel === "steel" && s.id !== steel.id && s.born === st.season); // either planned ewe
     need(lamb.length >= 1, "the new steel lamb should be in the flock");
     ctx.note(`surprise lamb ${lamb[0].name}: "${seen.banner.slice(0, 120)}"`);
     g.assertNoErrors("in the rare wools probe");
@@ -253,14 +277,16 @@ export const rare = {
     a.assertNoErrors("in the rare looks sheet");
     await a.close();
 
-    // ---- a fresh farm: no rare wool seen yet, the codex page is six ???
+    // ---- a farm with nothing planted: the codex page fills only the wools its own lambs have shown (state.rareSeen; with rare
+    // alleles x4 the fixture's lambings can turn one up), the rest ???
     const e = await ctx.newPage();
     await e.boot("?seed=7&fresh=1&nomotion=1&act=3");
     await e.act({ type: "open", panel: "codex", tab: "rare" });
     await e.waitPanel("codex", 40_000);
     await e.page.waitForTimeout(200);
     const empty = await e.page.evaluate(() => document.querySelectorAll('#overlay .rare-card[data-found="1"]').length);
-    need(empty === 0, `a farm with no rare wool should show 0 of 6, found ${empty}`);
+    const seenHere = await e.page.evaluate(() => Object.keys(/** @type {any} */ (window).__game.state().rareSeen ?? {}).length);
+    need(empty === seenHere, `the codex should fill the ${seenHere} wool(s) this farm has seen, found ${empty}`);
     ctx.artifact(await e.screenshot("rare-codex-empty"));
     e.assertNoErrors("in the rare wools probe (fresh farm)");
     await e.close();

@@ -311,7 +311,10 @@ export class Voices {
    * `delay` is seconds from now, `len` how long it rings. Skipped when muted or before the first tap (no context yet). Returns true if it played.
    */
   chime(freq = 660, delay = 0, gain = 0.3, len = 0.55): boolean {
-    if (!this.on || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== "running") return false;
+    this.chimeCount.asked += 1;
+    if (!this.on || this.volume <= 0) { this.chimeCount.reason = "muted"; return false; }
+    if (!this.ctx || !this.master) { this.chimeCount.reason = audioCtor() ? "locked" : "no-audio"; return false; }
+    if (this.ctx.state !== "running") { this.chimeCount.reason = "locked"; return false; }
     try {
       const t = this.ctx.currentTime + 0.01 + delay;
       const g = this.ctx.createGain();
@@ -329,11 +332,19 @@ export class Voices {
         o.stop(t + len + 0.05);
       }
       setTimeout(() => { try { g.disconnect(); } catch { /* gone */ } }, (delay + len + 0.35) * 1000);
+      this.chimeCount.played += 1;
+      this.chimeCount.reason = "";
       return true;
     } catch {
+      this.chimeCount.reason = "no-audio";
       return false;
     }
   }
+
+  private chimeCount: { asked: number; played: number; reason: "" | "muted" | "no-audio" | "locked" } = { asked: 0, played: 0, reason: "" };
+
+  /** Read-only: how many chimes were asked for and how many really sounded, and why the last one did not (probes: `debug.chimes()`). */
+  chimeStats(): { asked: number; played: number; reason: "" | "muted" | "no-audio" | "locked" } { return { ...this.chimeCount }; }
 
   private record(r: SoundRecord): SoundRecord {
     this.last = r;

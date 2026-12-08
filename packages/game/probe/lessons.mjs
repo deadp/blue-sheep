@@ -1,12 +1,12 @@
 // Lessons probe: the pacing calendar and Old Tom's mini-lessons, played from a new farm (?seed, no tutorial:
-// skip-tutorial games keep the same calendar) through Year 3 Autumn and on into the act concepts.
+// skip-tutorial games keep the same calendar) through Year 3 Autumn and on into the chapter concepts.
 // Rules checked (DESIGN-v3 §15.13): letters in year 1 (a game without the tutorial: the first free season); the vet exactly at Year 2
 // Spring, farm improvements at Year 2 Autumn, dogs at Year 3 Spring, the cat at Year 3 Autumn; never two
 // concepts in one season; every concept but the codex arrives with its lesson, shown once the report is
 // closed; no fox is announced or raids before dogs are on sale; the first letter asks for horns. The orders,
 // vet, farm, dogs and cat lessons are completed by real clicks where the arrow points (the vet's hut in the
 // world, HUD buttons, Accept, Test, "Got it", "Maybe later"); a lesson left mid-way (dogs) resumes after a sleep, while a new concept replaces an unfinished lesson.
-// Act concepts (numbers, fair, tree, visitor) are staged by setting the act and still arrive one a season.
+// Chapter concepts (numbers, fair, tree, visitor) are staged by setting the chapter (`state.act`) and still arrive one a season.
 // The forecast keeps all ten lambs on one row and long names clear of the hint at 1280×800 and 1024×768.
 // Screenshots: lesson-<id>-1 (each lesson's first step), lesson-vet-2/-3, lesson-dogs-2, lesson-cat-2,
 // lesson-dogs-resumed, forecast-1280, forecast-1024, forecast-lesson-1280.
@@ -226,8 +226,8 @@ export const lessons = {
       if (when[id] !== season) throw new ProbeError(`${id} should arrive in ${LABEL(season)}, arrived ${when[id] === undefined ? "never" : LABEL(when[id])}`);
     }
 
-    // ---- Act concepts, staged: they still come one a season, each with its lesson (first steps screenshotted).
-    for (const [id, act] of /** @type {[string, number][]} */ ([["numbers", 2], ["fair", 2], ["tree", 3], ["visitor", 3]])) {
+    // ---- Chapter concepts, staged: they still come one a season, each with its lesson (first steps screenshotted).
+    for (const [id, act] of /** @type {[string, number][]} */ ([["numbers", 3], ["fair", 3], ["tree", 4], ["visitor", 4]])) {
       await g.page.evaluate((a) => { const s = /** @type {any} */ (window).__game.state(); if (s.act < a) s.act = a; }, act);
       const season = await until(id, 3);
       if (Object.values(CALENDAR).includes(season)) throw new ProbeError(`${id} arrived in a calendar season (${LABEL(season)})`);

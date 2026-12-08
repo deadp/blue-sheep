@@ -4,13 +4,12 @@
 // articulated parts: instanced flock-wide in the world (parts.ts), real
 // meshes in portraits (buildFullRig). SheepPose drives both.
 import * as THREE from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { GeoBatch, mat, type V3 } from "./builder.js";
+import { GeoBatch, mat, weldVertices, type V3 } from "./builder.js";
 import { hashString, mulberry32 } from "./rng.js";
 import { woolHex } from "./palette.js";
 import type { WorldSheep } from "./types.js";
-import { buildFleece, fleeceStyle, GLOW_BELLY, GLOW_DAY, PAUA_NACRE, patchSteelMaterial, patchWoolMaterial, pauaChip, springGeo } from "./fleece.js";
+import { buildFleece, CLOUD_N, CLOUD_T, cloudShaderOn, fleeceStyle, GLOW_BELLY, GLOW_DAY, PAUA_NACRE, patchCloudMaterial, patchSteelMaterial, patchWoolMaterial, pauaChip, springGeo } from "./fleece.js";
 
 export interface SheepDims {
   /** overall body scale from size */
@@ -187,7 +186,7 @@ function shadeByHeight(geo: THREE.BufferGeometry, y0: number, y1: number, lo: nu
 /** Weld a merged, vertex-coloured geometry so it shades smoothly (soft wool rather than facets). */
 export function smoothGeo(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   geo.deleteAttribute("normal");
-  const g = mergeVertices(geo, 1e-4);
+  const g = weldVertices(geo, 1e-4);
   g.computeVertexNormals();
   g.computeBoundingBox();
   g.computeBoundingSphere();
@@ -686,16 +685,31 @@ export class SheepMaterials {
   readonly glowDotB = new THREE.MeshBasicMaterial({ color: "#8fe8ff", transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false });
   /** the soft shadow a floating cloud sheep casts on the grass */
   readonly softShadow = new THREE.MeshBasicMaterial({ color: "#1d2a3a", transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  private shadowTex: THREE.Texture | null = null;
   readonly softShadowGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
   readonly paua = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.15, iridescence: 1, iridescenceIOR: 2.0, iridescenceThicknessRange: [220, 820], clearcoat: 0.4, clearcoatRoughness: 0.18, emissive: "#6a7fd8", emissiveIntensity: 0.08 });
-  readonly cloud = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0, emissive: "#dff0ff", emissiveIntensity: 0.16 });
+  readonly cloud = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0, emissive: "#dff0ff", emissiveIntensity: cloudShaderOn(fleeceStyle()) ? 0.05 : 0.16 });
 
   constructor() {
     this.wool = [0.62, 0.8, 0.96].map(
       (roughness) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0 }),
     );
     // the shader fleece styles (default e, and c, d) draw the wool texture in the shader
-    for (const m of [...this.wool, this.glow, this.cloud]) patchWoolMaterial(m, fleeceStyle(), LOCKS < 40);
+    for (const m of [...this.wool, this.glow, ...(cloudShaderOn(fleeceStyle()) ? [] : [this.cloud])]) patchWoolMaterial(m, fleeceStyle(), LOCKS < 40);
+    patchCloudMaterial(this.cloud, fleeceStyle(), LOCKS < 40);
+    if (cloudShaderOn(fleeceStyle()) && typeof document !== "undefined") {
+      // the floating cloud sheep's shadow: a soft radial falloff instead of a hard disc
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 64;
+      const g = cv.getContext("2d");
+      if (g) {
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,0.7)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        this.shadowTex = new THREE.CanvasTexture(cv);
+        this.softShadow.map = this.shadowTex; this.softShadow.opacity = 0.34;
+      }
+    }
     // steel wool on the shell styles draws its coils and brushed-metal highlights in the shader (fleece.ts)
     patchSteelMaterial(this.steel, fleeceStyle(), LOCKS < 40);
   }
@@ -721,7 +735,9 @@ export class SheepMaterials {
   private inUse = { glow: false, paua: false };
 
   /** Per frame: the glow-worm fleece brightens as it gets dark, and pāua slowly shifts its colours. */
-  update(time: number, night: number): void {
+  update(time: number, night: number, still = false): void {
+    CLOUD_T.value = still ? 0 : time % 3600;
+    CLOUD_N.value = night;
     if (this.inUse.glow) {
       this.glow.emissiveIntensity = 0.1 + 0.55 * night + Math.sin(time * 1.3) * 0.04 * night;
       const k = Math.min(1, night * 1.5);
@@ -758,6 +774,7 @@ export class SheepMaterials {
     for (const m of [this.steel, this.glow, this.paua, this.cloud]) m.dispose();
     for (const m of [this.glowDotA, this.glowDotB, this.softShadow]) m.dispose();
     this.softShadowGeo.dispose();
+    this.shadowTex?.dispose();
     this.env?.dispose();
     this.skin.dispose();
     this.part.dispose();
@@ -824,7 +841,7 @@ export function buildRig(geos: SheepGeos, w: WorldSheep, mats: SheepMaterials, s
   let shadow: THREE.Mesh | undefined;
   if (w.fantasy === "cloud") {
     shadow = new THREE.Mesh(mats.softShadowGeo, mats.softShadow);
-    shadow.scale.set(d.L * 1.15, 1, d.W * 1.5);
+    shadow.scale.set(d.L * 1.45, 1, d.W * 1.9);
     shadow.position.set(0, 0.03, 0);
     shadow.raycast = () => {};
     root.add(shadow);

@@ -86,8 +86,12 @@ describe("forecast swatches", () => {
       expect(f.white).toBeCloseTo(white["white"] ?? 0, 9);
       expect(f.swatches.find((w) => w.hidden)?.p ?? 0).toBeCloseTo(white["white"] ?? 0, 9);
       // Each class is at least as likely as its share of the ten (largest remainder): no class gets more than
-      // one lamb above its expected count.
-      for (const w of f.swatches) expect(ten.filter((x) => x.key === w.key).length).toBeLessThanOrEqual(Math.ceil(w.p * 10 + 1e-9));
+      // one lamb above its expected count. Long shots are not among the ten (they get the marker swatch), so the share
+      // is of the named classes' total.
+      const named = f.swatches.some((w) => w.p >= NAMED_MIN) ? f.swatches.filter((w) => w.p >= NAMED_MIN) : f.swatches.filter((w) => w.p > 0);
+      const namedTotal = named.reduce((a, w) => a + w.p, 0);
+      for (const w of named) expect(ten.filter((x) => x.key === w.key).length).toBeLessThanOrEqual(Math.ceil((w.p / namedTotal) * 10 + 1e-9));
+      for (const w of f.swatches) if (!named.includes(w)) expect(ten.some((x) => x.key === w.key)).toBe(false);
       // Families add up to the same total, and the goal scores read off the classes.
       expect(Object.values(f.families).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 5);
       expect(scoreCross(f, "trueblue")).toBeCloseTo(f.trueBlue, 12);

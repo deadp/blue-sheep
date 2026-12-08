@@ -63,6 +63,7 @@ export const dressing = {
         // (the pre-dressing build only knows ?lite=1)
         const w = await frameView(g, `${q}&${lite ? (process.env.DRESS_BEFORE === "1" ? "lite=1" : "detail=lite") : "detail=full"}`, cam, winter);
         const file = path.join(DIR, `${name}${lite ? "-lite" : ""}.png`);
+        await g.settle();
         await g.page.screenshot({ path: file });
         if (!lite) ctx.artifact(file);
         const breakdown = await g.page.evaluate(() => /** @type {any} */ (window).__game.debug.breakdown?.() ?? null);
@@ -92,6 +93,8 @@ export const dressing = {
       });
       await g.boot(`?seed=7&fresh=1&detail=${mode}`);
       await g.page.waitForTimeout(8000);
+      // auto decides once it has measured five frames (the window stretches on a slow or busy machine): wait for that
+      for (let k = 0; k < 40 && mode === "auto" && !(await W(g)).autoLite?.done; k++) await g.page.waitForTimeout(500);
       const w = await W(g);
       if (w.detail !== mode) throw new ProbeError(`the world should run with detail=${mode}, runs ${w.detail}`);
       if (mode === "auto" && !(w.autoLite?.done && w.autoLite.samples >= 5)) throw new ProbeError(`auto detail should have measured the first seconds: ${JSON.stringify(w.autoLite)}`);
@@ -112,6 +115,7 @@ export const dressing = {
         // a reload measures again but does not toast a second time
         await g.boot(`?seed=7&detail=auto`);
         await g.page.waitForTimeout(8000);
+        for (let k = 0; k < 40 && !(await W(g)).lite; k++) await g.page.waitForTimeout(500);
         const again = await g.page.evaluate(() => (/** @type {any} */ (window).__toasts ?? []).filter((/** @type {string} */ t) => /lighter look/i.test(t)).length);
         const w2 = await W(g);
         if (!w2.lite || again) throw new ProbeError(`after a reload auto-lite should switch again, silently: ${JSON.stringify({ lite: w2.lite, again })}`);

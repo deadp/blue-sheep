@@ -19,9 +19,9 @@ const GENOTYPE = /\b[A-Za-z]{1,2}\/[A-Za-z]{1,2}\b/;
 
 /** Extra views beyond PANELS: the HUD at several points of the story, a mid-game forecast. */
 const EXTRA = [
-  { name: "forecast", act: 2, shot: "forecast-act2" },
+  { name: "forecast", act: 3, shot: "forecast-act2" },
   { name: "sheep", act: 3, shot: "sheep-act3" },
-  { name: "report", act: 2, shot: "report-act2" },
+  { name: "report", act: 3, shot: "report-act2" },
 ];
 
 /** @param {import("playwright").Page} page */
@@ -75,7 +75,7 @@ export const ui = {
     const report = {};
     const failures = [];
     const g = await ctx.newPage();
-    const shot = async (/** @type {string} */ name) => { const f = path.join(dir, `${name}.png`); await g.page.screenshot({ path: f }); return f; };
+    const shot = async (/** @type {string} */ name) => { const f = path.join(dir, `${name}.png`); await g.settle(); await g.page.screenshot({ path: f }); return f; };
     const check = (/** @type {string} */ where, /** @type {any} */ m, hud = false) => {
       if (m.small.length) failures.push(`${where}: hit targets under ${MIN_HIT}px: ${m.small.slice(0, 4).join("; ")}`);
       if (m.offscreen) failures.push(`${where}: the panel runs off screen`);

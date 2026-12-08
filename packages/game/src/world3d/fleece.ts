@@ -49,6 +49,31 @@ export const steelVariant = (): number => STEELV;
 /** The steel shader draws the coils on the shell styles; style 0 and the staple style b keep their geometry springs. */
 export const steelShaderOn = (style: FleeceStyle): boolean => STEELV > 0 && (style === "a" || style === "c" || style === "d" || style === "e");
 
+/**
+ * Cloud wool on the shell styles: `&cloudv=N` picks the cumulus look (default 1).
+ *  1 billows: big rounded heaps on a flat base, sunlit tops over blue-grey undersides, soft puffy cell shading and a pale fuzzy rim
+ *  2 as 1 plus a slow breathing billow in the vertex shader, drifting wisps, a translucent rim glow and a silver lining at night
+ *  3 as 2 with a noise-eroded dissolving edge
+ *  0 the old look: small lumps and curls on a white shell, no cloud shader
+ * The default is 1 (the user's pick, 08-12-2026).
+ */
+const CLOUDV_DEFAULT = 1;
+function cloudvFromUrl(): number {
+  try {
+    const v = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? "").get("cloudv");
+    const n = v === null ? CLOUDV_DEFAULT : Number(v);
+    return Number.isInteger(n) && n >= 0 && n <= 3 ? n : CLOUDV_DEFAULT;
+  } catch {
+    return CLOUDV_DEFAULT;
+  }
+}
+const CLOUDV = cloudvFromUrl();
+export const cloudVariant = (): number => CLOUDV;
+export const cloudShaderOn = (style: FleeceStyle): boolean => CLOUDV > 0 && (style === "a" || style === "c" || style === "d" || style === "e");
+/** Shared cloud uniforms: time (billow animation) and night (silver lining). Written once a frame by SheepMaterials. */
+export const CLOUD_T = { value: 0 };
+export const CLOUD_N = { value: 0 };
+
 /** The breed look numbers the fleece reads (a subset of sheepMesh's BreedLook). */
 export interface FleeceLook { locks: number; lockR: number; stretch: number; tail: number; wrinkle: number; hang: number; hairy: number; under: number }
 
@@ -121,7 +146,7 @@ export const GLOW_BELLY = new THREE.Color("#4f9fb0");
 type Surf = (x: number, y: number, z: number) => { p: THREE.Vector3; n: THREE.Vector3 };
 
 /** Rare-wool additions over any fleece surface, and the glow-worm night lights. */
-function rareExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, opts: { springs: number; billows: boolean }): FleeceOut["glow"] {
+function rareExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, opts: { springs: number; billows: boolean; wisps?: boolean }): FleeceOut["glow"] {
   const { rng, L, H, W, lockR, u, lite } = c;
   if (c.steel && opts.springs > 0) {
     const spring = springGeo(lite);
@@ -138,7 +163,17 @@ function rareExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, opts: { springs: num
     }
     spring.dispose();
   }
-  if (c.cloud) {
+  if (c.cloud && opts.wisps) {
+    // loose wisps drifting off the cloud: a tail of shrinking puffs behind, streaks along the flanks and underside, two stray puffs above
+    const w = (r: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, g: number) =>
+      bb.ico(new THREE.Color(0.93 + g * 0.07, 0.96 + g * 0.04, 1).getHex(), lockR * r, 1, [x, y, z], [sx, sy, sz], [rng() * 3, rng() * 3, rng() * 3]);
+    for (let i = 0; i < 4; i++) w(1.7 - i * 0.32, -L * (1.12 + i * 0.3), H * (0.22 - i * 0.2) + (rng() - 0.5) * 0.02, (rng() - 0.5) * W * 0.5, 1.5, 0.75, 1, 1 - i * 0.2);
+    for (const sd of [-1, 1]) {
+      w(0.8, -L * 0.7, H * 0.2, sd * W * 1.15, 1.3, 0.8, 0.9, 0.7);
+    }
+    w(0.62, L * 0.15, H * 1.42, W * 0.35, 1, 0.8, 1, 1);
+    w(0.45, -L * 0.45, H * 1.58, -W * 0.25, 1, 0.8, 1, 1);
+  } else if (c.cloud) {
     if (opts.billows) {
       for (let i = 0; i < 6; i++) {
         const t = i / 5;
@@ -281,6 +316,8 @@ export interface ShellOpts {
   seg: [number, number];
   /** style e: scale on the hanging hem drop (default 1) and on the Merino neck folds (default 1) */
   hangK?: number; foldK?: number;
+  /** cloud wool: big billows, flat base */
+  cloudy?: boolean;
 }
 
 class Shell {
@@ -332,6 +369,29 @@ class Shell {
   private makeBumps(): void {
     const { c, o } = this;
     const { look, rng, lockR, L, H, W } = c;
+    if (o.cloudy) {
+      // cumulus: a few big round billows heaped on the back and shoulders, a ring of mid billows round the flanks, a little fine fluff between
+      const push = (b: { p: THREE.Vector3 }, r: number, a: number, tint: number) => {
+        // the neck end stays low so the head still shows
+        const fr = smooth((b.p.x / L - 0.45) / 0.4);
+        this.bumps.push({ c: b.p, r: lockR * r * (1 - 0.3 * fr), a: lockR * a * (1 - 0.6 * fr), axis: null, s: 1, spike: false, tint, tip: false });
+      };
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        push(this.base(-0.65 + t * 0.9 + (rng() - 0.5) * 0.4, 1, (i % 2 ? 1 : -1) * (0.15 + rng() * 0.45)), 2.6 + rng() * 0.8, 2.1 + rng() * 0.6, 1.03);
+      }
+      for (let i = 0; i < 16; i++) {
+        const [x, y, z] = fib(i, 28);
+        if (y < -0.25) continue;
+        push(this.base(x * L + (rng() - 0.5) * 0.1, y * H, z * W), 2.3 + rng() * 1.0, 1.9 + rng() * 0.8, 1.0);
+      }
+      for (let i = 0; i < 12; i++) {
+        const [x, y, z] = fib(i * 2 + 1, 30);
+        if (y < -0.5) continue;
+        push(this.base(x * L, y * H, z * W), 1.7 + rng() * 0.6, 0.9 + rng() * 0.5, 0.98);
+      }
+      return;
+    }
     const n = Math.max(8, Math.round(c.locks * o.count));
     for (let i = 0; i < n; i++) {
       let [x, y, z] = fib(i, n);
@@ -371,7 +431,7 @@ class Shell {
       d2 /= b.r * b.r;
       if (d2 >= 1) continue;
       const t = 1 - d2;
-      const h = b.a * (b.spike ? t * t * t : t * t * (1.5 - 0.5 * t));
+      const h = b.a * (this.o.cloudy ? Math.pow(t, 0.75) * smooth(t / 0.4) : b.spike ? t * t * t : t * t * (1.5 - 0.5 * t));
       sum += h * h * h * h;
       if (h > bestH) { bestH = h; best = i; }
     }
@@ -411,6 +471,11 @@ class Shell {
       p.y -= drop * 0.18 * c.u * c.look.hang * (this.o.hangK ?? 1);
       p.addScaledVector(n, drop * 0.02 * c.u);
     }
+    if (this.o.cloudy) {
+      // a flat, slightly puffy base: squash whatever hangs below the belly line
+      const floor = -c.H * 0.8;
+      if (p.y < floor) p.y = floor + (p.y - floor) * 0.3;
+    }
     if (c.swept) {
       const back = smooth((0.35 - dx) / 1.2) * (0.6 + 0.4 * smooth((dy + 0.6) / 1.4));
       p.x -= back * 0.2 * c.u;
@@ -435,7 +500,19 @@ class Shell {
     const n = pos.count;
     const P = new Float32Array(n * 3), C = new Float32Array(n * 3), A = new Float32Array(n * 4);
     const col = new THREE.Color();
+    const cols = Math.round(sw * k) + 1, rows = Math.round(sh * k);
     for (let i = 0; i < n; i++) {
+      if (this.o.cloudy) {
+        // steep billow edges can pull the seam column and the pole rings a hair apart, which welds badly and shows as a crease: copy them
+        const row = Math.floor(i / cols), cc = i % cols;
+        if (cc === cols - 1 || row === 0 || row === rows) {
+          const si = row * cols;
+          if (si !== i) {
+            P.copyWithin(i * 3, si * 3, si * 3 + 3); C.copyWithin(i * 3, si * 3, si * 3 + 3); A.copyWithin(i * 4, si * 4, si * 4 + 4);
+            continue;
+          }
+        }
+      }
       const b = this.base(pos.getX(i) * this.c.L, pos.getY(i) * this.c.H, pos.getZ(i) * this.c.W);
       const [h, bi] = this.bump(b.p);
       const [p, drop] = this.place(b.p, b.n, h);
@@ -455,11 +532,13 @@ class Shell {
 }
 
 /** Merge the shell (with aWool) and a batch of extra pieces (aWool zero: no shader wool on them). */
-function withExtras(shell: THREE.BufferGeometry, extras: THREE.BufferGeometry | null): THREE.BufferGeometry {
+function withExtras(shell: THREE.BufferGeometry, extras: THREE.BufferGeometry | null, flag = 0): THREE.BufferGeometry {
   if (!extras) return shell;
   const e = extras.index ? extras.toNonIndexed() : extras;
   e.deleteAttribute("normal");
-  e.setAttribute("aWool", new THREE.BufferAttribute(new Float32Array(e.getAttribute("position").count * 4), 4));
+  const ew = new Float32Array(e.getAttribute("position").count * 4);
+  if (flag) for (let i = 3; i < ew.length; i += 4) ew[i] = flag; // cloud shader: loose wisps sway more
+  e.setAttribute("aWool", new THREE.BufferAttribute(ew, 4));
   const parts = [shell, e];
   const out = new THREE.BufferGeometry();
   for (const name of ["position", "color", "aWool"]) {
@@ -504,7 +583,9 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
     if (style === "d") { o.amp = 0.5; o.rad = 1.5; o.count = 0.75; o.crease = 0.12; o.seg = [64, 40]; }
     o.amp *= 0.8; o.rad *= 0.85; o.count *= 1.2;
   } else if (c.steel) { o.amp *= 0.6; o.rad *= 0.7; o.count *= 1.6; }
-  if (c.cloud) { o.amp *= 1.6; o.count *= 0.7; o.crease *= 0.6; }
+  const cloudSh = c.cloud && cloudShaderOn(style);
+  if (cloudSh) { o.amp = 2; o.rad = 1.5; o.count = 0.2; o.crease = 0.6; o.wobble = 0.3; o.seg = c.lite ? [56, 36] : [72, 44]; o.cloudy = true; }
+  else if (c.cloud) { o.amp *= 1.6; o.count *= 0.7; o.crease *= 0.6; }
   if (c.look.hairy > 0.5) { o.amp *= 1.15; o.rad *= 0.8; }
   if (c.look.wrinkle > 0.5 && style === "a") { o.rad *= 0.8; o.count *= 1.3; }
   if (style === "e") {
@@ -523,7 +604,7 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
   const cells = (style === "d" ? 11.5 : style === "e" ? 12.5 * (1 + 0.15 * longK + 0.25 * L.under) : 48) * fine / c.u;
   let stretch = c.swept ? -3 : 1 + 1.4 * L.hang + 2 * L.hairy + 0.3 * Math.max(0, L.stretch - 1);
   if (style === "e" && !c.swept) stretch = 1 + 0.25 * L.hang + 0.3 * Math.max(0, L.stretch - 1) + longK * (3.2 + 1.2 * L.hang + 1.5 * L.hairy - 0.9 * L.under);
-  const strength = steelSh ? 1 : c.steel ? 0.35 : c.cloud ? 0.6 : 1;
+  const strength = steelSh ? 1 : c.steel ? 0.35 : cloudSh ? 0 : c.cloud ? 0.6 : 1;
   // lock mix per vertex: the lower flanks and hem take the long locks first, the back keeps shorter wool (Icelandic: all over)
   const lockMix = style === "e" && longK > 0.02 && !c.steel && !c.cloud && !c.swept
     ? (p: THREE.Vector3, _n: THREE.Vector3, _h: number, drop: number) => clamp(longK * (L.under > 0.5 ? 0.78 + 0.22 * smooth((0.5 - p.y / c.H) / 0.9) : 0.55 + 0.45 * smooth((0.55 - p.y / c.H) / 1.0) + 0.3 * drop), 0, 1)
@@ -531,8 +612,8 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
   const geo = shell.geometry(shellColour(c, aMax, o.crease), [style === "a" && !steelSh ? 0 : strength, steelSh ? 7 * fine / c.u : cells, stretch], lockMix);
   const bb = new GeoBatch(0, c.rng);
   if (L.hairy > 0.05) hairyExtras(bb, c, shell.surf, style === "a" ? (c.lite ? 18 : 30) : (c.lite ? 22 : 36));
-  const glow = rareExtras(bb, c, shell.surf, { springs: c.steel && !steelSh ? Math.round(c.locks * 0.45) : 0, billows: false });
-  return { body: withExtras(geo, bb.empty ? null : bb.build()), glow };
+  const glow = rareExtras(bb, c, shell.surf, { springs: c.steel && !steelSh ? Math.round(c.locks * 0.45) : 0, billows: false, wisps: cloudSh });
+  return { body: withExtras(geo, bb.empty ? null : bb.build(), cloudSh ? 1 : 0), glow };
 }
 
 // ------------------------------------------------------------------ staples (style b)
@@ -741,6 +822,37 @@ float fl_wool(vec3 q, float m) {
   if (m > 0.97) return fl_lock(q);
   return mix(fl_curl(q), fl_lock(q), m);
 }
+// The same heights at q and at three points nudged off it (for the normal's slope), in one pass over the cells: the four
+// samples share the 27 cell hashes, so this costs little more than one fl_wool instead of four. Point k is p + s_k; its
+// offset to a cell's feature point is that of p minus s_k (relative to p's cell, which holds the same neighbours).
+void fl_cells4(vec3 p, vec3 s1, vec3 s2, vec3 s3, out vec4 w1, out vec4 w2) {
+  vec3 i = floor(p), f = fract(p); vec4 d1 = vec4(8.0), d2 = vec4(8.0);
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec3 g = vec3(float(x), float(y), float(z)); vec3 r = g + fl_hash33(i + g) * 0.85 - f;
+    vec3 r1 = r - s1, r2 = r - s2, r3 = r - s3;
+    vec4 d = vec4(dot(r, r), dot(r1, r1), dot(r2, r2), dot(r3, r3));
+    d2 = min(d2, max(d1, d)); d1 = min(d1, d);
+  }
+  w1 = sqrt(d1); w2 = sqrt(d2);
+}
+vec4 fl_curl4(vec3 q, float e) {
+  vec4 w1, w2; fl_cells4(q, vec3(e, 0.0, 0.0), vec3(0.0, e, 0.0), vec3(0.0, 0.0, e), w1, w2);
+  vec4 dome = 1.0 - smoothstep(0.0, 0.95, w1);
+  return dome * dome * (3.0 - 2.0 * dome) * (0.55 + 0.45 * smoothstep(0.0, 0.3, w2 - w1));
+}
+vec3 fl_warp(vec3 q) { q.x += 0.32 * sin(q.y * 2.1 + q.z * 0.8); q.z += 0.18 * sin(q.y * 1.3 + q.x * 0.7 + 1.7); return q; }
+vec4 fl_lock4(vec3 q, float e) {
+  vec3 q0 = fl_warp(q);
+  vec4 w1, w2; fl_cells4(q0, fl_warp(q + vec3(e, 0.0, 0.0)) - q0, fl_warp(q + vec3(0.0, e, 0.0)) - q0, fl_warp(q + vec3(0.0, 0.0, e)) - q0, w1, w2);
+  vec4 dome = 1.0 - smoothstep(0.0, 0.78, w1);
+  return dome * dome * (3.0 - 2.0 * dome) * (0.4 + 0.6 * smoothstep(0.0, 0.22, w2 - w1));
+}
+// fl_wool at q, q + (e,0,0), q + (0,e,0), q + (0,0,e)
+vec4 fl_wool4(vec3 q, float m, float e) {
+  if (m < 0.03) return fl_curl4(q, e);
+  if (m > 0.97) return fl_lock4(q, e);
+  return mix(fl_curl4(q, e), fl_lock4(q, e), m);
+}
 float fl_felt(vec3 q) { return fl_vnoise(q) * 0.6 + fl_vnoise(q * 2.7 + 3.1) * 0.4; }
 // tilt the view-space normal by an object-space height gradient (smooth per pixel, unlike screen-space derivatives)
 vec3 fl_tilt(vec3 n, vec3 g, float k) {
@@ -765,13 +877,17 @@ export function patchWoolMaterial(m: THREE.MeshStandardMaterial, style: FleeceSt
         // fade the curls out where a cell is smaller than a couple of pixels (no shimmer when zoomed out)
         float near = 1.0 - smoothstep(0.2, 0.55, length(fwidth(q)));
         float lm = vWool.w;
-        float h = fl_wool(q, lm);
         #ifndef FLEECE_LITE
+        float h;
         if (near > 0.0) {
           const float e = 0.08;
-          vec3 g = vec3(fl_wool(q + vec3(e, 0.0, 0.0), lm) - h, fl_wool(q + vec3(0.0, e, 0.0), lm) - h, fl_wool(q + vec3(0.0, 0.0, e), lm) - h) / e;
+          vec4 hs = fl_wool4(q, lm, e);
+          h = hs.x;
+          vec3 g = (hs.yzw - h) / e;
           normal = fl_tilt(normal, g * sc, 0.4 * vWool.x * near);
-        }
+        } else h = fl_wool(q, lm);
+        #else
+        float h = fl_wool(q, lm);
         #endif
         float ao = mix(0.9, 0.72 + 0.3 * h, near);
         diffuseColor.rgb *= mix(1.0, ao / 0.9, vWool.x);
@@ -932,5 +1048,77 @@ export function patchSteelMaterial(m: THREE.MeshStandardMaterial, style: FleeceS
       .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n" + STEEL_AFTER_LIGHTS);
   };
   m.customProgramCacheKey = () => `steel-${style}-${v}-${lite ? "lite" : "full"}`;
+  m.needsUpdate = true;
+}
+
+// ------------------------------------------------------------------ cloud wool shader (shell styles)
+
+const CLOUD_BODY = /* glsl */ `
+float clFres = 0.0;
+{
+  vec3 no = normalize(vON);
+  // large soft cells: the puffy domes of a cumulus, drifting slowly (the vertex colour already carries the blue-grey underside and the creases)
+  vec3 q = vObj * 3.4 + vec3(0.0, uCloudT * 0.03, uCloudT * 0.02);
+  #ifndef CLOUD_LITE
+    vec2 w = fl_worley(q);
+    float dome = 1.0 - smoothstep(0.0, 0.95, w.x);
+    dome = dome * dome * (3.0 - 2.0 * dome);
+    dome *= 0.6 + 0.4 * smoothstep(0.0, 0.25, w.y - w.x);
+  #else
+    float dome = fl_vnoise(q * 0.8);
+  #endif
+  float lit = smoothstep(-0.15, 0.75, no.y);
+  float k = clamp(lit * 0.72 + dome * 0.42 - 0.2, 0.0, 1.0);
+  float vl = dot(diffuseColor.rgb, vec3(0.3333));
+  vec3 tinted = mix(vec3(0.42, 0.53, 0.76), vec3(0.97, 0.98, 1.0), k);
+  diffuseColor.rgb = tinted * mix(0.72, 1.0, smoothstep(0.55, 1.0, vl));
+  clFres = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.4);
+  #if CLOUDV >= 2
+    // pale scattering at the edge, like light through thin vapour
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.98, 1.0), clFres * 0.55);
+  #else
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.98, 1.0), clFres * 0.35);
+  #endif
+  #if CLOUDV >= 3
+    float er = fl_vnoise(vObj * 26.0 + vec3(0.0, uCloudT * 0.15, 0.0));
+    if (clFres > 0.5 && er < (clFres - 0.5) * 2.4) discard;
+  #endif
+}
+`;
+
+/** Patch the cloud material: soft cumulus shading, a fuzzy pale rim, a slow billow (vertex) and a silver lining at night. */
+export function patchCloudMaterial(m: THREE.MeshStandardMaterial, style: FleeceStyle, lite: boolean): void {
+  if (!cloudShaderOn(style)) return;
+  const v = CLOUDV;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uCloudT = CLOUD_T;
+    sh.uniforms.uCloudN = CLOUD_N;
+    const def = `#define CLOUDV ${v}\n${lite ? "#define CLOUD_LITE\n" : ""}`;
+    sh.vertexShader = ("uniform float uCloudT;\n" + sh.vertexShader)
+      .replace("#include <common>", "#include <common>\nattribute vec4 aWool;\nvarying vec3 vObj;\nvarying vec4 vWool;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;\nvarying vec3 vON;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+vObj = position; vON = objectNormal; vWool = aWool; vAx = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); vAy = normalize(normalMatrix * vec3(0.0, 1.0, 0.0)); vAz = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
+#if ${v} >= 2
+  {
+    float ph = dot(position, vec3(9.1, 7.3, 8.2));
+    float br = sin(uCloudT * 0.8 + ph) + 0.6 * sin(uCloudT * 1.3 + ph * 1.7 + 2.0);
+    transformed += objectNormal * br * 0.007;
+    if (aWool.w > 0.5) {
+      transformed.x += sin(uCloudT * 0.6 + position.y * 5.0 + position.z * 3.0) * 0.025;
+      transformed.y += sin(uCloudT * 0.9 + position.x * 6.0) * 0.02;
+    }
+  }
+#endif`);
+    sh.fragmentShader = (def + "uniform float uCloudT;\nuniform float uCloudN;\n" + sh.fragmentShader)
+      .replace("#include <common>", "#include <common>\nvarying vec3 vON;\n" + NOISE_GLSL)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + CLOUD_BODY)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+#if CLOUDV >= 2
+  totalEmissiveRadiance += vec3(0.86, 0.93, 1.0) * clFres * 0.1;
+  // silver lining after dark: a thin bright edge
+  totalEmissiveRadiance += vec3(0.72, 0.84, 1.0) * pow(clFres, 1.6) * 0.6 * uCloudN;
+#endif`);
+  };
+  m.customProgramCacheKey = () => `cloud-${style}-${v}-${lite ? "lite" : "full"}`;
   m.needsUpdate = true;
 }

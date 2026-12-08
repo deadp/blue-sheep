@@ -138,3 +138,19 @@ export function colourShowScore(w: Wool): number {
   if (w.family === "white") return 0;
   return w.intensity * 3.6 + (w.trueBlue ? 0.6 : 0) + (w.gold ? 0.5 : 0) + (w.spotted ? 0.2 : 0) + (isHueFamily(w.family) ? 0 : 0.3);
 }
+
+/** Summer (season of the year 1): when a pōhutukawa fleece is in full crimson bloom. */
+export const POHUTUKAWA_SEASON = 1;
+
+/**
+ * The wool a sheep counts as in a given season (DESIGN-v3 §15 item 33): a pōhutukawa-wool sheep counts as vivid red in summer,
+ * for colour orders and for the A&P show's colour class; every other sheep (and a pōhutukawa sheep out of summer) is its own
+ * wool. The show is judged in autumn, so in practice only orders settled in summer see the bloom. It does NOT count toward the
+ * Golden Fleece rainbow (core/golden.ts): the rainbow is judged on show day, in autumn, on the sheep's own wool.
+ */
+export function woolInSeason(s: Pick<Sheep, "phenotype">, season: number): Wool {
+  const w = woolOf(s);
+  if (s.phenotype["pohutukawa"] !== "pohutukawa" || ((season % 4) + 4) % 4 !== POHUTUKAWA_SEASON) return w;
+  const intensity = Math.max(0.9, w.intensity);
+  return { ...w, family: "red", name: "red", band: "vivid", word: "vivid red", key: "red:vivid", hex: "#b3122f", intensity, dilute: false, trueBlue: false, gold: false };
+}
