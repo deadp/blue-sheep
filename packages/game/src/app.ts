@@ -23,7 +23,7 @@ import {
 import { lambTier } from "./ui/ceremony.js";
 import { fastForward, plantBirds } from "./debug.js";
 import { AUTOLITE_KEY, recallLite, rememberLite } from "./autolite.js";
-import { Voices, bleatSeries, happySeries, petVoiceFor, renderOffline, voiceFor, type Voice, type VoiceInput } from "./audio/index.js";
+import { Voices, bleatSeries, happySeries, petVoiceFor, birdVoiceFor, renderOffline, voiceFor, type Voice, type VoiceInput } from "./audio/index.js";
 
 /**
  * The six chapters (Phase 7) start fresh under a new key: the v3 save is not migrated (rule 27-09-2026). Older saves
@@ -267,6 +267,7 @@ export class App {
    */
   private voiceOf(id: string): Voice | null {
     if (isPetId(id)) return petVoiceFor(id, fondnessOf(this.state, id));
+    if (isBirdId(id)) return birdVoiceFor(id, fondnessOf(this.state, id));
     const s = this.state.sheep[id];
     if (!s) return null;
     return voiceFor({
@@ -871,7 +872,7 @@ export class App {
         break;
       case "animal": {
         // A native bird's card: greet it when it's on the farm; one that isn't shows what would bring it.
-        if (id && isBirdId(id)) { this.view.sheepId = id; if (birdHere(s, id)) this.greet(id); break; }
+        if (id && isBirdId(id)) { this.view.sheepId = id; if (birdHere(s, id)) { this.greet(id); this.bleat(id); } break; }
         const own = ownedPets(s);
         const pet: PetId | null = id && isPetId(id) && own.includes(id) ? id : own[0] ?? null;
         this.view.sheepId = pet;
