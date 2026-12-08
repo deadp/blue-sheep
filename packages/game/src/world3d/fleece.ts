@@ -50,19 +50,21 @@ export const steelVariant = (): number => STEELV;
 export const steelShaderOn = (style: FleeceStyle): boolean => STEELV > 0 && (style === "a" || style === "c" || style === "d" || style === "e");
 
 /**
- * Cloud wool on the shell styles: `&cloudv=N` picks the cumulus look.
+ * Cloud wool on the shell styles: `&cloudv=N` picks the cumulus look (default 1).
  *  1 billows: big rounded heaps on a flat base, sunlit tops over blue-grey undersides, soft puffy cell shading and a pale fuzzy rim
  *  2 as 1 plus a slow breathing billow in the vertex shader, drifting wisps, a translucent rim glow and a silver lining at night
  *  3 as 2 with a noise-eroded dissolving edge
- *  0 the old look: small lumps and curls on a white shell, no cloud shader (default until the user picks a variant)
+ *  0 the old look: small lumps and curls on a white shell, no cloud shader
+ * The default is 1 (the user's pick, 08-12-2026).
  */
+const CLOUDV_DEFAULT = 1;
 function cloudvFromUrl(): number {
   try {
     const v = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? "").get("cloudv");
-    const n = v === null ? 0 : Number(v);
-    return Number.isInteger(n) && n >= 0 && n <= 3 ? n : 0;
+    const n = v === null ? CLOUDV_DEFAULT : Number(v);
+    return Number.isInteger(n) && n >= 0 && n <= 3 ? n : CLOUDV_DEFAULT;
   } catch {
-    return 0;
+    return CLOUDV_DEFAULT;
   }
 }
 const CLOUDV = cloudvFromUrl();

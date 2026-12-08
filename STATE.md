@@ -8,15 +8,15 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - Default branch complete-game. CI (typecheck and unit tests, homelab runner) runs on PRs since 22-10-2026 (#14).
 - v3 phases 1 to 6 are done: genetics library, pigment colours, breeds and wool types,
   wool store and demand meters, woolshed crafting queue, fantasy wools (15-10-2026).
-- Fleece looks: style e (felted shell with curl shader) is the default; steel wool has ringlets. Cloud wool has three cumulus
-  variants behind `?cloudv=1|2|3` (old look is the default), awaiting the user's pick.
+- Fleece looks: style e (felted shell with curl shader) is the default; steel wool has ringlets. Cloud wool uses cumulus
+  variant 1 (billows) by default since 08-12-2026; `?cloudv=0|2|3` keep the old look and the other variants.
 - Phase 7 steps A and B are built on branch phase7-port (07-12-2026): the A&P show, item and wool-type orders, Signature knit,
   Golden Fleece checklist, pōhutukawa summer red (A), and the Golden Fleece as the ending (B), on origin's six-chapter ladder.
   They were first built on a stale clone (branch phase7-local-30-11, now superseded) and ported; the render speed pass came with them.
 - Lambing ceremony steps 1 and 2 of 3 are built (#23). Preview workflow: a push to `queue/q<id>` deploys `preview/q<id>` (#25).
 - Lambing ceremony step 3 (probe and screenshots, first-of-kind glow fix) is built on phase7-port (08-12-2026).
-- Phase 7 step C is in progress (08-12-2026): the sim farmer plays each chapter's goal, and a balance proposal (coloured market
-  ewes in Hidden colours and, softly, for a missing rainbow colour in the last chapter) awaits the user's yes (BACKLOG).
+- Phase 7 step C is in progress (08-12-2026): the sim farmer plays each chapter's goal; the market offers a coloured ewe in Hidden
+  colours and, softly, one of a missing rainbow colour in the last chapter (kept by the user, 08-12-2026).
   Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 53 %, median season 43 (target 80 %, 36).
 - Phases 8 to 10 are still to do (docs/PLAN-v3.md): river valley map, native birds, optional Blender model refresh (dropped for now).
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
@@ -39,9 +39,10 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 27-10-2026: lambing ceremony 2/3 (#23); chapter 2 goal is 3 item kinds, constants in config.ts (#20); blind sim in chunks blind8a-d (#24); preview workflow (#25).
 - 28-10-2026: sim farmer spreads woolshed jobs over item kinds while chapter 2 needs them (#26).
 - 07-12-2026: local Phase 7 work ported onto origin, not merged: origin's chapter ladder kept, local steps A, B (Golden Fleece ending) and the render speed pass carried over.
-- 08-12-2026 (overnight, unconfirmed): market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (commit 67ce3fb).
+- 08-12-2026: market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (67ce3fb; user kept it).
+- 08-12-2026: cloud wool variant 1 (billows) is the default look; forecast litter keeps long shots out of the ten pictures (marker and hint carry them).
 
 ## Next action
-`User: review branch phase7-port (BACKLOG "Step C in progress" lists the open ? decisions, incl. the market balance proposal), then merge it into complete-game by PR. After that, finish step C: the last chapter's rainbow is the wall (Golden Fleece 53 % of 30 blind seeds within 60 seasons, target 80 %); full probe passes (dressing is timing-sensitive on a busy host).`
+`Phase 7 step C: the last chapter's rainbow is the wall (Golden Fleece 53 % of 30 blind seeds within 60 seasons, target 80 %, median 43 vs 36); tune the sim farmer there, then decide the money sink (median end money ~24 000). Full probe passes (dressing is timing-sensitive on a busy host).`
 
 Last updated: 08-12-2026

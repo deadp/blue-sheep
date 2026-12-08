@@ -11,12 +11,12 @@ the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece 
 <= 27 carried over from Phase 6). The ported baseline is below.
 
 Step C in progress (08-12-2026, overnight; decisions the owner may want a say in are marked ?):
-- ? Balance proposal (commit 67ce3fb, revert it to undo): in Hidden colours (index 1), until the farm has bred a coloured lamb, the
+- (Kept by the user, 08-12-2026) Balance (commit 67ce3fb): in Hidden colours (index 1), until the farm has bred a coloured lamb, the
   market's first ewe shows a colour (I >= 0.3); in the last chapter, while the rainbow lacks a colour, the first ewe shows a missing
   one softly (I 0.3 to under 0.6), so the pigment is there but still has to be bred up. Without the first, seeds whose founders carry
   no pigment sat in Hidden colours for 20+ seasons (the market rarely offers a coloured sheep); without the second, the blind farmer
   never completed a rainbow in 60 seasons on seeds 1-6.
-- ? Forecast litter: long shots are not among the ten pictures (8b68579), so a pair that is 83 % white with every colour a long shot
+- (Decided 08-12-2026: keep the rule; the long-shot marker and the hint carry the rest.) Forecast litter: long shots are not among the ten pictures (8b68579), so a pair that is 83 % white with every colour a long shot
   shows ten white lambs and the long-shot marker. The old test bound (no class more than one lamb above p x 10) was stale and is
   now of the named classes' share. If ten white pictures for an 83 % white pair reads too sure, the rule needs a design call.
 - The sim farmer now chases any coloured lamb in Hidden colours (and buys a coloured ewe, selling a white one if short), builds the
