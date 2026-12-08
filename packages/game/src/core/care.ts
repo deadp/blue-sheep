@@ -121,7 +121,7 @@ export function brushedThisSeason(state: GameState, id: string): boolean {
  * +FOND_BRUSH. Returns the fondness gained (0 when already brushed this season or not your animal).
  */
 export function brushAnimal(state: GameState, id: string): number {
-  if (!isOwnAnimal(state, id) || brushedThisSeason(state, id)) return 0;
+  if (!isOwnAnimal(state, id) || isBirdId(id) || brushedThisSeason(state, id)) return 0; // wild birds aren't for brushing
   const r = record(state, id);
   const before = r.level;
   r.level = clamp100(r.level + FOND_BRUSH);
@@ -133,7 +133,7 @@ export function brushAnimal(state: GameState, id: string): number {
 
 /** What brushing would do now, in words (fondness before → after), or null when it can't be done. */
 export function forecastBrush(state: GameState, id: string): { before: number; after: number; text: string } | null {
-  if (!isOwnAnimal(state, id) || brushedThisSeason(state, id)) return null;
+  if (!isOwnAnimal(state, id) || isBirdId(id) || brushedThisSeason(state, id)) return null;
   const before = fondnessOf(state, id);
   const after = clamp100(before + FOND_BRUSH);
   const verb = isPetId(id) ? "A pat" : "A brush";

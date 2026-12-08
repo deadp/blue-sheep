@@ -3,6 +3,7 @@ import {
   ACTS, LESSONS, RARE_IDS, giftFleece, enterAct, grantUnlock, hireVisitingRam, enterFair, makeLot, newGame, plantRareSheep, seasonOfYear,
   plantGoldenFixture, showSheepEntrants,
   updateDiscoveries, updatePatterns, type RareId,
+  BIRD_IDS, BIRD_START, type BirdId,
   type ActNumber, type GameState, type SeasonReport,
 } from "./core/index.js";
 import { greedySeason } from "./ui/fixtures.js";
@@ -64,4 +65,13 @@ export function fastForward(seed: number, act: number, rare?: string, golden = f
   s.lesson = null;
   s.lessonsDone = LESSONS.filter((l) => s.unlocks.includes(l.id)).map((l) => l.id);
   return { state: s, report: r };
+}
+
+/** The `?bird=` fixture: these native birds on the farm ("all" for every one), at their start fondness, conditions or not. */
+export function plantBirds(s: GameState, which: string): void {
+  const ids = (which === "all" ? BIRD_IDS : which.split(",")).filter((x): x is BirdId => (BIRD_IDS as string[]).includes(x));
+  for (const id of ids) {
+    (s.birds ??= {})[id] = { here: true, low: 0 };
+    (s.care ??= {})[id] ??= { level: BIRD_START, greeted: -1, treated: -1, cared: s.season };
+  }
 }

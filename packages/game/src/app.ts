@@ -9,7 +9,7 @@ import {
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
   ackLesson, advanceLesson, lessonInfo, lessonStepMet, skipLesson, tutorialOver, LESSONS,
-  greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
+  greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
   sellLot, forecastSale, storeOf, allSources, queueJob, cancelJob, sellItem, itemsOf, itemName, itemPrice, itemKey, demandLevel, seasonLabel,
   type Job,
   type GameState, type Goal, type PetId, type SeasonReport, type Sheep, type UpgradeId,
@@ -21,7 +21,7 @@ import {
   type ActionData, type PanelName, type TutorialTarget, type View,
 } from "./ui/index.js";
 import { lambTier } from "./ui/ceremony.js";
-import { fastForward } from "./debug.js";
+import { fastForward, plantBirds } from "./debug.js";
 import { AUTOLITE_KEY, recallLite, rememberLite } from "./autolite.js";
 import { Voices, bleatSeries, happySeries, petVoiceFor, renderOffline, voiceFor, type Voice, type VoiceInput } from "./audio/index.js";
 
@@ -177,6 +177,8 @@ export class App {
     if (q.get("act") !== null) {
       const ff = fastForward(seed ?? 7, Number(q.get("act")), q.get("rare") ?? undefined, q.get("golden") === "1");
       this.state = ff.state;
+      // `?bird=tui` (or "tui,kaka", "all"): those native birds on the farm at their start fondness (probes, screenshots)
+      if (q.get("bird")) plantBirds(this.state, q.get("bird")!);
       this.view.report = ff.report;
       this.persist = false;
     } else if (q.get("tutorial") === "1") {
@@ -602,7 +604,7 @@ export class App {
 
   /** A treat (the card's button or the probe action): costs a coin, more hearts, a happy noise. */
   private treat(id: string): void {
-    const name = isPetId(id) ? PET_NAME[id] : this.state.sheep[id]?.name ?? "It";
+    const name = isPetId(id) ? PET_NAME[id] : isBirdId(id) ? birdName(id, true) : this.state.sheep[id]?.name ?? "It";
     this.mutate(() => giveTreat(this.state, id));
     this.loveQueue.set(id, 6);
     this.bleat(id, true);
@@ -862,7 +864,7 @@ export class App {
     if (!panel) throw new Error(`There is no "${String(name)}" panel.`);
     const s = this.state;
     const flock = s.flock.map((x) => s.sheep[x]!);
-    if (id !== undefined && !s.sheep[id] && !(panel === "animal" && isPetId(id))) throw new Error("I can't find that sheep.");
+    if (id !== undefined && !s.sheep[id] && !(panel === "animal" && (isPetId(id) || isBirdId(id)))) throw new Error("I can't find that sheep.");
     this.view.tab = tab;
     this.view.tray = false;
     if (panel !== "market" && panel !== "woolshed") this.view.sale = undefined;
@@ -876,6 +878,8 @@ export class App {
         if (this.view.sheepId) this.greet(this.view.sheepId);
         break;
       case "animal": {
+        // A native bird's card: greet it when it's on the farm; one that isn't shows what would bring it.
+        if (id && isBirdId(id)) { this.view.sheepId = id; if (birdHere(s, id)) this.greet(id); break; }
         const own = ownedPets(s);
         const pet: PetId | null = id && isPetId(id) && own.includes(id) ? id : own[0] ?? null;
         this.view.sheepId = pet;

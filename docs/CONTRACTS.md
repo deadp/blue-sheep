@@ -1273,4 +1273,9 @@ chapter index in force now (`config.ts`).
   (90c, index 3, needs `bushI`), `nestBox` (35c, index 3), `kiwiTraining` (30c, index 4), `bell` (5c, index 4, needs the cat), `traps`
   "A trapping line" (150c, index 4, needs `bushII`; `TRAP_UPKEEP` 6c a season, charged with the pets' food). `WorldSnapshot.bushLevel`
   follows `bushI`/`bushII`; the `?act=N` fixture plants what its chapter brings (index 2: `bushI`, 3: `bushII`).
+- **UI (`ui/birds.ts`).** The `animal` panel takes a bird id too (`{type:"open", panel:"animal", id:"tui"}`; opening greets a bird
+  that is here): `[data-bird][data-here=1|0]`; here: the heart meter, "Its gift" with `[data-bird-power]` and a strength line,
+  `[data-bird-leaves=n]` when neglected, "Bring kai · n" (`data-treat`, only for birds that take kai); not here: the checklist
+  `[data-bird-needs] li[data-met]`. The board's animals note lists birds (`.my-birds`: here with hearts; a faint "?" chip once its
+  chapter has come). Birds can't be brushed. `?bird=<id>|all` (with `?act`) puts birds on the farm (probe fixture).
 

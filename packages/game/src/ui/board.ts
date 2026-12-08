@@ -4,6 +4,7 @@ import {
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
+import { birdChipsHtml } from "./birds.js";
 import { litterWords } from "./forecast.js";
 import { crossCached } from "./cache.js";
 import { dueWords, esc, has, hex, letterText, pips, prop, stars, swatch } from "./util.js";
@@ -70,7 +71,7 @@ export function boardHtml(state: GameState, _view: View): string {
     lastSeason = l.season;
     return `${head}<li>${iconize(esc(letterText(state, l.text)))}</li>`;
   }).join("");
-  const animals = myAnimalsHtml(state);
+  const animals = myAnimalsHtml(state) + birdChipsHtml(state);
   return `${head("board", "The shed board", 2)}
   <div class="notes">
     <div class="note goal-note">${goalCard(state)}</div>

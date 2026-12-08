@@ -24,7 +24,7 @@ const VOCAB = new Set([
   // the sheep card's compact "what you know" line
   "know",
   // not actions: markers on the care box, the animal card and improvement cards (for probes and styles)
-  "care", "pet", "upgrade-card",
+  "care", "pet", "upgrade-card", "bird", "here", "bird-needs", "met", "bird-power", "bird-leaves",
   // not actions: the mentor card's step markers for probes and styles
   "step", "step-id",
   // settings' volume slider (an input, handled on input/change)
@@ -430,7 +430,31 @@ describe("panel content", () => {
     expect(c).toMatch(/mice/);
   });
 
-  it("the report shows what happy sheep added, mice, and a wolf seen off by a dog", () => {
+  it("a native bird's card: here (hearts, kai, its gift, a leaving warning) or not yet (its checklist); the board lists birds", () => {
+    const s = structuredClone(fx("act3").state) as GameState;
+    const away = renderPanel(s, view({ panel: "animal", sheepId: "kiwi" }));
+    expect(away).toContain('data-bird="kiwi"');
+    expect(away).toContain('data-here="0"');
+    expect(away).toMatch(/data-bird-needs="kiwi"/);
+    expect(away).toMatch(/trapping line/);
+    s.birds = { tui: { here: true, low: 0 } };
+    s.care = { ...(s.care ?? {}), tui: { level: 5, greeted: -1, treated: -1, cared: s.season } };
+    const tui = renderPanel(s, view({ panel: "animal", sheepId: "tui" }));
+    expect(tui).toContain('data-here="1"');
+    expect(tui).toContain('data-treat="tui"');
+    expect(tui).toMatch(/Bring kai · 1/);
+    expect(tui).toMatch(/data-bird-leaves="2"/);
+    expect(tui).toMatch(/Not yet: it needs to trust you more/);
+    expect(tui).not.toMatch(/brush/i);
+    checkCommon(tui, s, "animal/tui");
+    s.birds.ruru = { here: true, low: 0 };
+    expect(renderPanel(s, view({ panel: "animal", sheepId: "ruru" }))).not.toContain("data-treat"); // a hello is all it wants
+    const board = renderPanel(s, view({ panel: "board" }));
+    expect(board).toContain('data-sheep-id="tui"');
+    expect(board).toMatch(/The kākā\?/); // chapter come, bird not yet: a "?" chip
+  });
+
+    it("the report shows what happy sheep added, mice, and a wolf seen off by a dog", () => {
     const s = structuredClone(fx("act3").state) as GameState;
     const r = { ...fx("act3").report! };
     r.fondBonus = 7;
