@@ -86,7 +86,9 @@ export function forecastUpgrade(state: GameState, id: UpgradeId): UpgradeForecas
   const ev = state.pendingEvent;
   switch (id) {
     case "paddock":
-    case "meadow": {
+    case "meadow":
+    case "hill":
+    case "high": {
       const now = state.flockCap;
       return { text: `Your fields would hold ${now + d.cap} sheep instead of ${now}. More ewes can lamb each season — but every sheep eats ${feedPerHead(state.season)} coins of feed a season.` };
     }

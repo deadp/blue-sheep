@@ -49,7 +49,7 @@ const PADDOCK_ROOM = 10;
 const FLATS_ROOM = 8;
 /** Which farm improvement opens which land (DESIGN-v3 §9): mending the far paddock's fence opens the creek flats,
  *  renting the long meadow builds the bridge to the far bank. */
-const LAND_UPGRADE: Partial<Record<AreaId, UpgradeId>> = { flats: "paddock", farbank: "meadow" };
+const LAND_UPGRADE: Partial<Record<AreaId, UpgradeId>> = { flats: "paddock", farbank: "meadow", terraces: "hill" };
 /** Milliseconds of press-and-hold on a dog's or the cat's picture that make one pat (the same as a sheep's brushing). */
 const PAT_HOLD_MS = 1200;
 
@@ -434,7 +434,7 @@ export class App {
     try { return localStorage.getItem(MOVE_KEY) === "pan" ? "pan" : "walk"; } catch { return "walk"; }
   }
 
-  /** The land for the world: home, the creek flats and far bank (opened by improvements), the rest later. */
+  /** The land for the world: home, the creek flats, far bank and terraces (opened by improvements), the rest later. */
   private landInfo(): LandInfo[] {
     const s = this.state;
     const lock = (id: AreaId, open: boolean): LandInfo => {
@@ -450,7 +450,7 @@ export class App {
       lock("flats", this.paddock2Open()),
       lock("farbank", hasUpgrade(s, "meadow")),
       { id: "rushy", state: "later" },
-      { id: "terraces", state: "later" },
+      lock("terraces", hasUpgrade(s, "hill")),
     ];
   }
 
@@ -554,6 +554,8 @@ export class App {
       upgrades: [...(s.upgrades ?? [])],
       pets: ownedPets(s).map((p) => ({ id: p, name: PET_NAME[p], fondness: fondnessOf(s, p) })),
       land: this.landInfo(),
+      // The bush edge grows with the chapters until Phase 9's plantings take it over: I with the woolshed, II with True blue.
+      bushLevel: s.act >= 3 ? 2 : s.act >= 2 ? 1 : 0,
     };
   }
 

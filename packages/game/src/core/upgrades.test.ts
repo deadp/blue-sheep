@@ -45,7 +45,26 @@ describe("farm improvements", () => {
     expect(upgradeBlocked(g, "meadow")).toBeNull();
   });
 
-  it("old saves without upgrades load with none", () => {
+  it("the terraces (hill) open from chapter index 4 after the long meadow, the high country from 5 after them; +6 and +8 sheep", () => {
+    const g = newGame(203);
+    g.money = 5000;
+    enterAct(g, 3, undefined, { grant: true });
+    buyUpgrade(g, "paddock"); buyUpgrade(g, "meadow");
+    expect(upgradeBlocked(g, "hill")).toMatch(/Chapter 5/);
+    enterAct(g, 4, undefined, { grant: true });
+    expect(upgradeBlocked(g, "high")).toMatch(/Chapter 6/);
+    const cap = g.flockCap;
+    buyUpgrade(g, "hill");
+    expect(g.flockCap).toBe(cap + 6);
+    enterAct(g, 5, undefined, { grant: true });
+    const cap2 = g.flockCap;
+    buyUpgrade(g, "high");
+    expect(g.flockCap).toBe(cap2 + 8);
+    // every land improvement on top of the largest chapter cap: 24 + 4 + 6 + 6 + 8
+    expect(g.flockCap).toBe(48);
+  });
+
+    it("old saves without upgrades load with none", () => {
     const g = newGame(202);
     const raw = JSON.parse(serialize(g)) as Record<string, unknown>;
     delete raw["upgrades"];
