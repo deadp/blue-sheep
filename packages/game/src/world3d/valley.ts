@@ -3,7 +3,7 @@
 // (up the screen); world x = u, world z = -v, y up. The farm floor (home paddock, yards, road, the flats,
 // the far bank) is flat at y = 0 so sheep, dogs and the farmer all stand on 0; only the banks, the creek
 // bed and the slopes beyond rise and fall.
-import type { AreaId, Hotspot } from "./types.js";
+import type { AreaId, Hotspot, Zone } from "./types.js";
 export type { AreaId };
 
 export type UV = [number, number];
@@ -275,4 +275,26 @@ export const HOTSPOT_LABEL: Record<Hotspot, string> = {
   vet: "Vet's hut",
   fairground: "Showground",
   mailbox: "Mailbox",
+};
+
+/** Zones sheep stand in (world rectangles; pure data, tested in valley.test.ts). */
+export const ZONES: Record<Zone, Rect> = {
+  paddock: toRect(AREAS.home.rect, 0.9),
+  paddock2: toRect(AREAS.flats.rect, 0.9),
+  meadow: toRect(AREAS.farbank.rect, 0.9),
+  barn: { x0: -41.2, x1: -31.8, z0: -4.3, z1: 1.6 },
+  market: { x0: -21.6, x1: -16.4, z0: 10.9, z1: 14.2 },
+  visitor: { x0: 18.2, x1: 21, z0: -4, z1: 1 },
+};
+
+type V3 = readonly [number, number, number];
+export interface HotspotDef { anchor: V3; pickSize: V3; pickPos: V3 }
+const at = (u: number, v: number, y = 0): V3 => [u, y, -v];
+export const HOTSPOT_DEF: Record<Hotspot, HotspotDef> = {
+  house: { anchor: at(-55, 1, 8.4), pickSize: [10.5, 7, 8.5], pickPos: at(-55, 0.5, 3.4) },
+  shed: { anchor: at(4, 1.5, 8.2), pickSize: [17, 6.8, 10], pickPos: at(4.8, -0.6, 3.2) },
+  market: { anchor: at(-13, -12.5, 4.2), pickSize: [5, 4.4, 3.6], pickPos: at(-13, -12.4, 2) },
+  vet: { anchor: at(17, -12.2, 5), pickSize: [5, 5, 4.4], pickPos: at(17, -12.2, 2.3) },
+  fairground: { anchor: at(36, -24.5, 4.4), pickSize: [12, 3.6, 11], pickPos: at(36, -24.5, 1.4) },
+  mailbox: { anchor: at(-4.5, -14.3, 2.8), pickSize: [1.8, 2.8, 1.8], pickPos: at(-4.5, -14.3, 1.2) },
 };

@@ -291,6 +291,8 @@ export class App {
   }
 
   private chimeTimers: ReturnType<typeof setTimeout>[] = [];
+  /** Probe only: stand-in sheep added to the world snapshot (`__game.debug.crowd`). */
+  private debugCrowd = 0;
 
   /** Stop any chimes still waiting to play (the Skip button, or a new report). */
   private clearChimes(): void {
@@ -526,6 +528,14 @@ export class App {
         else { zone = "paddock2"; inFlats++; }
       } else { zone = "paddock"; inPaddock++; }
       out.push(this.worldSheep(x, zone, marker(x)));
+    }
+    // Probe only (`__game.debug.crowd(n)`): n stand-in sheep (copies of the flock's) placed by the same paddock rule, for the perf budget.
+    const flockOut = out.filter((w) => w.zone !== "barn");
+    for (let k = 0; k < this.debugCrowd && flockOut.length; k++) {
+      let zone: Zone;
+      if (p2 && inPaddock >= PADDOCK_ROOM) { if (meadow && inFlats >= FLATS_ROOM) zone = "meadow"; else { zone = "paddock2"; inFlats++; } }
+      else { zone = "paddock"; inPaddock++; }
+      out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone, marker: null });
     }
     for (const id of s.market) {
       const x = s.sheep[id];
@@ -1266,6 +1276,12 @@ export class App {
         voiceOf: (id: string) => this.voiceOf(id),
         /** Where a dog or the cat is on screen (client px), or null. */
         petPoint: (id: string) => this.world.screenPoint(id),
+        /** Where a sheep, pet or hotspot (`house`, `shed`, `market`, `vet`, `fairground`, `mailbox`) is on screen, and whether it is in view. */
+        screenPoint: (id: string) => this.world.screenPoint(id),
+        /** Glide the camera to a sheep, pet or hotspot, as a click on its signpost or card does. */
+        focus: (id: string) => { this.world.focus(id); },
+        /** Add n stand-in sheep to what the world draws (copies of the flock's, by the paddock rule; 0 removes them): the perf budget's crowd. */
+        crowd: (n: number) => { this.debugCrowd = Math.max(0, Math.floor(n)); this.world.setSnapshot(this.snapshot()); },
         /** An animal's fondness 0–100 (sheep id or PetId). */
         fondness: (id: string) => fondnessOf(this.state, id),
         /** Render a sheep's bleat (or any made-up voice) offline (no speakers or gesture needed): mono samples for probes. */

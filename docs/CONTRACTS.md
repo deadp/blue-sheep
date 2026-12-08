@@ -714,7 +714,10 @@ discovery/concept cards.
   little rising, and sometimes an extra happy bleat) without changing pitch, vowel or length.
   `petVoiceFor(kind, fondness)`: terrier yap-yap(-yap) ~560 Hz, collie woof(-woof) ~340 Hz, Maremma one deep
   WOOF ~175 Hz, cat "mrrp? mew" ~540 Hz; `Voice.species` is "dog" | "cat".
-  Hook extras (not contract): `debug.fondness(id)`, `debug.petPoint(id)`, `forecast.upgrade(id)`.
+  Hook extras (not contract): `debug.fondness(id)`, `debug.petPoint(id)`, `forecast.upgrade(id)`. Phase 8: `debug.screenPoint(id)`
+  (a sheep, pet or hotspot on screen, with `inView`), `debug.focus(id)` (glide the camera there, as a signpost does) and
+  `debug.crowd(n)` (n stand-in sheep added to the snapshot by the paddock rule, ids `crowd<k>`; 0 removes them; the perf crowd).
+  Hotspot ids `shed` and `fairground` are the woolshed and the showground (DESIGN-v3 names; the ids stay).
 - Voices (`src/audio/`): `voiceFor({id, sex, adult, ageSeasons, size, personality})` is pure and stable per
   sheep (lamb > ewe > ram in pitch, bigger = a little lower, per-id variation; shy soft/breathy/falling
   "meh", calm steady "baaa", curious rising and often double, bold loud/rough/long, sometimes "BAA-A-A").
