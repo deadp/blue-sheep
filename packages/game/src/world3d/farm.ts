@@ -88,6 +88,8 @@ export interface FarmBuild {
     spring: THREE.Object3D; summer: THREE.Object3D; flowers: THREE.Object3D; clover: THREE.Object3D; autumn: THREE.Object3D; snow: THREE.Object3D;
     bunting: THREE.Object3D; visitor: THREE.Object3D; snugBarn: THREE.Object3D; shearing: THREE.Object3D;
     bridge: THREE.Object3D; bridgeStumps: THREE.Object3D;
+    /** Bush edge I and II (Phase 8, `WorldSnapshot.bushLevel`): young natives planted just outside the old edge. */
+    bushI: THREE.Object3D; bushII: THREE.Object3D;
   };
   lands: Record<AreaId, Land>;
   /** The meadow grass tufts (hidden under winter snow). */
@@ -471,6 +473,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   const THIN = opts.lite ? 1e5 : TILE * 3;
   const st = new GeoBatch(0, rng); // buildings, fences, trunks
   const fo = new GeoBatch(0, rng); // foliage (smooth)
+  const bushIB = new GeoBatch(0, rng), bushIIB = new GeoBatch(0, rng); // bush edge I and II (toggle layers)
   const flat = new GeoBatch(0, rng); // decals that don't cast
   const shade = new GeoBatch(0, rng); // contact shadows (multiplied; all year)
   const wear = new GeoBatch(0, rng); // wheel ruts, sheep tracks, wet mud (multiplied; hidden under snow)
@@ -1073,6 +1076,24 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
       else if (r < 0.88) { const b = new GeoBatch(0, rng), sp = new GeoBatch(0, rng); kowhai(b, b, rng, 0, 0, 1.3, sp, 6); rot(fo, b.build(), pu, pv, 0, 1, y); rot(spring, sp.build(), pu, pv, 0, 1, y); }
       else { const b = new GeoBatch(0, rng); cabbage(b, b, rng, 0, 0, 1.3); rot(fo, b.build(), pu, pv, 0, 1, y); }
     }
+    // Bush edge I and II: young plantings in two bands just outside the edge (own random stream, so the rest of the farm is
+    // drawn exactly as before); `bushLevel` shows them.
+    {
+      const prng = mulberry32(4711);
+      const pstep = opts.lite ? 3.8 : 3;
+      for (let u = -70; u < 125; u += pstep) for (let v = -24; v < 58; v += pstep) {
+        const pu = u + (prng() - 0.5) * pstep * 0.8, pv = v + (prng() - 0.5) * pstep * 0.8, r = prng(), sz = prng();
+        const sc = bushScore(pu, pv);
+        const band = sc > BUSH_AT ? 0 : sc > BUSH_AT - 0.14 ? 1 : sc > BUSH_AT - 0.28 ? 2 : 0;
+        if (!band) continue;
+        if (Math.abs(pv - creekV(pu)) < 2.8 || Math.abs(pv - roadV(pu)) < 3) continue;
+        if (AREA_IDS.some((id) => softRect(pu, pv, AREAS[id].rect, 0.5) > 0.01)) continue;
+        const y = Math.max(0, height(pu, pv)), into = band === 1 ? bushIB : bushIIB;
+        if (r < 0.6) bushClump(into, prng, pu, pv, 0.75 + sz * 0.35, y, 0);
+        else if (r < 0.85) { const b = new GeoBatch(0, prng); cabbage(b, b, prng, 0, 0, 0.9 + sz * 0.3); rot(into, b.build(), pu, pv, 0, 1, y); }
+        else { const b = new GeoBatch(0, prng), sp = new GeoBatch(0, prng); kowhai(b, b, prng, 0, 0, 0.9, sp, 4); rot(into, b.build(), pu, pv, 0, 1, y); }
+      }
+    }
     const tb = new GeoBatch(0, rng);
     for (let i = 0; i < (opts.lite ? 260 : 520); i++) {
       const u = -80 + rng() * 200, v = 20 + rng() * 45;
@@ -1220,6 +1241,8 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   mk(flat, plainMat, false, true);
   tiled(st, propMat, true, true, false, group, TILE, "props");
   tiled(fo, foliageMat, true, true, true, group, TILE, "foliage");
+  const bushIL = layer("bushI"); tiled(bushIB, foliageMat, true, true, true, bushIL, TILE * 2, "foliage");
+  const bushIIL = layer("bushII"); tiled(bushIIB, foliageMat, true, true, true, bushIIL, TILE * 2, "foliage");
   tiled(shade, shadeMat, false, false, false, group, THIN, "shade");
   // the wear layer (ruts, tracks, wet mud) — hidden in winter, when snow covers it (FarmBuild.layers.clover)
   const cloverL = layer("wear");
@@ -1270,7 +1293,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     group, terrainAttr: terrainAttr!, windowMat, smoke, smokeAt, perches,
     dense: { layer: denseL, grass: denseGrass },
     mats: { terrain: terrainMat, props: propMat, foliage: foliageMat, grass: grassMat, water: waterMat },
-    layers: { spring: springL, summer: summerL, flowers: flowersL, clover: cloverL, autumn: autumnL, snow: snowL, bunting: buntL, visitor: visitorL, snugBarn: snugL, shearing: shearL, bridge: bridgeL, bridgeStumps: stumpsL },
+    layers: { spring: springL, summer: summerL, flowers: flowersL, clover: cloverL, autumn: autumnL, snow: snowL, bunting: buntL, visitor: visitorL, snugBarn: snugL, shearing: shearL, bridge: bridgeL, bridgeStumps: stumpsL, bushI: bushIL, bushII: bushIIL },
     lands, grass: grassTiles, hotspotMeshes, hotspotPicks,
     dispose() { for (const d of disposables) d.dispose(); },
   };

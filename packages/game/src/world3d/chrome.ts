@@ -36,6 +36,7 @@ const SIGNS: { id: string; name: string; ic: IconName; area?: AreaId; spot?: Hot
   { id: "terraces", name: "The terraces", ic: "fence", area: "terraces" },
   { id: "high", name: "High country", ic: "leaf", area: "high" },
   { id: "road", name: "The road", ic: "store", spot: "market" },
+  { id: "show", name: "Showground", ic: "rosette", spot: "fairground" },
 ];
 
 /** Minimap window over the valley (farm u, v). */

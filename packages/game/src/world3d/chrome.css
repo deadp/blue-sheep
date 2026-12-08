@@ -56,7 +56,7 @@ body:not([data-panel=""]) .w3d-hint, body.tut-on .w3d-hint { display: none; }
 @keyframes w3d-pp { from { transform: scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* pan mode: signposts (top centre) and the felt minimap (bottom left, above the hint) */
-.w3d-signs { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); display: flex; gap: 8px; }
+.w3d-signs { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 420px); }
 .w3d-sign, .w3d-signs .sign { min-height: 38px; padding: 6px 13px 6px 9px; gap: 6px; font: 800 13px/1 var(--f-ui); }
 .w3d-signs .sign .ic { width: 20px; height: 20px; }
 .w3d-signs .sign small { display: inline-flex; align-items: center; font: 800 11.5px/1 var(--f-ui); color: var(--bad); }

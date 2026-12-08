@@ -6,7 +6,9 @@
 //    draw calls at play zoom, and at most +20 % median frame against this baseline).
 //  - the new land: with the meadow, terraces and high country bought (cap 48), a full farm grazes every open zone, each sheep
 //    inside its zone (`debug.world().zones`), and the signposts glide to the terraces and the high country.
-// Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png, land-high.png, land-terraces.png.
+//  - pan mode's Showground signpost pans from the homestead to the showground (the Phase 8 demo);
+//  - the bush edge level follows the chapters: 0 before index 2, 1 at index 2, 2 from index 3.
+// Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png, land-high.png, land-terraces.png, pan-showground.png, bush-edge-II.png.
 import fs from "node:fs";
 import path from "node:path";
 import { isMain, runSteps } from "./lib/harness.mjs";
@@ -115,8 +117,35 @@ export const hotspots = {
     ctx.artifact(await h.screenshot("land-terraces"));
     const hp = await W(h);
     ctx.note(`full farm, pan view of the terraces: ${hp.calls} draw calls, ${hp.triangles} tris`);
+    // the pan from the homestead to the showground (the Phase 8 demo), by signposts
+    await h.page.locator('.w3d-signs .sign[data-sign="home"]').click();
+    await h.page.waitForTimeout(1200);
+    const c0 = (await W(h)).camera;
+    await h.page.locator('.w3d-signs .sign[data-sign="show"]').click();
+    await h.page.waitForTimeout(1500);
+    await h.settle();
+    const c1 = (await W(h)).camera, fp = await h.page.evaluate(() => /** @type {any} */ (window).__game.debug.screenPoint("fairground"));
+    if (Math.hypot(c1.x - 36, c1.z - 24.5) > 8 || !fp?.inView || Math.hypot(c1.x - c0.x, c1.z - c0.z) < 40) throw new ProbeError(`the Showground signpost should pan from the homestead to the showground: ${JSON.stringify({ c0, c1, fp })}`);
+    ctx.artifact(await h.screenshot("pan-showground"));
+    ctx.note(`pan demo: camera (${c0.x}, ${c0.z}) at the home paddock to (${c1.x}, ${c1.z}) at the showground`);
     h.assertNoErrors("in the hotspots probe (new land)");
     await h.close();
+
+    // ---- the bush edge grows with the chapters (until Phase 9's plantings): none before the woolshed, I with it, II from True blue
+    // (the fixture plays a few seasons, so read the chapter it reached)
+    const seen = new Set();
+    for (const act of [0, 2, 3]) {
+      const b = await ctx.newPage();
+      await b.boot(`?seed=7&fresh=1&nomotion=1&act=${act}&detail=full`);
+      const at = (await b.state()).act, want = at >= 3 ? 2 : at >= 2 ? 1 : 0;
+      const lvl = (await W(b)).bushLevel;
+      if (lvl !== want) throw new ProbeError(`at chapter index ${at} the bush edge should be level ${want}, is ${lvl}`);
+      seen.add(lvl);
+      if (act === 3) { await b.act({ type: "close" }); await b.page.evaluate(() => /** @type {any} */ (window).__game.debug.camera(40, 2, 22)); await b.settle(); ctx.artifact(await b.screenshot("bush-edge-II")); }
+      await b.close();
+    }
+    if (seen.size < 3) throw new ProbeError(`the fixtures should show all three bush levels, saw ${[...seen]}`);
+    ctx.note("bush edge: level 0, 1, 2 at chapter index 0-1, 2, 3+");
   },
 };
 
