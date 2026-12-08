@@ -199,3 +199,27 @@ describe("the tūī (Phase 9)", () => {
   });
 });
 
+describe("the kākā (Phase 9)", () => {
+  it("with some trust it tips the known item kind with the keenest meter; that kind sells for KAKA_TIP more this season only", async () => {
+    const { KAKA_TIP, kakaTip, giveItem, sellItem, itemValue, patternsOf } = await import("./index.js");
+    const g = farm(3, ["bushI", "bushII"]);
+    g.patterns = [...new Set([...(g.patterns ?? []), "socks"])];
+    seasonBirds(g, g.season);
+    expect(kakaTip(g)).toBeNull(); // 15: too wary
+    g.care!["kaka"]!.level = 80;
+    const tip = kakaTip(g)!;
+    expect(patternsOf(g)).toContain(tip);
+    const a = giveItem(g, tip, 60), b = structuredClone(a);
+    const tipped = itemValue(g, a);
+    g.kakaTip = null;
+    const plain = itemValue(g, b);
+    expect(tipped).toBe(Math.round(plain * KAKA_TIP));
+    g.kakaTip = { kind: tip, season: g.season - 1 }; // last season's tip: no longer
+    expect(itemValue(g, a)).toBe(plain);
+    g.kakaTip = { kind: tip, season: g.season };
+    const coins = g.money;
+    expect(sellItem(g, a.id)).toBe(tipped);
+    expect(g.money - coins).toBe(tipped);
+  });
+});
+

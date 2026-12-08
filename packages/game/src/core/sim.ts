@@ -9,6 +9,8 @@ import { cheapestSheep, removeFromFlock, sheepValue } from "./economy.js";
 import { fondWoolMultiplier, fondnessOf, petFeed, seasonCare, welcomeLamb } from "./care.js";
 import { seasonBirds } from "./birds.js";
 import { flystruckAtShearing, rollFlystrike } from "./fly.js";
+import { kakaTip } from "./birdpowers.js";
+import { itemName } from "./craft.js";
 import { announceEvent, applyEvent } from "./events.js";
 import { refillDemand } from "./demand.js";
 import { lotPrice, sellStoreForCash, shearFlock, storeOf } from "./woolstore.js";
@@ -183,6 +185,9 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   // 6. Ageing. The wool meters refill toward next season's targets.
   refillDemand(state, t + 1);
   state.season = t + 1;
+  // The kākā (Phase 9) brings its tip for the season that begins.
+  report.kakaTip = kakaTip(state);
+  if (report.kakaTip) say(`The kākā is back from the village: ${itemName(report.kakaTip).toLowerCase()} will sell for a little more this season.`);
   report.season = state.season;
   for (const s of flockSheep(state)) {
     if (ageOf(s, state.season) >= MAX_AGE) {

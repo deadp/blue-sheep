@@ -14,7 +14,7 @@
  * - Birds as station workers (Phase 9) plug in at `benchBonus`: extra capacity per bench, 0 for now.
  */
 import type { Rng } from "@blue-sheep/genetics";
-import {
+import { KAKA_TIP,
   BENCH_CAP, BENCH_SIGMA, BENCH_UPGRADES, GIFT_FLEECE, HANDS_AT, HANDS_TRIM, MAX_JOBS, RECIPES, RIBBON_PRICE, SIGNATURE_ACT, SIGNATURE_BAND_KG,
   SIGNATURE_COLOURS, SIGNATURE_MIN_I, STOCK_KG, WASH_YIELD,
   type BenchName, type Recipe,
@@ -154,7 +154,9 @@ export function itemPrice(kind: string, q: number, d: number, ribbon = false): {
   return { coins: Math.max(1, Math.round(r.base * (0.5 + q / 100) * run.mult * (ribbon ? RIBBON_PRICE : 1))), after: run.after, mult: run.mult };
 }
 /** What one finished item fetches now (its ribbon counted). */
-export const itemValue = (state: GameState, it: Item): number => itemPrice(it.kind, it.q, demandLevel(state, itemKey(it.kind)), !!it.ribbon).coins;
+export const itemValue = (state: GameState, it: Item): number => Math.round(itemPrice(it.kind, it.q, demandLevel(state, itemKey(it.kind)), !!it.ribbon).coins * kakaTipMult(state, it.kind));
+/** The kākā's tip (Phase 9): the tipped kind sells for KAKA_TIP more this season. */
+export const kakaTipMult = (state: GameState, kind: string): number => (state.kakaTip?.kind === kind && state.kakaTip.season === state.season ? KAKA_TIP : 1);
 
 // ---- Patterns -----------------------------------------------------------------------------------------------------
 
@@ -443,14 +445,15 @@ export function sellItem(state: GameState, id: number): number {
   if (!it) throw new Error("That isn't in the shed.");
   const key = itemKey(it.kind);
   const p = itemPrice(it.kind, it.q, demandLevel(state, key), !!it.ribbon);
+  const coins = Math.round(p.coins * kakaTipMult(state, it.kind));
   state.items = itemsOf(state).filter((x) => x.id !== id);
   if (state.fair.item === id) state.fair.item = null;
   lowerDemand(state, key, recipeOf(it.kind)!.step);
-  state.money += p.coins;
-  state.stats.coinsEarned += p.coins;
+  state.money += coins;
+  state.stats.coinsEarned += coins;
   if (!state.stats.itemTypesSold.includes(it.kind)) state.stats.itemTypesSold.push(it.kind);
-  addLog(state, `Sold ${itemName(it.kind).toLowerCase()} for ${p.coins} coins.`);
-  return p.coins;
+  addLog(state, `Sold ${itemName(it.kind).toLowerCase()} for ${coins} coins.`);
+  return coins;
 }
 
 /** Sell every item of a kind, best first. */
@@ -467,7 +470,7 @@ export function forecastItemSale(state: GameState, kind: string, n?: number): It
   const all = itemsOf(state).filter((i) => i.kind === kind).sort((a, b) => b.q - a.q || a.id - b.id).slice(0, n ?? 999);
   const before = demandLevel(state, itemKey(kind));
   let d = before, coins = 0;
-  for (const it of all) { const p = itemPrice(kind, it.q, d, !!it.ribbon); coins += p.coins; d = p.after; }
+  for (const it of all) { const p = itemPrice(kind, it.q, d, !!it.ribbon); coins += Math.round(p.coins * kakaTipMult(state, kind)); d = p.after; }
   return { coins, before, after: d, n: all.length };
 }
 

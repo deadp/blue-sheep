@@ -418,6 +418,8 @@ export interface GameState {
   mice?: number | null;
   /** Flystrike (Phase 9): the sheep struck this summer, whose fleece is spoiled at the autumn shearing (absent/null: none). */
   flystruck?: { sheep: string; season: number } | null;
+  /** The kākā's tip for a season (Phase 9): that item kind sells for KAKA_TIP more then (absent/null: none). */
+  kakaTip?: { kind: string; season: number } | null;
   /** The wool store: fleece lots from shearing, waiting to be sold (core/woolstore.ts). Absent: empty. */
   store?: FleeceLot[];
   /** Sell each clip to the wool buyer at shearing (default true; core/woolstore.ts). */
@@ -689,4 +691,6 @@ export interface SeasonReport {
   birdNews?: { id: BirdId; kind: "arrived" | "left" | "back"; text: string }[];
   /** Flystrike struck this sheep this summer (Phase 9); its fleece is spoiled at the autumn shearing. */
   flystrike?: string | null;
+  /** The kākā's tip for the season that begins (Phase 9). */
+  kakaTip?: string | null;
 }

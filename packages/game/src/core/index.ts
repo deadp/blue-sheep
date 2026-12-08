@@ -31,7 +31,7 @@ export {
   type BirdCondition,
 } from "./birds.js";
 export { flyChance, forecastFly, rollFlystrike, flystruckAtShearing } from "./fly.js";
-export { forecastRuru, birdForecastText } from "./birdpowers.js";
+export { forecastRuru, forecastTui, forecastKaka, kakaTip, birdForecastText } from "./birdpowers.js";
 export { paddocks, paddockMates, landZoneFor, flatsOpen, type PaddockId } from "./paddocks.js";
 export { hasCat, catCatch, miceCost, miceNow, miceComingText, MICE_ANNOUNCE } from "./mice.js";
 export {
@@ -96,7 +96,7 @@ export { isShearingSeason, clipKg, storeCap, storeOf, autoSellOn, boomColourNow,
 export {
   recipeOf, itemName, craftOn, jobsOf, itemsOf, fibreOf, patternsOf, patternList, patternHint, benchTier, benchCapacity, benchOwned,
   benchBonus, handsLevel, handsWord, sigmaAt, routeFor, jobKg, stageUnits, sourceOf, allSources, qualityFactors, qualityBase, evenFactor,
-  starsOf, starsWord, qualityWord, itemPrice, itemValue, pQualityAtLeast, bredColours, bandSource, forecastJob, projectFinish, queueJob, cancelJob, sellItem, sellItems, forecastItemSale,
+  starsOf, starsWord, qualityWord, itemPrice, itemValue, kakaTipMult, pQualityAtLeast, bredColours, bandSource, forecastJob, projectFinish, queueJob, cancelJob, sellItem, sellItems, forecastItemSale,
   craftSeason, updatePatterns, onCraftArrives, giftFleece, giveItem, STOCK_KINDS,
   type JobForecast, type JobPlan, type Source, type PatternState, type ItemSaleForecast, type QFactors,
 } from "./craft.js";

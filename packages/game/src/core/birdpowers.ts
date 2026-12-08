@@ -8,6 +8,8 @@ import { catCatch, hasCat } from "./mice.js";
 import { predatorRisk } from "./events.js";
 import { chanceWords } from "./upgrades.js";
 import { paddocks } from "./paddocks.js";
+import { itemName, patternsOf, recipeOf } from "./craft.js";
+import { demandLevel, demandTarget, itemKey } from "./demand.js";
 import { TUI_SONG } from "./config.js";
 import { numberWord } from "./words.js";
 import type { BirdId, GameState } from "./types.js";
@@ -35,6 +37,31 @@ export function forecastTui(state: GameState): string {
   return `Greet a sheep this season and the tūī's song warms each of its paddock-mates a little (${gain === 1 ? "a touch" : `${numberWord(gain)} points`} each; ${numberWord(Math.max(0, home - 1))} in the home paddock).`;
 }
 
+/**
+ * The kākā's tip for the season that begins (the season turn calls it after the meters refill): of the item kinds the farm knows,
+ * the one whose meter stands highest; that kind sells for KAKA_TIP more all season. Needs the kākā at some power.
+ */
+export function kakaTip(state: GameState): string | null {
+  if (birdPower(state, "kaka") <= 0) { state.kakaTip = null; return null; }
+  const kinds = patternsOf(state).filter((k) => recipeOf(k));
+  if (!kinds.length) { state.kakaTip = null; return null; }
+  const best = [...kinds].sort((a, b) => demandLevel(state, itemKey(b)) - demandLevel(state, itemKey(a)) || a.localeCompare(b))[0]!;
+  state.kakaTip = { kind: best, season: state.season };
+  return best;
+}
+
+/** The kākā's forecast: next season's meters, with a band that narrows as it trusts you, and this season's tip. */
+export function forecastKaka(state: GameState): string {
+  const p = birdPower(state, "kaka");
+  const tip = state.kakaTip?.season === state.season ? state.kakaTip.kind : null;
+  if (p <= 0) return "Once it trusts you, the kākā will bring news from the village: which item sells best next season.";
+  const next = state.season + 1, band = 0.3 * (1 - p);
+  const kinds = patternsOf(state).filter((k) => recipeOf(k));
+  const rows = kinds.map((k) => ({ k, d: demandTarget(itemKey(k), next) })).sort((a, b) => b.d - a.d).slice(0, 2);
+  const keen = rows.length ? ` Next season the village wants ${rows.map((r) => itemName(r.k).toLowerCase()).join(" and ")} most${band > 0.05 ? " (as far as it can tell)" : ""}.` : "";
+  return `${tip ? `Its tip this season: ${itemName(tip).toLowerCase()} sells for a little more.` : "No tip this season."}${keen}`;
+}
+
 /** The card's forecast line for a bird on the farm ("" when it has none yet). */
 export function birdForecastText(state: GameState, id: BirdId): string {
   if (!birdHere(state, id)) return "";
@@ -42,6 +69,7 @@ export function birdForecastText(state: GameState, id: BirdId): string {
     case "piwakawaka": return forecastFly(state).text;
     case "ruru": return forecastRuru(state).text;
     case "tui": return forecastTui(state);
+    case "kaka": return forecastKaka(state);
     default: return "";
   }
 }

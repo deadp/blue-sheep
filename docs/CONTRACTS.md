@@ -1290,4 +1290,8 @@ chapter index in force now (`config.ts`).
 - **The tūī and the paddocks.** `core/paddocks.ts` holds the paddock rule (`paddocks(state)`, `paddockMates`, `landZoneFor`,
   `flatsOpen`; `PADDOCK_ROOM` and the rest in config); the controller draws sheep by it. `greetAnimal` on a sheep calls `tuiSong`:
   once a season (`state.birds.tui.sung`), each paddock-mate gains `TUI_SONG` (4) × the tūī's power. `forecastTui` is its card line.
+- **The kākā.** At the start of each season (`kakaTip`, after the meters refill) a kākā with some power tips the known item kind
+  whose meter stands highest: `state.kakaTip = { kind, season }`, `SeasonReport.kakaTip`; that kind sells for `KAKA_TIP` (×1.1) that
+  season (`kakaTipMult`, in `itemValue`, `sellItem`, `sellItems` and the woolshed's Sell button). `forecastKaka`: the tip and the
+  village's keenest kinds next season.
 

@@ -3,7 +3,7 @@
  * cards with a forecast each (Decide, Forecast, Commit), the finished items, and the item buyer. Words, stars and bars;
  * the quality numbers only with the "numbers" unlock.
  */
-import {
+import { kakaTipMult,
   BENCH_LABEL, BENCH_UPGRADES, RECIPES, STOCK_KINDS, allSources, benchCapacity, benchOwned, benchTier, demandLevel, forecastItemSale,
   forecastJob, forecastUpgrade, handsLevel, handsWord, itemKey, itemName, itemPrice, itemsOf, jobsOf, patternList, recipeOf, seasonLabel,
   starsWord, upgradeBlocked, upgradeDef, hasUpgrade, qualityWord, SIGNATURE_ACT,
@@ -152,7 +152,7 @@ function itemCard(state: GameState, it: Item): string {
     <div class="i-body"><b>${esc(itemName(it.kind))}</b> <span class="meta">${esc(it.word)} wool</span> ${rareTagFor(it.fantasy)}${it.ribbon ? tag(`${["", "1st", "2nd", "3rd"][it.ribbon]} ribbon`, { icon: "rosette", tone: "butter", cls: "ribbon", title: "Won at the A&P show: it sells for a fifth more" }) : ""}${entered ? tag("Entered for the show", { icon: "calendar", tone: "sky" }) : ""}
       <div>${starsHtml(it.stars)} <span class="meta">${esc(qualityWord(it.stars))}${numbersOn(state) ? ` · quality ${it.q}` : ""}</span></div>
       ${it.seen ? `<div class="meta flip">${flipLine(it, it.seen)}</div>` : ""}</div>
-    <div class="i-act">${btn(`Sell · ${p.coins}`, { kind: "secondary", icon: "coin", cls: "small", data: { sellitem: String(it.id) } })}</div>
+    <div class="i-act">${btn(`Sell · ${Math.round(p.coins * kakaTipMult(state, it.kind))}`, { kind: "secondary", icon: "coin", cls: "small", data: { sellitem: String(it.id) }, ...(kakaTipMult(state, it.kind) > 1 ? { title: "The kākā's tip: it sells for a little more this season" } : {}) })}</div>
   </div>`;
 }
 
