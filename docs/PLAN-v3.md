@@ -23,6 +23,28 @@ Already in the repo: `world3d/valley.ts` (areas as typed data) and `ambient.ts` 
 - Q1 (answered 08-12-2026): the pan camera applies to all saves, old and new.
 - Q2 (answered 08-12-2026): the high country is built, empty, in Phase 8; Phase 9 adds the kea.
 
+### Phase 8 build plan (08-12-2026; gap analysis against the world pass f0f1f73 and dressing pass d6f249d)
+
+Built already: heightfield, creek, bridge, road, showground, static bush edge, flats (`paddock`), far bank (`meadow`), pan mode,
+minimap, signposts, `focus()`. Pan is a localStorage setting, so "pan for all saves" needs no migration.
+
+User answers (08-12-2026): two new upgrades, `hill` (the terraces; chapter index 4, 300c, +6, needs `meadow`) and `high` (the high
+country; index 5, 400c, +8, needs `hill`); the flats and far bank keep today's gates; the cap max rises 34 to 48, checked with the
+blind sim in a separate balance commit. Engineering calls: hotspot ids `shed` and `fairground` stay (aliases for woolshed and
+showground in CONTRACTS); the perf budget is at most 150 draw calls at play zoom and at most +20 % median frame against the step-1
+baseline (30 fps in SwiftShader is not reachable: about 360 ms a frame at full detail); 60 fps on a laptop is a human check.
+
+1. Tests and hooks: `ZONES`, `insetRect` and the hotspot pick boxes move into pure `valley.ts`; unit tests (zone rects disjoint and
+   inside their areas, caps fit, no hotspot boxes overlap); `__game.debug.focus(id)` and `debug.crowd(n)`; `probe/hotspots.mjs`
+   (each hotspot in view after focus); perf baseline at 40 sheep.
+2. Core unlocks: `hill` and `high` upgrades, land info for the terraces and the high country, `bushLevel` (0/1/2 by chapter until
+   Phase 9's plantings), CONTRACTS §4 (`zones` = the open ids in `land`, `bushLevel`), core tests.
+3. (perf risk) The terraces and the high country as sheep land: `AreaId "high"`, a shelf in `height()`, zones, walk grid to v~80,
+   `PAN_BOUNDS` from the areas, minimap and signposts. Tile the locked-land meshes first. Measure against step 1.
+4. Bush levels I and II (toggle layers) and a Showground signpost.
+5. Probes: four-season shots, 40-sheep perf, `idle.webm` at 40 sheep with a pan, the homestead-to-showground pan demo; then the
+   balance commit (blind sim with the new caps).
+
 ## Phase 9: Native birds
 
 - Flock size: 6 species (pīwakawaka, tūī, kākā, ruru, kiwi, kea), one care record each, 1 on screen per species, plus 4 to 6 ambient extras.
