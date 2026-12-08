@@ -366,7 +366,7 @@ function manageUpgrades(g: GameState): void {
   if (ev === "fox" && !dogs()) buy("terrier", 20);
   if (ev === "wolf") buy("maremma", 10);
   if (g.act < 2) { for (const id of ["paddock", "barn"] as const) buy(id); return; }
-  for (const id of ["paddock", "collie", "cat", "barn", "maremma", "shearing", "meadow"] as const) buy(id);
+  for (const id of ["paddock", "collie", "cat", "barn", "maremma", "shearing", "meadow"] as const) buy(id); // not the terraces or high country: see BACKLOG (Phase 8 balance)
 }
 
 

@@ -73,7 +73,7 @@ export interface Pairing { ewe: string; ram: string }
 export interface LogEntry { season: number; text: string }
 
 /** Farm improvements (definitions and prices in config.ts). The three dogs and the cat are animals too (PetId). */
-export type UpgradeId = "terrier" | "collie" | "maremma" | "cat" | "barn" | "paddock" | "shearing" | "meadow"
+export type UpgradeId = "terrier" | "collie" | "maremma" | "cat" | "barn" | "paddock" | "shearing" | "meadow" | "hill" | "high"
   | "drumCarder" | "millShare" | "wheel" | "wheel2" | "circle" | "knitHall" | "tableLoom" | "floorLoom" | "feltTable" | "feltSink" | "press";
 
 /** Farm animals that are not sheep: bought as improvements, each with its own fondness. */

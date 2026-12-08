@@ -1,8 +1,8 @@
 // Public world types (CONTRACTS.md §4). Re-exported from ./index.ts.
 
-export type Zone = "paddock" | "paddock2" | "meadow" | "barn" | "market" | "visitor";
+export type Zone = "paddock" | "paddock2" | "meadow" | "hill" | "high" | "barn" | "market" | "visitor";
 /** The farm's land (DESIGN-v3 §9): the home paddock, and land you can open. */
-export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces";
+export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces" | "high";
 /** How the farmer gets about: walking (default) or panning the camera (drag, signposts, minimap). */
 export type MoveMode = "walk" | "pan";
 /** One piece of land as the world shows it. */
@@ -98,6 +98,8 @@ export interface WorldSnapshot {
    * turns from locked to open after the first snapshot plays the reveal (scrub clears, grass greens, fence mends).
    */
   land?: LandInfo[];
+  /** How far the native bush edge has grown (0 bare, 1 bush edge I, 2 bush edge II); absent: 0. */
+  bushLevel?: 0 | 1 | 2;
 }
 
 export type HoverTarget = { kind: "sheep"; id: string } | { kind: "hotspot"; id: Hotspot } | { kind: "pet"; id: PetKind } | null;

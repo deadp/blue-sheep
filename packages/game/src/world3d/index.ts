@@ -377,6 +377,8 @@ export class WorldView {
     L.visitor.visible = !!s.visitorPresent;
     const up = new Set(s.upgrades ?? []);
     L.snugBarn.visible = up.has("barn");
+    L.bushI.visible = (s.bushLevel ?? 0) >= 1;
+    L.bushII.visible = (s.bushLevel ?? 0) >= 2;
     L.shearing.visible = up.has("shearing");
     for (const k of DOG_KINDS) this.dogs[k].show(up.has(k) || (k === "collie" && up.has("dog")), ZONES.paddock);
     this.cat.show(up.has("cat"));
@@ -871,7 +873,7 @@ export class WorldView {
 
   private clampTarget(t: THREE.Vector3): void {
     t.x = clamp(t.x, -64, 88);
-    t.z = clamp(t.z, -42, 32);
+    t.z = clamp(t.z, -76, 32); // north to the high country (v 72)
     t.y = 0;
   }
 
@@ -906,7 +908,8 @@ export class WorldView {
       { id: "flats", state: s.paddock2 ? "open" : "locked" },
       { id: "farbank", state: up.has("meadow") ? "open" : "locked" },
       { id: "rushy", state: "later" },
-      { id: "terraces", state: "later" },
+      { id: "terraces", state: up.has("hill") ? "open" : "later" },
+      { id: "high", state: up.has("high") ? "open" : "later" },
     ];
   }
 
@@ -1385,6 +1388,10 @@ export class WorldView {
     camera: { x: number; z: number; halfW: number; gliding: boolean; held: boolean };
     land: Record<string, string>; reveal: { area: AreaId | null; t: number; done: AreaId[] }; prompt: string; keys: boolean;
     sheepAt: Record<string, { x: number; z: number; zone: Zone }>;
+    /** The zones sheep stand in (world rectangles), for probes. */
+    zones: Record<Zone, Rect>;
+    /** Bush edge levels shown (0, 1, 2). */
+    bushLevel: number;
     /** Sheep showing a rare wool: how each is drawn (material kind, metalness, glow, iridescence, lift off the grass, fleece colour). */
     fantasy: { id: string; wool: string; material: string; metalness: number; emissive: number; iridescence: number; lift: number; hex: string }[];
   } {
@@ -1404,7 +1411,8 @@ export class WorldView {
       camera: { x: +this.target.x.toFixed(2), z: +this.target.z.toFixed(2), halfW: +this.halfW.toFixed(2), gliding: !!this.focusAnim, held: this.camHold },
       land: Object.fromEntries([...this.land.values()].map((l) => [l.id, l.state])),
       reveal: { area: this.reveal?.id ?? null, t: this.reveal?.t ?? 0, done: [...this.revealsDone] },
-      prompt: this.promptTarget ? `${this.promptTarget.kind}:${this.promptTarget.id}` : "", keys: this.keysOn, sheepAt,
+      prompt: this.promptTarget ? `${this.promptTarget.kind}:${this.promptTarget.id}` : "", keys: this.keysOn, sheepAt, zones: ZONES,
+      bushLevel: this.farm.layers.bushII.visible ? 2 : this.farm.layers.bushI.visible ? 1 : 0,
       fantasy: [...this.ents.values()].filter((e) => e.ws.fantasy).map((e) => {
         const m = e.rig.body.material as THREE.MeshStandardMaterial & { iridescence?: number };
         return {

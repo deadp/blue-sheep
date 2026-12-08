@@ -47,9 +47,12 @@ export const VERSION = "1.0.0";
 /** Sheep that fit in the home paddock before the rest move to the creek flats (and the flats before the far bank). */
 const PADDOCK_ROOM = 10;
 const FLATS_ROOM = 8;
+/** Once the terraces are open: the far bank holds this many, the terraces the next HILL_ROOM, the high country the rest. */
+const FARBANK_ROOM = 12;
+const HILL_ROOM = 8;
 /** Which farm improvement opens which land (DESIGN-v3 §9): mending the far paddock's fence opens the creek flats,
  *  renting the long meadow builds the bridge to the far bank. */
-const LAND_UPGRADE: Partial<Record<AreaId, UpgradeId>> = { flats: "paddock", farbank: "meadow" };
+const LAND_UPGRADE: Partial<Record<AreaId, UpgradeId>> = { flats: "paddock", farbank: "meadow", terraces: "hill", high: "high" };
 /** Milliseconds of press-and-hold on a dog's or the cat's picture that make one pat (the same as a sheep's brushing). */
 const PAT_HOLD_MS = 1200;
 
@@ -291,6 +294,8 @@ export class App {
   }
 
   private chimeTimers: ReturnType<typeof setTimeout>[] = [];
+  /** Probe only: stand-in sheep added to the world snapshot (`__game.debug.crowd`). */
+  private debugCrowd = 0;
 
   /** Stop any chimes still waiting to play (the Skip button, or a new report). */
   private clearChimes(): void {
@@ -432,7 +437,7 @@ export class App {
     try { return localStorage.getItem(MOVE_KEY) === "pan" ? "pan" : "walk"; } catch { return "walk"; }
   }
 
-  /** The land for the world: home, the creek flats and far bank (opened by improvements), the rest later. */
+  /** The land for the world: home, the creek flats, far bank and terraces (opened by improvements), the rest later. */
   private landInfo(): LandInfo[] {
     const s = this.state;
     const lock = (id: AreaId, open: boolean): LandInfo => {
@@ -448,7 +453,8 @@ export class App {
       lock("flats", this.paddock2Open()),
       lock("farbank", hasUpgrade(s, "meadow")),
       { id: "rushy", state: "later" },
-      { id: "terraces", state: "later" },
+      lock("terraces", hasUpgrade(s, "hill")),
+      lock("high", hasUpgrade(s, "high")),
     ];
   }
 
@@ -514,18 +520,28 @@ export class App {
       return null;
     };
     const out: WorldSheep[] = [];
-    const meadow = hasUpgrade(s, "meadow");
-    let inPaddock = 0, inFlats = 0;
+    const meadow = hasUpgrade(s, "meadow"), hill = hasUpgrade(s, "hill"), high = hasUpgrade(s, "high");
+    let inPaddock = 0, inFlats = 0, inFarbank = 0, inHill = 0;
+    // Home paddock first, then the flats, the far bank, the terraces and the high country (each only once it is open).
+    const landZone = (): Zone => {
+      if (!p2 || inPaddock < PADDOCK_ROOM) { inPaddock++; return "paddock"; }
+      if (!meadow || inFlats < FLATS_ROOM) { inFlats++; return "paddock2"; }
+      if (!hill || inFarbank < FARBANK_ROOM) { inFarbank++; return "meadow"; }
+      if (!high || inHill < HILL_ROOM) { inHill++; return "hill"; }
+      return "high";
+    };
     for (const id of s.flock) {
       const x = s.sheep[id];
       if (!x) continue;
       let zone: Zone;
       if (x.ill || (winter && !isAdult(x, s.season))) zone = "barn";
-      else if (p2 && inPaddock >= PADDOCK_ROOM) {
-        if (meadow && inFlats >= FLATS_ROOM) zone = "meadow";
-        else { zone = "paddock2"; inFlats++; }
-      } else { zone = "paddock"; inPaddock++; }
+      else zone = landZone();
       out.push(this.worldSheep(x, zone, marker(x)));
+    }
+    // Probe only (`__game.debug.crowd(n)`): n stand-in sheep (copies of the flock's) placed by the same paddock rule, for the perf budget.
+    const flockOut = out.filter((w) => w.zone !== "barn");
+    for (let k = 0; k < this.debugCrowd && flockOut.length; k++) {
+      out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone: landZone(), marker: null });
     }
     for (const id of s.market) {
       const x = s.sheep[id];
@@ -544,6 +560,8 @@ export class App {
       upgrades: [...(s.upgrades ?? [])],
       pets: ownedPets(s).map((p) => ({ id: p, name: PET_NAME[p], fondness: fondnessOf(s, p) })),
       land: this.landInfo(),
+      // The bush edge grows with the chapters until Phase 9's plantings take it over: I with the woolshed, II with True blue.
+      bushLevel: s.act >= 3 ? 2 : s.act >= 2 ? 1 : 0,
     };
   }
 
@@ -1266,6 +1284,12 @@ export class App {
         voiceOf: (id: string) => this.voiceOf(id),
         /** Where a dog or the cat is on screen (client px), or null. */
         petPoint: (id: string) => this.world.screenPoint(id),
+        /** Where a sheep, pet or hotspot (`house`, `shed`, `market`, `vet`, `fairground`, `mailbox`) is on screen, and whether it is in view. */
+        screenPoint: (id: string) => this.world.screenPoint(id),
+        /** Glide the camera to a sheep, pet or hotspot, as a click on its signpost or card does. */
+        focus: (id: string) => { this.world.focus(id); },
+        /** Add n stand-in sheep to what the world draws (copies of the flock's, by the paddock rule; 0 removes them): the perf budget's crowd. */
+        crowd: (n: number) => { this.debugCrowd = Math.max(0, Math.floor(n)); this.world.setSnapshot(this.snapshot()); },
         /** An animal's fondness 0–100 (sheep id or PetId). */
         fondness: (id: string) => fondnessOf(this.state, id),
         /** Render a sheep's bleat (or any made-up voice) offline (no speakers or gesture needed): mono samples for probes. */

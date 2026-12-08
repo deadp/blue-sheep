@@ -161,7 +161,8 @@ Other systems (all pure TS in `packages/game/src/core`, all tested):
   shown with `forecastUpgrade(state, id).text` (what it would change for this
   farm) before the Buy button. `paddock` (+4 flock cap), `barn` (nobody falls
   ill in a hard winter), `shearing` (wool ×1.25; the report shows
-  `SeasonReport.shedBonus`), `meadow` (+6 cap, chapter index 3+, needs `paddock`), and the
+  `SeasonReport.shedBonus`), `meadow` (+6 cap, chapter index 3+, needs `paddock`), `hill` ("Lease the terraces", 300c, +6,
+  index 4+, needs `meadow`), `high` ("Take up the high country", 400c, +8, index 5+, needs `hill`; Phase 8), and the
   animals (`PetId`, shown first as "Dogs and a cat"):
 
   | id | name | price | from (chapter index; the concept's calendar date also applies) | fox | wolf | eats/season |
@@ -344,11 +345,11 @@ Zero imports from `core/`. Pure presentation driven by snapshots. (world3d may i
 `ui/felt/icons.ts` for its own felt chrome; nothing else from `ui/`.)
 
 ```ts
-export type Zone = "paddock" | "paddock2" | "meadow" | "barn" | "market" | "visitor";
-  // paddock = home paddock, paddock2 = creek flats, meadow = the far bank over the bridge
+export type Zone = "paddock" | "paddock2" | "meadow" | "hill" | "high" | "barn" | "market" | "visitor";
+  // paddock = home paddock, paddock2 = creek flats, meadow = the far bank over the bridge, hill = the terraces, high = the high country
 export type Hotspot = "house" | "shed" | "market" | "vet" | "fairground" | "mailbox";
   // homestead (sleep, board), woolshed (notice board), trader's stall, vet's hut, showground, mailbox
-export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces";
+export type AreaId = "home" | "flats" | "rushy" | "farbank" | "terraces" | "high";
 export type MoveMode = "walk" | "pan";
 export interface LandInfo {
   id: AreaId;
@@ -379,9 +380,12 @@ export interface WorldSnapshot {
   paddock2: boolean;          // (legacy) creek flats open; used only when `land` is absent
   visitorPresent: boolean;    // visiting ram's pen (the woolshed yards) flag
   fairToday: boolean;         // bunting on the showground
-  upgrades?: string[];        // "terrier" | "collie" | "maremma" (old "dog" = collie), "cat", "barn", "shearing", "meadow"
+  upgrades?: string[];        // "terrier" | "collie" | "maremma" (old "dog" = collie), "cat", "barn", "shearing", "meadow", "hill", "high"
   pets?: { id: PetKind; name: string; fondness?: number }[];
   land?: LandInfo[];          // the land; a change locked → open after the first snapshot plays the reveal
+                              // (Phase 8: the open ids are the world's zones; flats = paddock, far bank = meadow, terraces = hill)
+  bushLevel?: 0 | 1 | 2;      // the native bush edge: 0 bare, 1 bush edge I (from chapter index 2), 2 bush edge II (from 3);
+                              // by chapter until Phase 9's plantings drive it
 }
 export interface WorldHandlers {
   onSheep(id: string): void;
@@ -434,9 +438,11 @@ the paddock, the gate, a trough and bales arrive (the far bank's bridge is built
 is `running` then `done`. Reduced motion opens land at once.
 
 Mapping to the game (controller): the creek flats open with `paddock2Open()` (the "Open the far paddock"
-improvement, chapter index 3 or a cap of 16, as before); the far bank opens with "Rent the long meadow"; the rushy corner
-and the terraces are "Coming later". Flock caps are unchanged. Sheep fill the home paddock (10), then the flats
-(8), then the far bank; ill sheep and winter lambs go to the barn.
+improvement, chapter index 3 or a cap of 16, as before); the far bank opens with "Rent the long meadow"; the terraces with
+"Lease the terraces" and the high country with "Take up the high country" (Phase 8); the rushy corner is "Coming later". Flock caps are unchanged. Sheep fill the home paddock (10), then the flats
+(8), then the far bank (all the rest, or 12 once the terraces are open), the terraces (the rest, or 8 once the high country is
+open) and the high country; ill sheep and winter lambs go to the barn. The high country is a shelf (`HIGH_SHELF`) above the
+terraces; pan bounds, the walk grid and the minimap reach it, and pan mode has signposts for the terraces and the high country.
 
 **Getting about.** Walk (default): the farmer (gumboots, check shirt, hat, crook; drawn bigger than the
 prototype) with a close camera (half-width 11 world units; wheel 7.5–16) that follows him with a little
@@ -533,7 +539,7 @@ data-findmate="id"        open forecast for sheep
 data-mate="id"            select candidate in forecast
 data-goal="blue|learn|fine|heavy"
 data-plan="ewe:ram"       toggle plan
-data-buy="id" / data-sell="id" / data-selllot="lotId" / data-selltype="woolType|all" / data-autosell="on|off" / data-hire="1" / data-upgrade="paddock|terrier|collie|maremma|cat|barn|shearing|meadow"
+data-buy="id" / data-sell="id" / data-selllot="lotId" / data-selltype="woolType|all" / data-autosell="on|off" / data-hire="1" / data-upgrade="paddock|terrier|collie|maremma|cat|barn|shearing|meadow|hill|high"
 data-treat="id"           give a sheep in the flock, or an owned dog/cat (PetId), a treat (1 coin)
 data-open="animal" data-sheep-id="terrier|collie|maremma|cat"   the animal card
 data-test="sheepId:locus"
@@ -714,7 +720,10 @@ discovery/concept cards.
   little rising, and sometimes an extra happy bleat) without changing pitch, vowel or length.
   `petVoiceFor(kind, fondness)`: terrier yap-yap(-yap) ~560 Hz, collie woof(-woof) ~340 Hz, Maremma one deep
   WOOF ~175 Hz, cat "mrrp? mew" ~540 Hz; `Voice.species` is "dog" | "cat".
-  Hook extras (not contract): `debug.fondness(id)`, `debug.petPoint(id)`, `forecast.upgrade(id)`.
+  Hook extras (not contract): `debug.fondness(id)`, `debug.petPoint(id)`, `forecast.upgrade(id)`. Phase 8: `debug.screenPoint(id)`
+  (a sheep, pet or hotspot on screen, with `inView`), `debug.focus(id)` (glide the camera there, as a signpost does) and
+  `debug.crowd(n)` (n stand-in sheep added to the snapshot by the paddock rule, ids `crowd<k>`; 0 removes them; the perf crowd).
+  Hotspot ids `shed` and `fairground` are the woolshed and the showground (DESIGN-v3 names; the ids stay).
 - Voices (`src/audio/`): `voiceFor({id, sex, adult, ageSeasons, size, personality})` is pure and stable per
   sheep (lamb > ewe > ram in pitch, bigger = a little lower, per-id variation; shy soft/breathy/falling
   "meh", calm steady "baaa", curious rising and often double, bold loud/rough/long, sometimes "BAA-A-A").

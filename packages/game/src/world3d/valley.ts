@@ -3,11 +3,11 @@
 // (up the screen); world x = u, world z = -v, y up. The farm floor (home paddock, yards, road, the flats,
 // the far bank) is flat at y = 0 so sheep, dogs and the farmer all stand on 0; only the banks, the creek
 // bed and the slopes beyond rise and fall.
-import type { AreaId, Hotspot } from "./types.js";
+import type { AreaId, Hotspot, Zone } from "./types.js";
 export type { AreaId };
 
 export type UV = [number, number];
-export const AREA_IDS: readonly AreaId[] = ["home", "flats", "rushy", "farbank", "terraces"];
+export const AREA_IDS: readonly AreaId[] = ["home", "flats", "rushy", "farbank", "terraces", "high"];
 /** [u0, u1, v0, v1] */
 export type URect = [number, number, number, number];
 
@@ -32,7 +32,11 @@ export const AREAS: Record<AreaId, Area> = {
   rushy: { id: "rushy", name: "Rushy corner", rect: [55, 74, -9, 8], how: "drain", gate: { side: "w", at: -5 }, tag: [58, -7.2], stand: [52.8, -7.5], wet: true },
   farbank: { id: "farbank", name: "Far bank", rect: [-26, 10, 23, 33], how: "bridge", gate: { side: "s", at: -2 }, tag: [-2, 17.5], stand: [-2, 11.2] },
   terraces: { id: "terraces", name: "The terraces", rect: [-22, 14, 38, 49], how: "lease", gate: { side: "s", at: -2 }, tag: [-2, 36.5], stand: [-2, 11.2], tussock: true },
+  // Phase 8: the tussock tops above the terraces, a gentle shelf (HIGH_SHELF) on the climb to the snowy tops
+  high: { id: "high", name: "High country", rect: [-24, 16, 58, 72], how: "lease", gate: { side: "s", at: -2 }, tag: [-2, 56.5], stand: [-2, 36], tussock: true },
 };
+/** The high country's shelf height (the slope there climbs from about 7 to 13). */
+export const HIGH_SHELF = 10.5;
 
 export const smoothstep = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -112,6 +116,9 @@ export function height(u: number, v: number): number {
   // gentle terracing on the terraces
   const tr = softRect(u, v, AREAS.terraces.rect, 1.5);
   if (tr > 0) { const f = h / 1.1; h = lerp(h, (Math.floor(f) + smoothstep(0.75, 1, f - Math.floor(f))) * 1.1, tr * 0.8); }
+  // the high country: a shelf of tussock that rolls a little
+  const hs = softRect(u, v, AREAS.high.rect, 3);
+  if (hs > 0) h = lerp(h, HIGH_SHELF + 0.35 * Math.sin(u * 0.19 + 0.4) * Math.sin(v * 0.23 - 0.6), hs);
   const sw = Math.max(1 - smoothstep(0, 3, d), softRect(u, v, AREAS.farbank.rect, 3));
   if (sw > 0) h += swell(u, v) * sw;
   // creek bed
@@ -275,4 +282,28 @@ export const HOTSPOT_LABEL: Record<Hotspot, string> = {
   vet: "Vet's hut",
   fairground: "Showground",
   mailbox: "Mailbox",
+};
+
+/** Zones sheep stand in (world rectangles; pure data, tested in valley.test.ts). */
+export const ZONES: Record<Zone, Rect> = {
+  paddock: toRect(AREAS.home.rect, 0.9),
+  paddock2: toRect(AREAS.flats.rect, 0.9),
+  meadow: toRect(AREAS.farbank.rect, 0.9),
+  hill: toRect(AREAS.terraces.rect, 0.9),
+  high: toRect(AREAS.high.rect, 0.9),
+  barn: { x0: -41.2, x1: -31.8, z0: -4.3, z1: 1.6 },
+  market: { x0: -21.6, x1: -16.4, z0: 10.9, z1: 14.2 },
+  visitor: { x0: 18.2, x1: 21, z0: -4, z1: 1 },
+};
+
+type V3 = readonly [number, number, number];
+export interface HotspotDef { anchor: V3; pickSize: V3; pickPos: V3 }
+const at = (u: number, v: number, y = 0): V3 => [u, y, -v];
+export const HOTSPOT_DEF: Record<Hotspot, HotspotDef> = {
+  house: { anchor: at(-55, 1, 8.4), pickSize: [10.5, 7, 8.5], pickPos: at(-55, 0.5, 3.4) },
+  shed: { anchor: at(4, 1.5, 8.2), pickSize: [17, 6.8, 10], pickPos: at(4.8, -0.6, 3.2) },
+  market: { anchor: at(-13, -12.5, 4.2), pickSize: [5, 4.4, 3.6], pickPos: at(-13, -12.4, 2) },
+  vet: { anchor: at(17, -12.2, 5), pickSize: [5, 5, 4.4], pickPos: at(17, -12.2, 2.3) },
+  fairground: { anchor: at(36, -24.5, 4.4), pickSize: [12, 3.6, 11], pickPos: at(36, -24.5, 1.4) },
+  mailbox: { anchor: at(-4.5, -14.3, 2.8), pickSize: [1.8, 2.8, 1.8], pickPos: at(-4.5, -14.3, 1.2) },
 };
