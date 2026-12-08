@@ -40,7 +40,7 @@ describe("farm improvements", () => {
     g.money = 1000;
     expect(upgradeBlocked(g, "shearing")).toMatch(/Chapter 2/);
     enterAct(g, 3, undefined, { grant: true });
-    expect(upgradeBlocked(g, "meadow")).toMatch(/paddock/);
+    expect(upgradeBlocked(g, "meadow")).toBe("Open the far paddock first.");
     buyUpgrade(g, "paddock");
     expect(upgradeBlocked(g, "meadow")).toBeNull();
   });

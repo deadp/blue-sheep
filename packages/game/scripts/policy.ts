@@ -359,14 +359,14 @@ function manageUpgrades(g: GameState): void {
   const ev = g.pendingEvent?.kind;
   const dogs = () => ["terrier", "collie", "maremma"].filter((d) => hasUpgrade(g, d as UpgradeId)).length;
   if (process.env["NODOGS"]) {
-    for (const id of ["paddock", "barn", "shearing", "meadow"] as const) buy(id);
+    for (const id of ["paddock", "barn", "shearing", "meadow", "hill", "high"] as const) buy(id);
     return;
   }
   // Early on, coins go to breeding and the vet: only a cheap terrier as a stop-gap when a fox is announced.
   if (ev === "fox" && !dogs()) buy("terrier", 20);
   if (ev === "wolf") buy("maremma", 10);
   if (g.act < 2) { for (const id of ["paddock", "barn"] as const) buy(id); return; }
-  for (const id of ["paddock", "collie", "cat", "barn", "maremma", "shearing", "meadow"] as const) buy(id);
+  for (const id of ["paddock", "collie", "cat", "barn", "maremma", "shearing", "meadow", "hill", "high"] as const) buy(id);
 }
 
 

@@ -39,7 +39,8 @@ export function upgradeBlocked(state: GameState, id: UpgradeId): string | null {
   if (hasUpgrade(state, id)) return "You already have this.";
   if (!state.unlocks.includes(d.unlock)) return "Not at the market yet.";
   if (state.act < d.minAct) return `Available from Chapter ${d.minAct + 1}.`;
-  if (d.requires && !hasUpgrade(state, d.requires)) return `Needs ${upgradeDef(d.requires).name.toLowerCase()} first.`;
+  // Land improvements are named as things to do ("Open the far paddock"): "Open the far paddock first." The rest are things.
+  if (d.requires && !hasUpgrade(state, d.requires)) { const r = upgradeDef(d.requires); return r.cap > 0 ? `${r.name} first.` : `Needs ${r.name.toLowerCase()} first.`; }
   if (state.money < d.price) return `Costs ${d.price} coins — you have ${state.money}.`;
   return null;
 }

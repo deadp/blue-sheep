@@ -8,7 +8,7 @@
 //    inside its zone (`debug.world().zones`), and the signposts glide to the terraces and the high country.
 //  - pan mode's Showground signpost pans from the homestead to the showground (the Phase 8 demo);
 //  - the bush edge level follows the chapters: 0 before index 2, 1 at index 2, 2 from index 3.
-// Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png, land-high.png, land-terraces.png, pan-showground.png, bush-edge-II.png.
+// Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png, season-<name>.png (the four seasons), land-high.png, land-terraces.png, pan-showground.png, bush-edge-II.png.
 import fs from "node:fs";
 import path from "node:path";
 import { isMain, runSteps } from "./lib/harness.mjs";
@@ -130,6 +130,24 @@ export const hotspots = {
     ctx.note(`pan demo: camera (${c0.x}, ${c0.z}) at the home paddock to (${c1.x}, ${c1.z}) at the showground`);
     h.assertNoErrors("in the hotspots probe (new land)");
     await h.close();
+
+    // ---- the four seasons over the valley (the snapshot's season follows the game's season of the year)
+    const sv = await ctx.newPage();
+    await sv.boot("?seed=7&fresh=1&nomotion=1&act=4&detail=full");
+    await sv.act({ type: "close" });
+    const base = (await sv.state()).season;
+    for (let k = 0; k < 4; k++) {
+      const want = (base + k) % 4;
+      await sv.page.evaluate((t) => { const g = /** @type {any} */ (window).__game; g.state().season = t; g.act({ type: "close" }); }, base + k);
+      await sv.page.evaluate(() => /** @type {any} */ (window).__game.debug.camera(-12, 4, 30));
+      await sv.settle();
+      const got = await sv.page.evaluate(() => /** @type {any} */ (window).__game.snapshot().season);
+      if (got !== want) throw new ProbeError(`the snapshot's season should follow the game's (${want}), got ${got}`);
+      ctx.artifact(await sv.screenshot(`season-${["spring", "summer", "autumn", "winter"][want]}`));
+    }
+    sv.assertNoErrors("in the season shots");
+    await sv.close();
+    ctx.note("four seasons over the valley: season-spring/summer/autumn/winter.png");
 
     // ---- the bush edge grows with the chapters (until Phase 9's plantings): none before the woolshed, I with it, II from True blue
     // (the fixture plays a few seasons, so read the chapter it reached)
