@@ -21,7 +21,7 @@ const BIRD_GIFT: Record<BirdId, string> = {
   piwakawaka: "Catches the flies that cause flystrike in summer, and makes every sheep you greet a little fonder of you. Rests in winter.",
   tui: "Sings over the paddock: when you greet a sheep, its paddock-mates feel it too, once a season.",
   kaka: "Scouts the village: shows next season's demand, and tips one kind of item that sells for more next season.",
-  ruru: "Keeps the night watch: hears foxes and wolves coming a season early, scares off some foxes, and catches mice.",
+  ruru: "Keeps the night watch: scares off some of the foxes that come for the lambs, and catches mice alongside the cat.",
   kiwi: "Forages at night: once a year it turns up which sheep might carry a rare wool gene, for free.",
   kea: "Tests a strong or steel item you offer it: if it can't wreck it, the item is Kea-proof and sells for more.",
 };

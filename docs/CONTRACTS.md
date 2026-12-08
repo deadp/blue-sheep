@@ -1303,4 +1303,12 @@ chapter index in force now (`config.ts`).
   season, own stream): wrecked (the item is gone) or `Item.keaProof` (sells for `KEA_PROOF` ×1.2: `birdPriceMult` with the kākā's tip,
   and a "Kea-proof" tag in the woolshed). A kea under 40 fondness pinches the cheapest unentered item with `KEA_PINCH` (0.2) chance
   each season (`keaPinch`, own stream). `forecastKea`: each candidate's wreck odds in words.
+- **World (`world3d/bird.ts`).** `WorldSnapshot.birds?: { id: BirdKind; name; fondness? }[]`: each bird on the farm is one small
+  merged mesh at its own spot (fantail on the home paddock's north fence, tūī and kākā in the bush edge, ruru in the homestead's
+  macrocarpa, kiwi in the leaf litter, kea on a high-country rock) with a bob and a look about; an invisible pick sphere;
+  `WorldHandlers.onBird(id)` opens its card; `focus` and `screenPoint` take bird ids (`focus` now centres a raised target by the
+  ground point under it along the view); a bird beats a building's pick box behind it. `debug.world().birds` lists those drawn.
+- **Probe `birds.mjs`** (after `life`): six birds cost at most six draw calls over the same view; with `?bird=all` each is drawn, in
+  view after focus, and a real click opens its card and greets it (+8); the kea's Offer button wrecks or Kea-proofs the strong item
+  once a season; a bird not on the farm lists what would bring it. Shots: `bird-<id>`, `birds-kea-offer`.
 

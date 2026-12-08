@@ -18,8 +18,9 @@ import { Grid } from "./grid.js";
 import { buildWalker, type Walker } from "./farmer.js";
 import { WorldChrome, type PromptSpec } from "./chrome.js";
 import { AREAS, AREA_IDS, HOTSPOT_STAND, OBSTACLES, SPOTS, groundY, smoothstep as ss, type UV } from "./valley.js";
+import { NativeBirds } from "./bird.js";
 import { Ambient, type AmbientStats } from "./ambient.js";
-import type { AreaId, Detail, Hotspot, HoverTarget, LandInfo, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, Zone } from "./types.js";
+import type { BirdKind, AreaId, Detail, Hotspot, HoverTarget, LandInfo, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, Zone } from "./types.js";
 
 export type { AreaId, Detail, Hotspot, HoverTarget, LandInfo, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, WorldUpgrade, Zone } from "./types.js";
 
@@ -102,6 +103,7 @@ export class WorldView {
   private detail: Detail;
   private autoLite: { t0: number; samples: number[]; done: boolean; switched: boolean; median: number } = { t0: -1, samples: [], done: false, switched: false, median: 0 };
   private readonly ambient: Ambient;
+  private nativeBirds!: NativeBirds;
   private readonly blobs: THREE.InstancedMesh;
   private readonly seed: number;
   private readonly renderer: THREE.WebGLRenderer;
@@ -270,6 +272,8 @@ export class WorldView {
     this.ambient = new Ambient(this.seed, this.farm.perches);
     this.ambient.group.userData.kind = "ambient";
     this.scene.add(this.ambient.group);
+    this.nativeBirds = new NativeBirds();
+    this.scene.add(this.nativeBirds.group);
     this.ambient.setOn(!this.lite && !this.reduced);
     if (this.lite) { this.farm.dense.layer.visible = false; for (const g of this.farm.dense.grass) g.mesh.count = g.base; }
     // soft contact shadows under the sheep, dogs and the farmer (one instanced draw; they ground everyone in lite too)
@@ -377,6 +381,7 @@ export class WorldView {
     L.visitor.visible = !!s.visitorPresent;
     const up = new Set(s.upgrades ?? []);
     L.snugBarn.visible = up.has("barn");
+    this.nativeBirds.set((s.birds ?? []).map((b) => b.id));
     L.bushI.visible = (s.bushLevel ?? 0) >= 1;
     L.bushII.visible = (s.bushLevel ?? 0) >= 2;
     L.shearing.visible = up.has("shearing");
@@ -684,8 +689,8 @@ export class WorldView {
     let to: THREE.Vector3 | null = null;
     const e = this.ents.get(id);
     const pt = e ? null : this.petTop(id);
-    if (e) to = new THREE.Vector3(e.x, 0, e.z);
-    else if (pt) to = new THREE.Vector3(pt.x, 0, pt.z);
+    if (e) to = this.groundUnder(new THREE.Vector3(e.x, groundY(e.x, -e.z), e.z));
+    else if (pt) to = this.groundUnder(pt);
     else if ((HOTSPOTS as readonly string[]).includes(id)) {
       const a = HOTSPOT_DEF[id as Hotspot].anchor;
       to = new THREE.Vector3(a[0], 0, a[2]);
@@ -695,6 +700,14 @@ export class WorldView {
     if (this.mode === "walk") this.camHold = true;
     this.glide(to, this.halfW);
   }
+  /** The ground point (y = 0) that lines up with `p` along the view: centring on it centres `p`, however high it stands. */
+  private groundUnder(p: THREE.Vector3): THREE.Vector3 {
+    const d = this.camera.getWorldDirection(new THREE.Vector3());
+    if (d.y > -0.05 || p.y <= 0.5) return new THREE.Vector3(p.x, 0, p.z);
+    const k = p.y / -d.y;
+    return new THREE.Vector3(p.x + d.x * k, 0, p.z + d.z * k);
+  }
+
   screenPoint(id: string | Hotspot): { x: number; y: number; inView: boolean } | null {
     if (this.disposed) return null;
     const v = new THREE.Vector3();
@@ -1306,6 +1319,7 @@ export class WorldView {
     this.cat.dispose();
     this.hearts.dispose();
     this.ambient.dispose();
+    this.nativeBirds.dispose();
     this.blobs.geometry.dispose();
     (this.blobs.material as THREE.Material).dispose();
     this.walker.dispose();
@@ -1392,6 +1406,8 @@ export class WorldView {
     zones: Record<Zone, Rect>;
     /** Bush edge levels shown (0, 1, 2). */
     bushLevel: number;
+    /** Native birds drawn (Phase 9). */
+    birds: string[];
     /** Sheep showing a rare wool: how each is drawn (material kind, metalness, glow, iridescence, lift off the grass, fleece colour). */
     fantasy: { id: string; wool: string; material: string; metalness: number; emissive: number; iridescence: number; lift: number; hex: string }[];
   } {
@@ -1407,6 +1423,7 @@ export class WorldView {
       lite: this.lite, shadows: this.shadows, mode: this.mode, detail: this.detail,
       autoLite: { median: this.autoLite.median, samples: this.autoLite.samples.length, done: this.autoLite.done, switched: this.autoLite.switched },
       ambient: this.ambient.stats(),
+      birds: this.nativeBirds.stats().shown,
       farmer: { x: +F.x.toFixed(2), z: +F.z.toFixed(2), moving: Math.hypot(F.vx, F.vz) > 0.3, path: F.path.length, visible: this.walker.root.visible },
       camera: { x: +this.target.x.toFixed(2), z: +this.target.z.toFixed(2), halfW: +this.halfW.toFixed(2), gliding: !!this.focusAnim, held: this.camHold },
       land: Object.fromEntries([...this.land.values()].map((l) => [l.id, l.state])),
@@ -1775,6 +1792,7 @@ export class WorldView {
     for (const e of this.ents.values()) list.push(e.rig.pick);
     for (const k of DOG_KINDS) if (this.dogs[k].visible) list.push(this.dogs[k].pick);
     if (this.cat.visible) list.push(this.cat.pick);
+    for (const id of this.nativeBirds.stats().shown) { const m = this.nativeBirds.pick(id); if (m) list.push(m); }
     // places have pick boxes fitted to the buildings; the nearest hit wins (a sheep in front of a building is nearer)
     for (const p of this.farm.hotspotPicks) list.push(p);
     const hits = this.raycaster.intersectObjects(list, false);
@@ -1783,7 +1801,11 @@ export class WorldView {
       if (sid && this.ents.has(sid)) return { kind: "sheep", id: sid };
       const pet = h.object.userData.pet as PetKind | undefined;
       if (pet && (PET_KINDS as readonly string[]).includes(pet)) return { kind: "pet", id: pet };
+      if (h.object.userData.kind === "bird") return { kind: "bird", id: h.object.userData.id as BirdKind };
       const hs = h.object.userData.hotspot as Hotspot | undefined;
+      // a bird sitting in front of a building's big pick box is what the player meant
+      const bird = hits.find((x) => x.object.userData.kind === "bird");
+      if (hs && bird) return { kind: "bird", id: bird.object.userData.id as BirdKind };
       if (hs) return { kind: "hotspot", id: hs };
     }
     return null;
@@ -1803,6 +1825,7 @@ export class WorldView {
     if (t) {
       this.label.textContent = t.kind === "sheep" ? this.ents.get(t.id)?.ws.name ?? ""
         : t.kind === "pet" ? this.snap?.pets?.find((p) => p.id === t.id)?.name ?? PET_LABEL[t.id]
+        : t.kind === "bird" ? this.snap?.birds?.find((b) => b.id === t.id)?.name ?? t.id
         : HOTSPOT_LABEL[t.id];
       this.label.style.display = "block";
     } else this.label.style.display = "none";
@@ -1818,7 +1841,7 @@ export class WorldView {
       if (!e) return;
       const d = e.geos.dims;
       v.set(e.x, (d.top + (e.marker ? 0.7 : 0.1)) * d.rootScale + 0.2, e.z);
-    } else if (t.kind === "pet") {
+    } else if (t.kind === "pet" || t.kind === "bird") {
       const p = this.petTop(t.id);
       if (!p) return;
       v.copy(p);
@@ -1880,6 +1903,7 @@ export class WorldView {
     if (this.mode === "walk" && !this.walker.root.visible) this.walker.root.visible = true;
     if (hit?.kind === "sheep") { if (this.mode === "walk") this.visitSheep(hit.id); else this.handlers.onSheep(hit.id); return; }
     if (hit?.kind === "pet") { this.handlers.onPet?.(hit.id); return; }
+    if (hit?.kind === "bird") { this.handlers.onBird?.(hit.id); return; }
     if (hit?.kind === "hotspot") { if (this.mode === "walk") this.visitPlace(hit.id); else this.handlers.onHotspot(hit.id); return; }
     if (this.mode !== "walk") return;
     const g = this.groundAt(this.ndc(ev));
@@ -2054,6 +2078,7 @@ export class WorldView {
         m.scale.setScalar(Math.max(0.001, (0.45 + p * 1.9) * (p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1)));
       }
       this.ambient.step(dt, this.time, this.target.x, this.target.z, this.halfW);
+      this.nativeBirds.update(dt);
       for (const sp of [...this.sparkles]) {
         sp.t += dt;
         if (sp.t >= 1.2) this.removeSparkle(sp);
@@ -2193,6 +2218,8 @@ export class WorldView {
   /** A pet's position (world, just above its head), if it's on the farm. */
   private petTop(id: string): THREE.Vector3 | null {
     if (id === "cat") return this.cat.visible ? this.cat.top() : null;
+    const bird = this.nativeBirds?.top(id);
+    if (bird) return bird;
     const d = (this.dogs as Record<string, Dog>)[id];
     if (!d?.visible) return null;
     const s = d.kind === "maremma" ? 1.6 : d.kind === "terrier" ? 1.05 : 1.35;

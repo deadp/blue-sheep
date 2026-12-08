@@ -9,7 +9,7 @@ import {
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
   ackLesson, advanceLesson, lessonInfo, lessonStepMet, skipLesson, tutorialOver, LESSONS,
-  paddocks, landZoneFor, flatsOpen, offerToKea, greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
+  paddocks, landZoneFor, flatsOpen, offerToKea, greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, birdsHere, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
   sellLot, forecastSale, storeOf, allSources, queueJob, cancelJob, sellItem, itemsOf, itemName, itemPrice, itemKey, demandLevel, seasonLabel,
   type Job,
   type GameState, type Goal, type PetId, type SeasonReport, type Sheep, type UpgradeId,
@@ -237,6 +237,7 @@ export class App {
       // a scratch behind the ears: it bleats, and (cosmetic only) a couple of hearts float up in the field
       onPortraitClick: (id) => { this.bleat(id, true); if (this.state.flock.includes(id)) this.world.love(id, 2); },
       onPet: (id) => this.guard(() => this.onPetClick(id)),
+      onBird: (id) => this.guard(() => { this.openPanel("animal", id); this.render(); }),
       // brushing the live portrait: a swish per stroke; a full brushing counts for fondness once a season
       onBrush: (id, phase) => { if (phase === "stroke") this.voices.swish(); else this.guard(() => this.brush(id)); },
       // a felt price tag's "Open this land": the market's improvements, with that one's forecast
@@ -544,6 +545,7 @@ export class App {
       fairToday: s.unlocks.includes("fair") && s.fair.nextSeason === s.season,
       upgrades: [...(s.upgrades ?? [])],
       pets: ownedPets(s).map((p) => ({ id: p, name: PET_NAME[p], fondness: fondnessOf(s, p) })),
+      birds: birdsHere(s).map((b) => ({ id: b, name: birdName(b, true), fondness: fondnessOf(s, b) })),
       land: this.landInfo(),
       // The bush edge grows with the plantings (Phase 9): I with "Plant the bush edge", II with the native fruiting trees.
       bushLevel: hasUpgrade(s, "bushII") ? 2 : hasUpgrade(s, "bushI") ? 1 : 0,
