@@ -7,7 +7,7 @@
 //  - the new land: with the meadow, terraces and high country bought (cap 48), a full farm grazes every open zone, each sheep
 //    inside its zone (`debug.world().zones`), and the signposts glide to the terraces and the high country.
 //  - pan mode's Showground signpost pans from the homestead to the showground (the Phase 8 demo);
-//  - the bush edge level follows the chapters: 0 before index 2, 1 at index 2, 2 from index 3.
+//  - the bush edge level follows the plantings (bushI, bushII; the ?act fixtures plant what their chapter brings).
 // Screenshots: hotspot-<id>.png (walk), hotspots-crowd.png, season-<name>.png (the four seasons), land-high.png, land-terraces.png, pan-showground.png, bush-edge-II.png.
 import fs from "node:fs";
 import path from "node:path";
@@ -149,21 +149,21 @@ export const hotspots = {
     await sv.close();
     ctx.note("four seasons over the valley: season-spring/summer/autumn/winter.png");
 
-    // ---- the bush edge grows with the chapters (until Phase 9's plantings): none before the woolshed, I with it, II from True blue
+    // ---- the bush edge grows with the plantings (Phase 9): none, I with "Plant the bush edge", II with the fruiting trees
     // (the fixture plays a few seasons, so read the chapter it reached)
     const seen = new Set();
     for (const act of [0, 2, 3]) {
       const b = await ctx.newPage();
       await b.boot(`?seed=7&fresh=1&nomotion=1&act=${act}&detail=full`);
-      const at = (await b.state()).act, want = at >= 3 ? 2 : at >= 2 ? 1 : 0;
+      const bs = await b.state(), up = bs.upgrades ?? [], want = up.includes("bushII") ? 2 : up.includes("bushI") ? 1 : 0;
       const lvl = (await W(b)).bushLevel;
-      if (lvl !== want) throw new ProbeError(`at chapter index ${at} the bush edge should be level ${want}, is ${lvl}`);
+      if (lvl !== want) throw new ProbeError(`with plantings ${JSON.stringify(up.filter((/** @type {string} */ u) => u.startsWith("bush")))} the bush edge should be level ${want}, is ${lvl}`);
       seen.add(lvl);
       if (act === 3) { await b.act({ type: "close" }); await b.page.evaluate(() => /** @type {any} */ (window).__game.debug.camera(40, 2, 22)); await b.settle(); ctx.artifact(await b.screenshot("bush-edge-II")); }
       await b.close();
     }
     if (seen.size < 3) throw new ProbeError(`the fixtures should show all three bush levels, saw ${[...seen]}`);
-    ctx.note("bush edge: level 0, 1, 2 at chapter index 0-1, 2, 3+");
+    ctx.note("bush edge: level 0, 1, 2 with no planting, the bush edge, the fruiting trees");
   },
 };
 

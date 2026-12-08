@@ -1259,3 +1259,18 @@ chapter index in force now (`config.ts`).
   at `act=3`, show-golden at `act=5`, tree at `act=4`, ending at `act=5`. `breeds.mjs` and `breedlooks.mjs` sell a grown sheep to make
   room or coins, as a player would.
 
+## 17. Native birds (DESIGN-v3 §8, Phase 9)
+
+- **Core (`core/birds.ts`, `config.ts`).** `BirdId` = piwakawaka, tui, kaka, ruru, kiwi, kea. A bird can't be bought: `birdConditions(state,
+  id)` is its checklist (chapter, plantings, nest box, trained dogs, a belled cat, traps, the high country); `seasonBirds` (the season
+  turn, after `seasonCare`, no rng) brings it at `BIRD_START` (15) when the list holds, counts seasons under `BIRD_LEAVE_BELOW` (10)
+  and sends it away after `BIRD_LEAVE_SEASONS` (2), back `BIRD_AWAY` (2) seasons later if its list still holds; `SeasonReport.birdNews`.
+  `state.birds?: Partial<Record<BirdId, { here, low, left? }>>` (absent: no birds). Fondness lives in `state.care` like a pet's:
+  `greetAnimal` (+8), `giveTreat` is kai (+15) at `BIRD_KAI[id]` coins (0: no kai, only a hello), `treatCost(id)`. `birdPower(state,
+  id)` = `powerCurve(fondness)` (0 under 40, 0.5 at 40, 1 from 80); 0 when away, for the fantail in winter, and for the kiwi in a
+  season with an untrained dog. `birdLeavesIn(state, id)` for the card's warning.
+- **Upgrades (group "bush", at the market):** `bushI` "Plant the bush edge" (40c, index 2), `bushII` "Plant native fruiting trees"
+  (90c, index 3, needs `bushI`), `nestBox` (35c, index 3), `kiwiTraining` (30c, index 4), `bell` (5c, index 4, needs the cat), `traps`
+  "A trapping line" (150c, index 4, needs `bushII`; `TRAP_UPKEEP` 6c a season, charged with the pets' food). `WorldSnapshot.bushLevel`
+  follows `bushI`/`bushII`; the `?act=N` fixture plants what its chapter brings (index 2: `bushI`, 3: `bushII`).
+

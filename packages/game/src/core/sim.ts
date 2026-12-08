@@ -7,6 +7,7 @@ import { plannedPairings } from "./breeding.js";
 import { MAX_AGE, SHEARING_BONUS } from "./config.js";
 import { cheapestSheep, removeFromFlock, sheepValue } from "./economy.js";
 import { fondWoolMultiplier, fondnessOf, petFeed, seasonCare, welcomeLamb } from "./care.js";
+import { seasonBirds } from "./birds.js";
 import { announceEvent, applyEvent } from "./events.js";
 import { refillDemand } from "./demand.js";
 import { lotPrice, sellStoreForCash, shearFlock, storeOf } from "./woolstore.js";
@@ -194,8 +195,10 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
     say(`There wasn't room for everyone, so the trader took ${s.name} for ${price} coins.`);
   }
 
-  // 7b. Fondness fades for animals left alone for a while.
+  // 7b. Fondness fades for animals left alone for a while; then native birds come, leave or come back (no rng).
   seasonCare(state, t);
+  report.birdNews = seasonBirds(state, t);
+  for (const b of report.birdNews) say(b.text);
 
   // 8. Plans resolve; last season's invalids are well again.
   state.plans = {};

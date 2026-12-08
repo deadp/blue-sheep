@@ -560,8 +560,8 @@ export class App {
       upgrades: [...(s.upgrades ?? [])],
       pets: ownedPets(s).map((p) => ({ id: p, name: PET_NAME[p], fondness: fondnessOf(s, p) })),
       land: this.landInfo(),
-      // The bush edge grows with the chapters until Phase 9's plantings take it over: I with the woolshed, II with True blue.
-      bushLevel: s.act >= 3 ? 2 : s.act >= 2 ? 1 : 0,
+      // The bush edge grows with the plantings (Phase 9): I with "Plant the bush edge", II with the native fruiting trees.
+      bushLevel: hasUpgrade(s, "bushII") ? 2 : hasUpgrade(s, "bushI") ? 1 : 0,
     };
   }
 

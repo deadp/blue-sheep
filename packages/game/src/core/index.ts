@@ -23,9 +23,13 @@ export {
 export {
   fondnessOf, defaultFondness, fondnessWord, fondnessHearts, fondWoolMultiplier, greetAnimal, giveTreat, treatBlocked,
   brushAnimal, brushedThisSeason, forecastBrush,
-  forecastTreat, greetedThisSeason, treatedThisSeason, isPetId, isOwnAnimal, ownedPets, petEffort, fleeceAt, seasonCare,
+  forecastTreat, greetedThisSeason, treatedThisSeason, isPetId, isOwnAnimal, ownedPets, petEffort, fleeceAt, seasonCare, treatCost,
   type TreatForecast,
 } from "./care.js";
+export {
+  isBirdId, birdHere, birdName, birdConditions, birdConditionsMet, powerCurve, birdPower, birdsHere, birdLeavesIn, seasonBirds,
+  type BirdCondition,
+} from "./birds.js";
 export { hasCat, catCatch, miceCost, miceNow, miceComingText, MICE_ANNOUNCE } from "./mice.js";
 export {
   acceptOrder, declineOrder, forecastOrder, forecastOrderFor, sheepMatchesOrder, orderBoardLimit, orderTarget, colourChanceBySample,

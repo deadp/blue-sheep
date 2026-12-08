@@ -58,6 +58,8 @@ export function fastForward(seed: number, act: number, rare?: string, golden = f
     s.money = Math.max(s.money, 600);
     for (const id of [...s.acceptedOrders]) { const o = s.orders.find((x) => x.id === id); if (o && o.kind !== "item") { o.status = "open"; s.acceptedOrders = s.acceptedOrders.filter((x) => x !== id); } }
   }
+  // The bush edge's plantings that belong to the chapter (Phase 9: they bring the tūī and the kākā), so fixtures keep their bush.
+  for (const [u, at] of [["bushI", 2], ["bushII", 3]] as const) if (s.act >= at && !(s.upgrades ?? []).includes(u)) (s.upgrades ??= []).push(u);
   // Everything up to chapter N at once, without lessons (a lesson started on the way is dropped).
   s.lesson = null;
   s.lessonsDone = LESSONS.filter((l) => s.unlocks.includes(l.id)).map((l) => l.id);

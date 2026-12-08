@@ -1,7 +1,7 @@
 /** Every balance number in one place, so the oracle scripts can tune them. */
 import type { BreedId } from "@blue-sheep/genetics";
 import type { ItemId } from "./wool.js";
-import type { ActNumber, DogId, FairCategory, PetId, SheepOrigin, Unlock, UpgradeId } from "./types.js";
+import type { ActNumber, BirdId, DogId, FairCategory, PetId, SheepOrigin, Unlock, UpgradeId } from "./types.js";
 
 export const SEASONS = ["Spring", "Summer", "Autumn", "Winter"] as const;
 export const ADULT_AGE = 2; // seasons
@@ -92,8 +92,8 @@ export interface UpgradeDef {
   blurb: string;
   /** Said when it is bought. */
   done: string;
-  /** "craft": a woolshed bench or store upgrade, bought in the woolshed rather than at the market. */
-  group?: "craft";
+  /** "craft": a woolshed bench or store upgrade, bought in the woolshed rather than at the market. "bush": for the native birds. */
+  group?: "craft" | "bush";
 }
 export const UPGRADES: UpgradeDef[] = [
   { id: "paddock", name: "Open the far paddock", icon: "🌿", price: 120, minAct: 0, unlock: "farm", requires: null, cap: 4, blurb: "Mend the fence on the second paddock: room for four more sheep.", done: "The far paddock is open — room for four more sheep." },
@@ -106,6 +106,13 @@ export const UPGRADES: UpgradeDef[] = [
   { id: "meadow", name: "Rent the long meadow", icon: "🌾", price: 300, minAct: 3, unlock: "farm", requires: "paddock", cap: 6, blurb: "Graze the meadow by the river: room for six more sheep.", done: "The long meadow is yours to graze — room for six more sheep." },
   { id: "hill", name: "Lease the terraces", icon: "⛰️", price: 300, minAct: 4, unlock: "farm", requires: "meadow", cap: 6, blurb: "Fence the old terraces up the hill behind the far bank: room for six more sheep.", done: "The terraces are fenced and grazing — room for six more sheep." },
   { id: "high", name: "Take up the high country", icon: "🏔️", price: 400, minAct: 5, unlock: "farm", requires: "hill", cap: 8, blurb: "Run sheep on the tussock tops above the terraces: room for eight more.", done: "Your flock has the high country — room for eight more sheep." },
+  // For the native birds (Phase 9): plantings, a nest box, the dogs' kiwi training, the cat's bell, a trapping line.
+  { id: "bushI", name: "Plant the bush edge", icon: "🌿", price: 40, minAct: 2, unlock: "farm", requires: null, cap: 0, group: "bush", blurb: "Harakeke and kōwhai along the bush edge. The tūī comes for the nectar.", done: "Harakeke and kōwhai are in along the bush edge." },
+  { id: "bushII", name: "Plant native fruiting trees", icon: "🌳", price: 90, minAct: 3, unlock: "farm", requires: "bushI", cap: 0, group: "bush", blurb: "Karaka, miro and tawa deepen the bush edge: food for the kākā, and cover for a kiwi.", done: "The fruiting trees are planted; the bush edge is deeper now." },
+  { id: "nestBox", name: "A nest box in the old macrocarpa", icon: "🪵", price: 35, minAct: 3, unlock: "farm", requires: null, cap: 0, group: "bush", blurb: "Somewhere snug for a ruru to roost by day.", done: "The nest box is up in the old macrocarpa." },
+  { id: "kiwiTraining", name: "Kiwi-aversion training for the dogs", icon: "🦮", price: 30, minAct: 4, unlock: "farm", requires: null, cap: 0, group: "bush", blurb: "Teaches your dogs to leave kiwi well alone. A kiwi stays away from untrained dogs.", done: "Your dogs have learned to leave kiwi alone." },
+  { id: "bell", name: "A bell collar for Mog", icon: "🔔", price: 5, minAct: 4, unlock: "farm", requires: "cat", cap: 0, group: "bush", blurb: "Birds hear Mog coming. A kiwi won't come near a farm with a cat that has no bell.", done: "Mog jingles now. The birds can hear him coming." },
+  { id: "traps", name: "A trapping line", icon: "🪤", price: 150, minAct: 4, unlock: "farm", requires: "bushII", cap: 0, group: "bush", blurb: "Traps for stoats and possums along the bush edge, checked every season (6 coins a season). Kiwi need them.", done: "The trapping line is set along the bush edge." },
   // The woolshed (core/craft.ts): bench upgrades and the wool press, bought from the woolshed panel.
   { id: "drumCarder", name: "A drum carder", icon: "🧶", price: 60, minAct: 0, unlock: "craft", requires: null, cap: 0, group: "craft", blurb: "Cards six kilos of wool a season instead of two.", done: "The drum carder is bolted to the bench." },
   { id: "millShare", name: "A share in the carding mill", icon: "🏭", price: 200, minAct: 2, unlock: "craft", requires: "drumCarder", cap: 0, group: "craft", blurb: "The mill cards fifteen kilos a season for you.", done: "The mill will card for you now." },
@@ -181,6 +188,26 @@ export const FOND_WOOL_LOW_FROM = 20;
 export const FOND_WOOL_LOW = 0.08;
 /** Words for fondness, lowest first; each covers 20 points. */
 export const FOND_WORDS = ["Skittish", "Wary", "Friendly", "Fond of you", "Devoted"] as const;
+// ---- Native birds (DESIGN-v3 §8, Phase 9) ------------------------------------
+
+export const BIRD_IDS: BirdId[] = ["piwakawaka", "tui", "kaka", "ruru", "kiwi", "kea"];
+export const BIRD_NAME: Record<BirdId, string> = { piwakawaka: "the pīwakawaka", tui: "the tūī", kaka: "the kākā", ruru: "the ruru", kiwi: "the kiwi", kea: "the kea" };
+/** What it is, for the card ("a fantail"). */
+export const BIRD_KIND: Record<BirdId, string> = { piwakawaka: "fantail", tui: "tūī", kaka: "forest parrot", ruru: "morepork owl", kiwi: "kiwi", kea: "mountain parrot" };
+/** A new bird's fondness: wild, so lower than a bought dog's. */
+export const BIRD_START = 15;
+/** Kai (the bird's treat) in coins; 0: it can't be fed, only greeted (the fantail, the ruru, the kea). */
+export const BIRD_KAI: Record<BirdId, number> = { piwakawaka: 0, tui: 1, kaka: 2, ruru: 0, kiwi: 2, kea: 0 };
+/** Powers are off below BIRD_POWER_FROM fondness, half there, full from BIRD_POWER_FULL. */
+export const BIRD_POWER_FROM = 40;
+export const BIRD_POWER_FULL = 80;
+/** A bird under BIRD_LEAVE_BELOW fondness for BIRD_LEAVE_SEASONS seasons in a row leaves; it comes back BIRD_AWAY seasons later if its conditions still hold. */
+export const BIRD_LEAVE_BELOW = 10;
+export const BIRD_LEAVE_SEASONS = 2;
+export const BIRD_AWAY = 2;
+/** The trapping line's upkeep, coins a season (the kiwi's condition and the late game's money sink). */
+export const TRAP_UPKEEP = 6;
+
 /** Wool price multiplier with the shearing shed. */
 export const SHEARING_BONUS = 1.25;
 

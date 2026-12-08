@@ -143,6 +143,8 @@ export function forecastUpgrade(state: GameState, id: UpgradeId): UpgradeForecas
     case "drumCarder": case "millShare": case "wheel": case "wheel2": case "circle": case "knitHall":
     case "tableLoom": case "floorLoom": case "feltTable": case "feltSink": case "press":
       return { text: craftUpgradeText(state, id) };
+    case "bushI": case "bushII": case "nestBox": case "kiwiTraining": case "bell": case "traps":
+      return { text: d.blurb };
     case "shearing": {
       const base = clipValue(state, 1);
       const gain = clipValue(state, SHEARING_BONUS) - base;
