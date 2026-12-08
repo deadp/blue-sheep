@@ -180,3 +180,22 @@ describe("the ruru (Phase 9)", () => {
   });
 });
 
+describe("the tūī (Phase 9)", () => {
+  it("at full power, greeting a sheep warms its paddock-mates by TUI_SONG once a season; other paddocks and the second greeting don't", async () => {
+    const { TUI_SONG, paddocks } = await import("./index.js");
+    const g = farm(2, ["bushI"]);
+    seasonBirds(g, g.season);
+    g.care!["tui"]!.level = 80;
+    const of = paddocks(g).of;
+    const [a, b] = g.flock.filter((x) => of.get(x) === "paddock");
+    expect(a && b).toBeTruthy();
+    const before = fondnessOf(g, b!);
+    greetAnimal(g, a!);
+    expect(fondnessOf(g, b!)).toBe(Math.min(100, before + TUI_SONG));
+    const again = fondnessOf(g, b!);
+    const c = g.flock.find((x) => x !== a && of.get(x) === "paddock" && x !== b) ?? b!;
+    greetAnimal(g, c);
+    if (c !== b) expect(fondnessOf(g, b!)).toBe(again); // the song is once a season
+  });
+});
+

@@ -210,6 +210,14 @@ export const FLY_CHANCE = 0.35;
 export const FLY_FANTAIL_CUT = 0.85;
 /** The fantail at full power adds this much to each sheep greeting. */
 export const FANTAIL_GREET = 2;
+/** Sheep that fit in the home paddock before the rest move to the creek flats, the flats before the far bank; once the terraces
+ *  are open the far bank holds FARBANK_ROOM, the terraces HILL_ROOM, the high country the rest (core/paddocks.ts). */
+export const PADDOCK_ROOM = 10;
+export const FLATS_ROOM = 8;
+export const FARBANK_ROOM = 12;
+export const HILL_ROOM = 8;
+/** The tūī at full power: greeting a sheep also warms each of its paddock-mates by this much, once a season. */
+export const TUI_SONG = 4;
 /** The ruru at full power: a fox is this much less likely to get a lamb, and it catches this share of the mice (with the cat's). */
 export const RURU_FOX_CUT = 0.2;
 export const RURU_MICE = 0.5;

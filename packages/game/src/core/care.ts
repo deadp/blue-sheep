@@ -8,10 +8,11 @@
 import {
   CAT_CATCH_FLOOR, DOG_FOND_FLOOR, FOND_BRUSH, FOND_DECAY, FOND_GRACE, FOND_GREET, FOND_LAMB_BASE, FOND_LAMB_FROM_DAM,
   FOND_PET_START, FOND_START, FOND_TREAT, FOND_WOOL_FROM, FOND_WOOL_LOW, FOND_WOOL_LOW_FROM, FOND_WOOL_MAX,
-  FOND_WORDS, PET_FEED, PET_IDS, PET_NAME, SHEARING_BONUS, TREAT_COST, BIRD_IDS, BIRD_KAI, BIRD_NAME, BIRD_POWER_FROM, BIRD_POWER_FULL, BIRD_START, FANTAIL_GREET, TRAP_UPKEEP,
+  FOND_WORDS, PET_FEED, PET_IDS, PET_NAME, SHEARING_BONUS, TREAT_COST, BIRD_IDS, BIRD_KAI, BIRD_NAME, BIRD_POWER_FROM, BIRD_POWER_FULL, BIRD_START, FANTAIL_GREET, TRAP_UPKEEP, TUI_SONG,
 } from "./config.js";
 import { woolIncome } from "./economy.js";
 import { addLog, isAdult } from "./state.js";
+import { paddockMates } from "./paddocks.js";
 import type { BirdId, CareRecord, GameState, PetId, Sheep } from "./types.js";
 
 const clamp100 = (v: number) => Math.max(0, Math.min(100, v));
@@ -29,11 +30,31 @@ export function birdHere(state: GameState, id: BirdId): boolean {
   return !!state.birds?.[id]?.here;
 }
 
-/** The fantail's power now (core/birds.ts `birdPower`, worked out here to keep care free of birds' imports). */
-function fantailPower(state: GameState): number {
-  if (!birdHere(state, "piwakawaka") || Math.floor(((state.season % 4) + 4) % 4) === 3) return 0;
-  const f = state.care?.["piwakawaka"]?.level ?? BIRD_START;
+/** A bird's power from its fondness (core/birds.ts `powerCurve`, worked out here to keep care free of birds' imports). */
+function curve(state: GameState, id: BirdId): number {
+  if (!birdHere(state, id)) return 0;
+  const f = state.care?.[id]?.level ?? BIRD_START;
   return f < BIRD_POWER_FROM ? 0 : 0.5 + 0.5 * Math.min(1, (f - BIRD_POWER_FROM) / (BIRD_POWER_FULL - BIRD_POWER_FROM));
+}
+/** The fantail's power now (it rests in winter). */
+function fantailPower(state: GameState): number {
+  return Math.floor(((state.season % 4) + 4) % 4) === 3 ? 0 : curve(state, "piwakawaka");
+}
+
+/**
+ * The tūī sings over the paddock (Phase 9): once a season, greeting a sheep also warms each of its paddock-mates by TUI_SONG × its
+ * power (rounded). Returns how many sheep it reached.
+ */
+export function tuiSong(state: GameState, id: string): number {
+  const b = state.birds?.tui;
+  const p = curve(state, "tui");
+  if (!b?.here || p <= 0 || b.sung === state.season || isPetId(id) || isBirdId(id)) return 0;
+  const gain = Math.round(TUI_SONG * p);
+  const mates = paddockMates(state, id);
+  for (const m of mates) { const r = record(state, m); r.level = clamp100(r.level + gain); r.cared = state.season; }
+  b.sung = state.season;
+  if (mates.length) addLog(state, `The tūī sang over the paddock: ${mates.length} sheep warmed to you.`);
+  return mates.length;
 }
 
 /** Owned dogs and cat, in PET_IDS order. */
@@ -118,6 +139,7 @@ export function greetAnimal(state: GameState, id: string): number {
   r.level = clamp100(r.level + FOND_GREET + fantail);
   r.greeted = state.season;
   r.cared = state.season;
+  tuiSong(state, id);
   return r.level - before;
 }
 

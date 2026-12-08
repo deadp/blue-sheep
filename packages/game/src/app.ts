@@ -9,7 +9,7 @@ import {
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
   ackLesson, advanceLesson, lessonInfo, lessonStepMet, skipLesson, tutorialOver, LESSONS,
-  greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
+  paddocks, landZoneFor, flatsOpen, greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
   sellLot, forecastSale, storeOf, allSources, queueJob, cancelJob, sellItem, itemsOf, itemName, itemPrice, itemKey, demandLevel, seasonLabel,
   type Job,
   type GameState, type Goal, type PetId, type SeasonReport, type Sheep, type UpgradeId,
@@ -44,12 +44,6 @@ const DETAIL_KEY = "blue-sheep-detail";
 const AUTOLITE_TOLD_KEY = "blue-sheep-autolite-told";
 type DetailPref = "auto" | "full" | "lite";
 export const VERSION = "1.0.0";
-/** Sheep that fit in the home paddock before the rest move to the creek flats (and the flats before the far bank). */
-const PADDOCK_ROOM = 10;
-const FLATS_ROOM = 8;
-/** Once the terraces are open: the far bank holds this many, the terraces the next HILL_ROOM, the high country the rest. */
-const FARBANK_ROOM = 12;
-const HILL_ROOM = 8;
 /** Which farm improvement opens which land (DESIGN-v3 §9): mending the far paddock's fence opens the creek flats,
  *  renting the long meadow builds the bridge to the far bank. */
 const LAND_UPGRADE: Partial<Record<AreaId, UpgradeId>> = { flats: "paddock", farbank: "meadow", terraces: "hill", high: "high" };
@@ -503,7 +497,7 @@ export class App {
 
   /** Second paddock opens with the bigger flock (cap 16, act 3 onward) or when the player mends its fence. */
   private paddock2Open(): boolean {
-    return this.state.flockCap >= 16 || this.state.act >= 3 || hasUpgrade(this.state, "paddock");
+    return flatsOpen(this.state);
   }
 
   snapshot(): WorldSnapshot {
@@ -522,28 +516,16 @@ export class App {
       return null;
     };
     const out: WorldSheep[] = [];
-    const meadow = hasUpgrade(s, "meadow"), hill = hasUpgrade(s, "hill"), high = hasUpgrade(s, "high");
-    let inPaddock = 0, inFlats = 0, inFarbank = 0, inHill = 0;
-    // Home paddock first, then the flats, the far bank, the terraces and the high country (each only once it is open).
-    const landZone = (): Zone => {
-      if (!p2 || inPaddock < PADDOCK_ROOM) { inPaddock++; return "paddock"; }
-      if (!meadow || inFlats < FLATS_ROOM) { inFlats++; return "paddock2"; }
-      if (!hill || inFarbank < FARBANK_ROOM) { inFarbank++; return "meadow"; }
-      if (!high || inHill < HILL_ROOM) { inHill++; return "hill"; }
-      return "high";
-    };
+    // The paddock rule lives in core (core/paddocks.ts): home paddock first, then the flats, far bank, terraces, high country.
+    const placed = paddocks(s);
     for (const id of s.flock) {
       const x = s.sheep[id];
-      if (!x) continue;
-      let zone: Zone;
-      if (x.ill || (winter && !isAdult(x, s.season))) zone = "barn";
-      else zone = landZone();
-      out.push(this.worldSheep(x, zone, marker(x)));
+      if (x) out.push(this.worldSheep(x, placed.of.get(id) ?? "paddock", marker(x)));
     }
     // Probe only (`__game.debug.crowd(n)`): n stand-in sheep (copies of the flock's) placed by the same paddock rule, for the perf budget.
     const flockOut = out.filter((w) => w.zone !== "barn");
     for (let k = 0; k < this.debugCrowd && flockOut.length; k++) {
-      out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone: landZone(), marker: null });
+      out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone: landZoneFor(s, placed.n), marker: null });
     }
     for (const id of s.market) {
       const x = s.sheep[id];

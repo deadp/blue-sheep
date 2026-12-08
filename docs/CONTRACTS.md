@@ -1287,4 +1287,7 @@ chapter index in force now (`config.ts`).
   unchanged. `catCatch(state, withCat?, ruru?)` = 1 − (1 − the cat's catch) × (1 − `RURU_MICE` (0.5) × power). `forecastRuru` is its
   card line; `birdForecastText(state, id)` (core/birdpowers.ts) gives each bird's line. (DESIGN's "hears events a season early" is not
   built.)
+- **The tūī and the paddocks.** `core/paddocks.ts` holds the paddock rule (`paddocks(state)`, `paddockMates`, `landZoneFor`,
+  `flatsOpen`; `PADDOCK_ROOM` and the rest in config); the controller draws sheep by it. `greetAnimal` on a sheep calls `tuiSong`:
+  once a season (`state.birds.tui.sung`), each paddock-mate gains `TUI_SONG` (4) × the tūī's power. `forecastTui` is its card line.
 

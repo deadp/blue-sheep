@@ -32,6 +32,7 @@ export {
 } from "./birds.js";
 export { flyChance, forecastFly, rollFlystrike, flystruckAtShearing } from "./fly.js";
 export { forecastRuru, birdForecastText } from "./birdpowers.js";
+export { paddocks, paddockMates, landZoneFor, flatsOpen, type PaddockId } from "./paddocks.js";
 export { hasCat, catCatch, miceCost, miceNow, miceComingText, MICE_ANNOUNCE } from "./mice.js";
 export {
   acceptOrder, declineOrder, forecastOrder, forecastOrderFor, sheepMatchesOrder, orderBoardLimit, orderTarget, colourChanceBySample,

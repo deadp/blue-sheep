@@ -7,6 +7,9 @@ import { forecastFly } from "./fly.js";
 import { catCatch, hasCat } from "./mice.js";
 import { predatorRisk } from "./events.js";
 import { chanceWords } from "./upgrades.js";
+import { paddocks } from "./paddocks.js";
+import { TUI_SONG } from "./config.js";
+import { numberWord } from "./words.js";
 import type { BirdId, GameState } from "./types.js";
 
 /** The ruru's forecast: a fox's odds and the mice caught, without the owl and with it as it stands. */
@@ -22,12 +25,23 @@ export function forecastRuru(state: GameState): { foxWithout: number; foxWith: n
   return { foxWithout, foxWith, miceWithout, miceWith, text: fox + mice };
 }
 
+/** The tūī's forecast: how many sheep its song would reach from the home paddock, and by how much. */
+export function forecastTui(state: GameState): string {
+  const p = birdPower(state, "tui");
+  const home = [...paddocks(state).of.values()].filter((z) => z === "paddock").length;
+  if (state.birds?.tui?.sung === state.season) return "The tūī has sung over a paddock this season.";
+  if (p <= 0) return `Once it trusts you, greeting a sheep would warm its paddock-mates too (${home - 1 > 0 ? `${numberWord(home - 1)} in the home paddock` : "none in the home paddock yet"}).`;
+  const gain = Math.round(TUI_SONG * p);
+  return `Greet a sheep this season and the tūī's song warms each of its paddock-mates a little (${gain === 1 ? "a touch" : `${numberWord(gain)} points`} each; ${numberWord(Math.max(0, home - 1))} in the home paddock).`;
+}
+
 /** The card's forecast line for a bird on the farm ("" when it has none yet). */
 export function birdForecastText(state: GameState, id: BirdId): string {
   if (!birdHere(state, id)) return "";
   switch (id) {
     case "piwakawaka": return forecastFly(state).text;
     case "ruru": return forecastRuru(state).text;
+    case "tui": return forecastTui(state);
     default: return "";
   }
 }
