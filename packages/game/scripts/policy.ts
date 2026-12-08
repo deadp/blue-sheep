@@ -24,7 +24,7 @@ import {
   acceptOrder, advanceSeason, buyPrice, buySheep, canBreed, currentAct, enterFair, enterGolden, forecastGoldenFleece, goldenFleeceStatus, goldenOpen,
   rainbowFamilies, RAINBOW, GOLDEN_MIN_I, enterShowItem, showSheepScore, sheepClass, showSheepEntrants, showItemEntrants, flockSheep,
   forecastOrder, isAdult, isEnding, lambRoom, markEndingShown, newGame, pedigreeOf, planMating, ramAvailable, RAM_CAPACITY,
-  sellSheep, sheepValue, hireVisitingRam, ageOf, buyUpgrade, upgradeBlocked, upgradeDef, greetAnimal, giveTreat, treatBlocked,
+  sellSheep, sheepValue, MAX_AGE, hireVisitingRam, ageOf, buyUpgrade, upgradeBlocked, upgradeDef, greetAnimal, giveTreat, treatBlocked,
   ownedPets, fondnessOf, hasUpgrade, brushAnimal, woolOf, FINE_REF, feedPerHead, isShearingSeason, rareWoolOf,
   allSources, craftOn, demandLevel, forecastJob, itemKey, itemPrice, itemsOf, jobsOf, lotPrice, patternsOf, queueJob, rawKey, sellItem, sellLot, storeCap, storeOf,
   RARE_SCREEN_FEE, screenOpen, vetScreen, wasScreened, ITEM_TYPES_FOR_CH2,
@@ -92,13 +92,21 @@ function rainbowCount(g: GameState, fam: string): number {
 }
 
 /** Rainbow families no flock sheep stands for yet, and those only one sheep stands for (never sell that one). */
-function rainbowGaps(g: GameState): { missing: Set<string>; only: Map<string, string> } {
+function rainbowGaps(g: GameState): { missing: Set<string>; only: Map<string, string>; weak: Set<string>; youngest: Set<string> } {
   const by = new Map<string, string[]>();
   for (const s of flockSheep(g)) for (const f of rainbowFamilies(s)) by.set(f, [...(by.get(f) ?? []), s.id]);
   const missing = new Set(RAINBOW.filter((f) => !by.has(f)));
   const only = new Map<string, string>();
   for (const [f, ids] of by) if (ids.length === 1) only.set(ids[0]!, f);
-  return { missing, only };
+  // A colour is secure with two sheep, one of them young enough to see out the next few shows; otherwise breed its replacement
+  // now (the rainbow is judged on the living flock on show day). The youngest of each colour is the one to keep.
+  const weak = new Set<string>(), youngest = new Set<string>();
+  for (const [f, ids] of by) {
+    const ages = ids.map((id) => ageOf(g.sheep[id]!, g.season));
+    if (ids.length < 2 || Math.min(...ages) >= MAX_AGE - 8) weak.add(f);
+    youngest.add(ids[ages.indexOf(Math.min(...ages))]!);
+  }
+  return { missing, only, weak, youngest };
 }
 
 /** The paints that mix into each rainbow colour (a sheep of one of them can parent the colour). */
@@ -127,6 +135,8 @@ function blueValue(d: Doses): number {
 /** Chapter goals the farmer pursues (as the chapter card shows them): no true blue lamb yet (ch1 to 3), no fantasy fleece yet (ch4 on). */
 const wantsTrueBlue = (g: GameState): boolean => g.act <= 1 || (g.act <= 3 && g.stats.bluesBorn < 1);
 const wantsFantasy = (g: GameState): boolean => g.act >= 4 && g.stats.firstFantasyFleeceSeason === null && !process.env["NORARE"];
+/** A rare fleece is still wanted: chapter index 4's first one, or the Golden Fleece's rare piece once no sheep shows one. */
+const wantsRare = (g: GameState): boolean => (g.act === 4 && g.stats.firstFantasyFleeceSeason === null) || (g.act >= 5 && !flockSheep(g).some((x) => rareWoolOf(x)));
 /** Ch4 still needs a first place at the fair: the show score counts for the upcoming category. */
 const wantsFirst = (g: GameState): boolean => g.act === 4 && g.stats.fairsWon - g.actStart.fairsWon < 1;
 
@@ -156,6 +166,7 @@ function keepValue(g: GameState, b: Brain, s: Sheep): number {
     const fams = rainbowFamilies(s);
     if (fams.length) v += act >= 5 ? (fams.some((f) => rainbowCount(g, f) <= 2) ? 8 : -2) : 3;
     if (act >= 5 && gaps.only.has(s.id)) v += 40;
+    if (act >= 5 && gaps.youngest.has(s.id)) v += 12; // the youngest of a colour carries it past the old one
     if (act >= 5) v += rainbowParent(s, gaps.missing) * 8;
     if (act >= 5 && gaps.missing.has(w.family) && !w.dilute) v += 6; // a soft or bright step toward a missing colour
   }
@@ -191,7 +202,7 @@ export function matingScore(g: GameState, b: Brain, ewe: Sheep, ram: Sheep, cach
   // The Golden Fleece: lambs of the rainbow colours still missing (and some for the ones held by a single sheep).
   if (act >= 5 && c.rainbow) {
     const gaps = rainbowGaps(g), single = new Set(gaps.only.values());
-    for (const f of RAINBOW) v += (c.rainbow[f] ?? 0) * (gaps.missing.has(f) ? 40 : single.has(f) ? 8 : 1);
+    for (const f of RAINBOW) v += (c.rainbow[f] ?? 0) * (gaps.missing.has(f) ? 40 : single.has(f) || gaps.weak.has(f) ? 15 : 1);
     // Parents of a missing colour: the stronger the pair's paint for it, the closer the next generation gets.
     v += (rainbowParent(ewe, gaps.missing) + rainbowParent(ram, gaps.missing)) * 3;
     // A missing colour at any strength is a generation closer (red x yellow gives a soft orange; two soft oranges can give a strong one).
@@ -271,6 +282,7 @@ function complementGain(g: GameState, b: Brain, m: Sheep): number {
 
 function manageFlock(g: GameState, b: Brain): void {
   const reserve = reservedForOrders(g);
+  let boughtToScreen = false;
   const rams = () => flockSheep(g).filter((s) => s.sex === "ram");
   // Make room: every breeding ewe should be able to lamb.
   let guard = 0;
@@ -297,6 +309,14 @@ function manageFlock(g: GameState, b: Brain): void {
       const w = flockSheep(g).filter((s) => !reserve.has(s.id) && !rainbowGaps(g).only.has(s.id)).sort((x, y) => keepValue(g, b, x) - keepValue(g, b, y))[0];
       if (g.flock.length >= g.flockCap && w) sellSheep(g, w.id);
       if (g.flock.length < g.flockCap) { buySheep(g, id); continue; }
+    }
+    // A rare fleece is still wanted and no sheep on the farm is a likely carrier (all screened clean): buy one market sheep a season
+    // to screen (the brain's screen comes next season); a carrier is kept, a clean one goes when room is short.
+    if (b.carrier && !process.env["NORARE"] && screenOpen(g) && wantsRare(g) && !boughtToScreen && g.money >= price + 400 + feedReserve(g)
+      && Math.max(0, ...flockSheep(g).map((x) => b.carrier!(g, x))) < 0.1) {
+      const w = flockSheep(g).filter((s) => !reserve.has(s.id) && s.sex === m.sex).sort((x, y) => keepValue(g, b, x) - keepValue(g, b, y))[0];
+      if (g.flock.length >= g.flockCap && w) sellSheep(g, w.id);
+      if (g.flock.length < g.flockCap) { buySheep(g, id); boughtToScreen = true; continue; }
     }
     // Chapter index 1: no sheep on the farm shows a colour to pass on. A coloured market sheep (crossed with a hidden-colour
     // carrier) is the quickest way to a coloured lamb.
@@ -505,6 +525,13 @@ export async function play(seed: number, b: Brain, maxSeasons = 60): Promise<Run
     if (r.actAdvanced) actSeason[r.actAdvanced.act] = g.season;
     if (process.env["MKTLOG"] && g.act <= 1) console.log(`  market: ${g.market.map((id) => `${g.sheep[id]!.sex[0]}:${woolOf(g.sheep[id]!).word}`).join(", ")} | flock shows colour: ${flockSheep(g).filter(showsColour).length}, hidden-colour copies ${flockSheep(g).reduce((t, x) => t + b.doses(g, x).w, 0).toFixed(1)}, money ${g.money}`);
     if (process.env["MKTLOG"] && g.act <= 1) { const cs = flockSheep(g).filter((e) => e.sex === "ewe" && canBreed(e, g.season)).flatMap((e) => flockSheep(g).filter((r) => r.sex === "ram" && canBreed(r, g.season)).map((r) => b.cross(g, e.id, r.id))); console.log(`  wantsColour ${wantsColour(g)}, best flock visible ${Math.max(0, ...cs.map((c) => c.visible ?? -1)).toFixed(3)}, market gains ${g.market.map((id) => complementGain(g, b, g.sheep[id]!).toFixed(3)).join(",")}, market best ${g.market.map((id) => bestTrueBlue(g, b, g.sheep[id]!).toFixed(3)).join(",")}`); }
+    if (process.env["RARELOG"] && g.act >= 4) {
+      const carriers = flockSheep(g).map((x) => b.carrier?.(g, x) ?? 0).sort((p, q) => q - p);
+      const breeders = flockSheep(g).filter((x) => canBreed(x, g.season));
+      let bestRare = 0;
+      for (const e of breeders) if (e.sex === "ewe") for (const r of breeders) if (r.sex === "ram") bestRare = Math.max(bestRare, b.cross(g, e.id, r.id).rare ?? 0);
+      console.log(`  rare s${g.season}: screened ${flockSheep(g).filter((x) => wasScreened(x)).length}/${g.flock.length}, top carriers ${carriers.slice(0, 4).map((p) => p.toFixed(2)).join(",")}, best cross rare ${bestRare.toFixed(3)}, visitor ${g.visitingRam ? (g.visitingRam.rare ? "south" : "plain") : "-"}, hired ${g.hiredRam ?? "-"}, money ${g.money}`);
+    }
     if (process.env["CHAPLOG"]) console.log(`seed ${seed} season ${g.season} ch${g.act}: ${currentAct(g).progressText} · flock ${g.flock.length}/${g.flockCap}, money ${g.money}`);
     if (firstTrueBlue === null && r.lambs.some((l) => woolOf(l).trueBlue)) firstTrueBlue = g.season;
     if (firstRareLamb === null && r.lambs.some((l) => rareWoolOf(l))) firstRareLamb = g.season;

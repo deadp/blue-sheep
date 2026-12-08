@@ -6,7 +6,7 @@
  */
 import {
   GOLDEN_MIN_I, RAINBOW, RARE_LOCI, RARE_SCREEN_FEE, VET_FEE, canBreed, flockSheep, forecastCross, forecastScreen, forecastVet, geneDist, marginal, orderTarget, pColour,
-  rareCarrierChance, screenOpen, vetScreen, vetTest, wasScreened,
+  rareCarrierChance, rareWoolOf, screenOpen, vetScreen, vetTest, wasScreened,
   type GameState, type Sheep,
 } from "../src/core/index.js";
 import { statsBlock } from "../src/simstats.js";
@@ -35,13 +35,15 @@ function rareScreens(g: GameState): void {
   // The screen works on a visiting ram before the hire: that is how the farmer decides whether he is worth the fee.
   const v = g.visitingRam?.season === g.season ? g.sheep[g.visitingRam.id] : undefined;
   if (v && !wasScreened(v)) pool.push(v);
-  let best: { id: string; v: number } | null = null;
-  for (const s of pool) {
-    const bits = forecastScreen(g, s.id).gainBits;
-    const v2 = bits + (s.southern ? 1 : 0);
-    if (!best || v2 > best.v) best = { id: s.id, v: v2 };
+  // While the farm still needs a rare fleece (chapter index 4's goal, or the Golden Fleece's rare piece) and coins allow, screen up
+  // to four sheep a season, most open first; otherwise one.
+  const chasing = (g.act >= 4 && g.stats.firstFantasyFleeceSeason === null) || (g.act >= 5 && !flockSheep(g).some((x) => rareWoolOf(x)));
+  const scored = pool.map((s) => ({ id: s.id, v: forecastScreen(g, s.id).gainBits + (s.southern ? 1 : 0) })).sort((a, b) => b.v - a.v);
+  const max = chasing ? 4 : 1;
+  for (const c of scored.slice(0, max)) {
+    if (c.v < (chasing ? 0.3 : 0.5) || g.money < RARE_SCREEN_FEE + 60 + feedReserve(g)) break;
+    vetScreen(g, c.id);
   }
-  if (best && best.v >= 0.5) vetScreen(g, best.id);
 }
 
 export const blind: Brain = {
