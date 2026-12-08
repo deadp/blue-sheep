@@ -31,7 +31,14 @@ Step C in progress (08-12-2026, overnight; decisions the owner may want a say in
   12 of 22 (54 %), median season 47. On the 19 seeds both runs finished: 10 wins (was 9) but the median win later (55, was 43),
   so this is a small, noisy gain. Full 30 seeds (the last 8 run after): arrivals 1, 3, 14, 19, 29 (25 of 30 reach the last
   chapter); Golden Fleece 16 of 30 (53 %), median season 43 (target 80 %, 36); first true blue median 13; end money median 23 810.
-- Walls left: the last chapter (rainbow) on half the seeds, True blue on a few (seed 1: no cross forecasts over 1 % true blue for
+- Then (branch step-c-rainbow, 08-12-2026): each rainbow colour wants a young backup (two sheep, one under MAX_AGE - 8 seasons;
+  its youngest is kept), and the rare fleece is chased properly: up to four rare-gene screens a season while one is still wanted,
+  and when every sheep has screened clean, one market sheep a season is bought to screen (rare genes otherwise only come with the
+  occasional southern visitor; seeds 17 and 29 had a clean flock for 30 seasons). 30 seeds: arrivals 1, 3, 14, 19, 29 (29 of 30
+  reach the last chapter); **Golden Fleece 25 of 30 (83 %, target 80 %)**, median season 43 (target 36); median end money 12 244.
+  Left: the median win is 7 seasons late (the rainbow takes about 14 seasons after the last chapter opens; target 9), seed 29 never
+  shears a rare fleece in 60 seasons, and True blue arrives 3 seasons late (14, target 11).
+- Walls left (before the above): the last chapter (rainbow) on half the seeds, True blue on a few (seed 1: no cross forecasts over 1 % true blue for
   20 seasons, coins piling up with nothing to buy). Money piles up: a sink or a dearer late game is a design call.
 - World: auto detail now keeps measuring (up to four windows) until it has five frames, so a machine too slow to fit five frames in
   the window gets the lighter look instead of never switching (found by the dressing probe on a busy host).

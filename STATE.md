@@ -17,7 +17,7 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - Lambing ceremony step 3 (probe and screenshots, first-of-kind glow fix) is built on phase7-port (08-12-2026).
 - Phase 7 step C is in progress (08-12-2026): the sim farmer plays each chapter's goal; the market offers a coloured ewe in Hidden
   colours and, softly, one of a missing rainbow colour in the last chapter (kept by the user, 08-12-2026).
-  Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 53 %, median season 43 (target 80 %, 36).
+  Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 83 %, median season 43 (target 80 %, 36).
 - Phases 8 to 10 are still to do (docs/PLAN-v3.md): river valley map, native birds, optional Blender model refresh (dropped for now).
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
@@ -43,6 +43,6 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026: cloud wool variant 1 (billows) is the default look; forecast litter keeps long shots out of the ten pictures (marker and hint carry them).
 
 ## Next action
-`Phase 7 step C: the last chapter's rainbow is the wall (Golden Fleece 53 % of 30 blind seeds within 60 seasons, target 80 %, median 43 vs 36); tune the sim farmer there, then decide the money sink (median end money ~24 000). Full probe passes (dressing is timing-sensitive on a busy host).`
+`Phase 7 step C is at target on the win rate (Golden Fleece 83 % of 30 blind seeds, target 80 %); left: the median win is season 43 (target 36) and True blue arrives at 14 (target 11). Decide whether to tune those or call Phase 7 done and start Phase 8 (river valley; answer docs/PLAN-v3.md Q1 and Q2 first).`
 
 Last updated: 08-12-2026
