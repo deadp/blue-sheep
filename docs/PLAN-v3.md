@@ -8,7 +8,8 @@ Already in the repo: `world3d/valley.ts` (areas as typed data) and `ambient.ts` 
 - Phase 8 first: birds need bush-edge perches, and chapter unlocks need zones to exist.
 - Phase 9 second: it needs Phase 7 chapters (tūī ch2, kākā and ruru ch3, kiwi ch4, kea ch5) and `benchBonus`.
 - Phase 10 last and optional: models swap into a stable map and bird set.
-- Gate: the Phase 7 median check (BACKLOG, PR 20 measure) passes first, or the chapter targets move.
+- Gate: the Phase 7 median check (BACKLOG, PR 20 measure) passes first, or the chapter targets move. (08-12-2026: Phase 7 called
+  done at Golden Fleece 83 % of 30 blind seeds, median season 43 against 36; the user moved on to Phase 8.)
 
 ## Phase 8: River valley map
 
@@ -19,8 +20,8 @@ Already in the repo: `world3d/valley.ts` (areas as typed data) and `ambient.ts` 
 - Chapter link: `WorldSnapshot.zones` comes from chapter unlocks: flats and bush edge I ch2, bush edge II and
   showground ch3, terraces ch4, high country ch5.
 - Risk: pan camera plus 40 sheep may miss the fps budget; measure with the idle probe before adding dressing.
-- Q1: does the pan replace the fixed framing for old saves too, or new saves only?
-- Q2: is the high country built empty in Phase 8, or left to ch5 work in Phase 9?
+- Q1 (answered 08-12-2026): the pan camera applies to all saves, old and new.
+- Q2 (answered 08-12-2026): the high country is built, empty, in Phase 8; Phase 9 adds the kea.
 
 ## Phase 9: Native birds
 

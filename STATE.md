@@ -15,7 +15,7 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
   They were first built on a stale clone (branch phase7-local-30-11, now superseded) and ported; the render speed pass came with them.
 - Lambing ceremony steps 1 and 2 of 3 are built (#23). Preview workflow: a push to `queue/q<id>` deploys `preview/q<id>` (#25).
 - Lambing ceremony step 3 (probe and screenshots, first-of-kind glow fix) is built on phase7-port (08-12-2026).
-- Phase 7 step C is in progress (08-12-2026): the sim farmer plays each chapter's goal; the market offers a coloured ewe in Hidden
+- Phase 7 is done (08-12-2026); step C: the sim farmer plays each chapter's goal; the market offers a coloured ewe in Hidden
   colours and, softly, one of a missing rainbow colour in the last chapter (kept by the user, 08-12-2026).
   Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 83 %, median season 43 (target 80 %, 36).
 - Phases 8 to 10 are still to do (docs/PLAN-v3.md): river valley map, native birds, optional Blender model refresh (dropped for now).
@@ -41,8 +41,9 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 07-12-2026: local Phase 7 work ported onto origin, not merged: origin's chapter ladder kept, local steps A, B (Golden Fleece ending) and the render speed pass carried over.
 - 08-12-2026: market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (67ce3fb; user kept it).
 - 08-12-2026: cloud wool variant 1 (billows) is the default look; forecast litter keeps long shots out of the ten pictures (marker and hint carry them).
+- 08-12-2026: Phase 7 done (Golden Fleece 83 % of 30 blind seeds, median season 43 vs 36 accepted). Phase 8: pan camera for all saves; high country built empty; money sink waits for Phase 9's plantings.
 
 ## Next action
-`Phase 7 step C is at target on the win rate (Golden Fleece 83 % of 30 blind seeds, target 80 %); left: the median win is season 43 (target 36) and True blue arrives at 14 (target 11). Decide whether to tune those or call Phase 7 done and start Phase 8 (river valley; answer docs/PLAN-v3.md Q1 and Q2 first).`
+`Phase 8 (river valley map) on branch phase8-valley: gap plan first (much of the valley exists from the world pass), then zones from chapters, the high country, pan bounds and snap-to-focus, hotspot and perf probes.`
 
 Last updated: 08-12-2026
