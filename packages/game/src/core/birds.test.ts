@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BIRD_IDS, BIRD_KAI, BIRD_LEAVE_SEASONS, BIRD_START, TRAP_UPKEEP, advanceSeason, birdConditions, birdConditionsMet, birdHere,
   birdLeavesIn, birdPower, buyUpgrade, deserialize, enterAct, fondnessOf, giveTreat, greetAnimal, newGame, powerCurve, seasonBirds,
-  serialize, treatBlocked,
+  serialize, treatBlocked, FLY_CHANCE, FLY_FANTAIL_CUT, flyChance, forecastFly, rollFlystrike, flystruckAtShearing,
 } from "./index.js";
 import { petFeed } from "./care.js";
 import type { GameState, UpgradeId } from "./types.js";
@@ -120,3 +120,47 @@ describe("native birds (Phase 9)", () => {
     expect(petFeed(t)).toBe(before + TRAP_UPKEEP);
   });
 });
+
+describe("flystrike and the fantail (Phase 9)", () => {
+  it("strikes only in summer from Hidden colours on; the fantail at full power cuts the chance; the card says so in words", () => {
+    expect(flyChance(farm(0))).toBe(0);
+    const g = farm(1);
+    expect(flyChance(g)).toBeCloseTo(FLY_CHANCE, 9);
+    g.stats.shearingsSold = 1;
+    seasonBirds(g, g.season);
+    g.care!["piwakawaka"]!.level = 80;
+    g.season = 5; // a summer, the fantail at full power
+    expect(flyChance(g)).toBeCloseTo(FLY_CHANCE * (1 - FLY_FANTAIL_CUT), 9);
+    expect(forecastFly(g).text).toMatch(/without the fantail.*with it/);
+    expect(forecastFly(g).text).not.toMatch(/\d+ ?%/);
+  });
+
+  it("a struck sheep (always grown) gives no fleece at the autumn shearing; the roll is the same for the same farm and season", () => {
+    let hit: GameState | null = null, at = -1;
+    for (let seed = 1; seed < 60 && !hit; seed++) {
+      const g = newGame(seed); enterAct(g, 1, undefined, { grant: true });
+      for (const s of [1, 5, 9]) { const id = rollFlystrike(g, s); if (id) { hit = g; at = s; break; } }
+    }
+    expect(hit).not.toBeNull();
+    const id = hit!.flystruck!.sheep;
+    expect(hit!.season - hit!.sheep[id]!.born >= 2 || at - hit!.sheep[id]!.born >= 2).toBe(true);
+    const twin = deserialize(serialize(hit!));
+    twin.flystruck = null;
+    expect(rollFlystrike(twin, at)).toBe(id);
+    expect(rollFlystrike(hit!, at + 1)).toBeNull(); // autumn: no roll
+    expect(flystruckAtShearing(hit!, at + 1)).toBe(id);
+    expect(hit!.flystruck).toBeNull();
+  });
+
+  it("the fantail at full power adds 2 to a sheep greeting (not to a dog's)", () => {
+    const g = farm(1);
+    g.stats.shearingsSold = 1;
+    seasonBirds(g, g.season);
+    g.care!["piwakawaka"]!.level = 80;
+    if (g.season % 4 === 3) g.season += 1;
+    expect(greetAnimal(g, g.flock[0]!)).toBe(10);
+    buyUpgrade(g, "collie");
+    expect(greetAnimal(g, "collie")).toBe(8);
+  });
+});
+

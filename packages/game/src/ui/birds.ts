@@ -1,7 +1,7 @@
 /** The native birds' card (Phase 9): heart meter, kai, its gift and how strong it is, the checklist that brings it, a leaving warning. */
 import {
   BIRD_IDS, BIRD_KIND, BIRD_KAI, BIRD_POWER_FROM, BIRD_POWER_FULL, birdConditions, birdHere, birdLeavesIn, birdName, birdPower,
-  fondnessOf, fondnessWord, type BirdId, type GameState,
+  fondnessOf, fondnessWord, forecastFly, type BirdId, type GameState,
 } from "../core/index.js";
 import { careHtml, treatButton } from "./sheep.js";
 import { esc, heartMeter, numbersOn } from "./util.js";
@@ -37,6 +37,12 @@ function strengthLine(state: GameState, id: BirdId): string {
   return "Full strength.";
 }
 
+/** The bird's forecast (Decide → Forecast): what its gift is worth now, in words. */
+function birdForecast(state: GameState, id: BirdId): string {
+  const t = id === "piwakawaka" ? forecastFly(state).text : "";
+  return t ? `<p class="bird-fore" data-bird-forecast="${id}">${esc(t)}</p>` : "";
+}
+
 /** A native bird's card: here (care, gift, kai) or not yet (its checklist). */
 export function birdCardHtml(state: GameState, id: BirdId): string {
   const here = birdHere(state, id);
@@ -49,7 +55,7 @@ export function birdCardHtml(state: GameState, id: BirdId): string {
     <div class="sc-persona"><span class="persona calm">${icon("bird")}${esc(BIRD_KIND[id])}</span></div>
     ${here ? careHtml(state, id) : `<p class="meta">Not on the farm. It comes when all of these hold:</p>${checklist}`}
     <p class="sc-line">${esc(BIRD_LINE[id])}</p>
-    <div class="pet-job bird-gift"><b>Its gift:</b> ${esc(BIRD_GIFT[id])}${here ? `<p class="meta" data-bird-power="${birdPower(state, id)}">${esc(strengthLine(state, id))}</p>` : ""}</div>
+    <div class="pet-job bird-gift"><b>Its gift:</b> ${esc(BIRD_GIFT[id])}${here ? `<p class="meta" data-bird-power="${birdPower(state, id)}">${esc(strengthLine(state, id))}</p>` : ""}${birdForecast(state, id)}</div>
     ${leaves !== null ? `<p class="bird-warn" data-bird-leaves="${leaves}">${icon("warn", "inl")} It feels ignored: it leaves ${leaves === 1 ? "after this season" : `in ${leaves} seasons`} unless you say hello${BIRD_KAI[id] ? " or bring kai" : ""}.</p>` : ""}
     ${here && BIRD_KAI[id] ? `<div class="card-acts">${treatButton(state, id)}</div>` : ""}
   </div>`;

@@ -205,6 +205,11 @@ export const BIRD_POWER_FULL = 80;
 export const BIRD_LEAVE_BELOW = 10;
 export const BIRD_LEAVE_SEASONS = 2;
 export const BIRD_AWAY = 2;
+/** Flystrike (summer, from chapter index 1): the chance one grown sheep is struck; the fantail at full power cuts it by FLY_FANTAIL_CUT. */
+export const FLY_CHANCE = 0.35;
+export const FLY_FANTAIL_CUT = 0.85;
+/** The fantail at full power adds this much to each sheep greeting. */
+export const FANTAIL_GREET = 2;
 /** The trapping line's upkeep, coins a season (the kiwi's condition and the late game's money sink). */
 export const TRAP_UPKEEP = 6;
 

@@ -8,6 +8,7 @@ import { MAX_AGE, SHEARING_BONUS } from "./config.js";
 import { cheapestSheep, removeFromFlock, sheepValue } from "./economy.js";
 import { fondWoolMultiplier, fondnessOf, petFeed, seasonCare, welcomeLamb } from "./care.js";
 import { seasonBirds } from "./birds.js";
+import { flystruckAtShearing, rollFlystrike } from "./fly.js";
 import { announceEvent, applyEvent } from "./events.js";
 import { refillDemand } from "./demand.js";
 import { lotPrice, sellStoreForCash, shearFlock, storeOf } from "./woolstore.js";
@@ -59,8 +60,14 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   const ev = applyEvent(state, rng);
   if (ev) { report.event = ev.record; say(ev.record.text); if (ev.lost) report.deaths.push(state.sheep[ev.lost]!); }
 
+  // 1b. Flystrike (summer): one grown sheep may be struck; the fantail keeps the flies down (core/fly.ts, its own stream).
+  report.flystrike = rollFlystrike(state, t);
+  if (report.flystrike) say(`Flystrike! Blowflies struck ${state.sheep[report.flystrike]!.name}: its fleece will be spoiled at the autumn shearing.`);
+
   // 2. Shearing: accepted wool orders first, the rest goes to market.
   const shorn = shearForOrders(state);
+  const struck = flystruckAtShearing(state, t);
+  if (struck) { shorn.used.add(struck); say(`${state.sheep[struck]!.name}'s fleece was spoiled by flystrike and went to the compost.`); }
   report.orderResults.push(...shorn.results);
   for (const r of shorn.results) say(r.text);
   // The rest of the clip goes through the wool store (spring and autumn only): lots, auto-sold or held.

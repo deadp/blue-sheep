@@ -8,7 +8,7 @@
 import {
   CAT_CATCH_FLOOR, DOG_FOND_FLOOR, FOND_BRUSH, FOND_DECAY, FOND_GRACE, FOND_GREET, FOND_LAMB_BASE, FOND_LAMB_FROM_DAM,
   FOND_PET_START, FOND_START, FOND_TREAT, FOND_WOOL_FROM, FOND_WOOL_LOW, FOND_WOOL_LOW_FROM, FOND_WOOL_MAX,
-  FOND_WORDS, PET_FEED, PET_IDS, PET_NAME, SHEARING_BONUS, TREAT_COST, BIRD_IDS, BIRD_KAI, BIRD_NAME, BIRD_START, TRAP_UPKEEP,
+  FOND_WORDS, PET_FEED, PET_IDS, PET_NAME, SHEARING_BONUS, TREAT_COST, BIRD_IDS, BIRD_KAI, BIRD_NAME, BIRD_POWER_FROM, BIRD_POWER_FULL, BIRD_START, FANTAIL_GREET, TRAP_UPKEEP,
 } from "./config.js";
 import { woolIncome } from "./economy.js";
 import { addLog, isAdult } from "./state.js";
@@ -27,6 +27,13 @@ export function isBirdId(id: string): id is BirdId {
 /** Is this native bird on the farm now (core/birds.ts)? */
 export function birdHere(state: GameState, id: BirdId): boolean {
   return !!state.birds?.[id]?.here;
+}
+
+/** The fantail's power now (core/birds.ts `birdPower`, worked out here to keep care free of birds' imports). */
+function fantailPower(state: GameState): number {
+  if (!birdHere(state, "piwakawaka") || Math.floor(((state.season % 4) + 4) % 4) === 3) return 0;
+  const f = state.care?.["piwakawaka"]?.level ?? BIRD_START;
+  return f < BIRD_POWER_FROM ? 0 : 0.5 + 0.5 * Math.min(1, (f - BIRD_POWER_FROM) / (BIRD_POWER_FULL - BIRD_POWER_FROM));
 }
 
 /** Owned dogs and cat, in PET_IDS order. */
@@ -106,7 +113,9 @@ export function greetAnimal(state: GameState, id: string): number {
   if (!isOwnAnimal(state, id) || greetedThisSeason(state, id)) return 0;
   const r = record(state, id);
   const before = r.level;
-  r.level = clamp100(r.level + FOND_GREET);
+  // The fantail (Phase 9) follows you about: a sheep you greet warms to you a little more (rounded; nothing in winter).
+  const fantail = !isPetId(id) && !isBirdId(id) ? Math.round(FANTAIL_GREET * fantailPower(state)) : 0;
+  r.level = clamp100(r.level + FOND_GREET + fantail);
   r.greeted = state.season;
   r.cared = state.season;
   return r.level - before;

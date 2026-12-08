@@ -1278,4 +1278,9 @@ chapter index in force now (`config.ts`).
   `[data-bird-leaves=n]` when neglected, "Bring kai · n" (`data-treat`, only for birds that take kai); not here: the checklist
   `[data-bird-needs] li[data-met]`. The board's animals note lists birds (`.my-birds`: here with hearts; a faint "?" chip once its
   chapter has come). Birds can't be brushed. `?bird=<id>|all` (with `?act`) puts birds on the farm (probe fixture).
+- **Flystrike and the fantail (`core/fly.ts`).** From chapter index 1, each summer turn rolls `flyChance` = `FLY_CHANCE` (0.35) ×
+  (1 − `FLY_FANTAIL_CUT` (0.85) × the fantail's power) on its own stream (seeded from `state.seed` and the season, so the main rng
+  is untouched); a hit marks one grown sheep (`state.flystruck`, `SeasonReport.flystrike`), and at the autumn shearing it gives no
+  lot. `forecastFly(state)` is the fantail card's line (`[data-bird-forecast]`). The fantail also adds `FANTAIL_GREET` (2) × its power
+  to each sheep greeting.
 

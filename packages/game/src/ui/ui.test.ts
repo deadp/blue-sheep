@@ -24,7 +24,7 @@ const VOCAB = new Set([
   // the sheep card's compact "what you know" line
   "know",
   // not actions: markers on the care box, the animal card and improvement cards (for probes and styles)
-  "care", "pet", "upgrade-card", "bird", "here", "bird-needs", "met", "bird-power", "bird-leaves",
+  "care", "pet", "upgrade-card", "bird", "here", "bird-needs", "met", "bird-power", "bird-leaves", "bird-forecast",
   // not actions: the mentor card's step markers for probes and styles
   "step", "step-id",
   // settings' volume slider (an input, handled on input/change)
