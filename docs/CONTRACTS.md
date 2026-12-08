@@ -1283,4 +1283,8 @@ chapter index in force now (`config.ts`).
   is untouched); a hit marks one grown sheep (`state.flystruck`, `SeasonReport.flystrike`), and at the autumn shearing it gives no
   lot. `forecastFly(state)` is the fantail card's line (`[data-bird-forecast]`). The fantail also adds `FANTAIL_GREET` (2) × its power
   to each sheep greeting.
+- **The ruru.** `predatorRisk(state, kind, dogs?, ruru?)`: a fox's odds × (1 − `RURU_FOX_CUT` (0.2) × the ruru's power); wolves
+  unchanged. `catCatch(state, withCat?, ruru?)` = 1 − (1 − the cat's catch) × (1 − `RURU_MICE` (0.5) × power). `forecastRuru` is its
+  card line; `birdForecastText(state, id)` (core/birdpowers.ts) gives each bird's line. (DESIGN's "hears events a season early" is not
+  built.)
 

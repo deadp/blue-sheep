@@ -11,8 +11,10 @@ import {
 } from "./config.js";
 import { birdHere, fondnessOf, ownedPets } from "./care.js";
 import { addLog, seasonOfYear } from "./state.js";
-import { hasUpgrade } from "./upgrades.js";
-import type { BirdId, GameState } from "./types.js";
+import type { BirdId, GameState, UpgradeId } from "./types.js";
+
+/** Owns this improvement (inline, so birds don't import upgrades.ts: events and upgrades import birds). */
+const hasUpgrade = (state: GameState, id: UpgradeId): boolean => (state.upgrades ?? []).includes(id);
 
 export { isBirdId, birdHere } from "./care.js";
 

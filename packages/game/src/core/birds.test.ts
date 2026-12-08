@@ -3,6 +3,7 @@ import {
   BIRD_IDS, BIRD_KAI, BIRD_LEAVE_SEASONS, BIRD_START, TRAP_UPKEEP, advanceSeason, birdConditions, birdConditionsMet, birdHere,
   birdLeavesIn, birdPower, buyUpgrade, deserialize, enterAct, fondnessOf, giveTreat, greetAnimal, newGame, powerCurve, seasonBirds,
   serialize, treatBlocked, FLY_CHANCE, FLY_FANTAIL_CUT, flyChance, forecastFly, rollFlystrike, flystruckAtShearing,
+  RURU_FOX_CUT, RURU_MICE, catCatch, forecastRuru, predatorRisk,
 } from "./index.js";
 import { petFeed } from "./care.js";
 import type { GameState, UpgradeId } from "./types.js";
@@ -161,6 +162,21 @@ describe("flystrike and the fantail (Phase 9)", () => {
     expect(greetAnimal(g, g.flock[0]!)).toBe(10);
     buyUpgrade(g, "collie");
     expect(greetAnimal(g, "collie")).toBe(8);
+  });
+});
+
+describe("the ruru (Phase 9)", () => {
+  it("at full power cuts a fox's odds by RURU_FOX_CUT (not a wolf's) and catches mice with the cat; its card says so", () => {
+    const g = farm(3, ["nestBox"]);
+    seasonBirds(g, g.season);
+    const fox0 = predatorRisk(g, "fox"), wolf0 = predatorRisk(g, "wolf"), mice0 = catCatch(g);
+    g.care!["ruru"]!.level = 80;
+    if (fox0 > 0) expect(predatorRisk(g, "fox")).toBeCloseTo(fox0 * (1 - RURU_FOX_CUT), 9);
+    expect(predatorRisk(g, "wolf")).toBeCloseTo(wolf0, 9);
+    expect(catCatch(g)).toBeCloseTo(1 - (1 - mice0) * (1 - RURU_MICE), 9);
+    const f = forecastRuru(g);
+    expect(f.foxWith).toBeLessThanOrEqual(f.foxWithout);
+    expect(f.text).not.toMatch(/\d+ ?%/);
   });
 });
 

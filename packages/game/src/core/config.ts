@@ -210,6 +210,9 @@ export const FLY_CHANCE = 0.35;
 export const FLY_FANTAIL_CUT = 0.85;
 /** The fantail at full power adds this much to each sheep greeting. */
 export const FANTAIL_GREET = 2;
+/** The ruru at full power: a fox is this much less likely to get a lamb, and it catches this share of the mice (with the cat's). */
+export const RURU_FOX_CUT = 0.2;
+export const RURU_MICE = 0.5;
 /** The trapping line's upkeep, coins a season (the kiwi's condition and the late game's money sink). */
 export const TRAP_UPKEEP = 6;
 

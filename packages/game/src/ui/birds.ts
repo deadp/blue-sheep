@@ -1,7 +1,7 @@
 /** The native birds' card (Phase 9): heart meter, kai, its gift and how strong it is, the checklist that brings it, a leaving warning. */
 import {
   BIRD_IDS, BIRD_KIND, BIRD_KAI, BIRD_POWER_FROM, BIRD_POWER_FULL, birdConditions, birdHere, birdLeavesIn, birdName, birdPower,
-  fondnessOf, fondnessWord, forecastFly, type BirdId, type GameState,
+  fondnessOf, fondnessWord, birdForecastText, type BirdId, type GameState,
 } from "../core/index.js";
 import { careHtml, treatButton } from "./sheep.js";
 import { esc, heartMeter, numbersOn } from "./util.js";
@@ -39,7 +39,7 @@ function strengthLine(state: GameState, id: BirdId): string {
 
 /** The bird's forecast (Decide → Forecast): what its gift is worth now, in words. */
 function birdForecast(state: GameState, id: BirdId): string {
-  const t = id === "piwakawaka" ? forecastFly(state).text : "";
+  const t = birdForecastText(state, id);
   return t ? `<p class="bird-fore" data-bird-forecast="${id}">${esc(t)}</p>` : "";
 }
 
