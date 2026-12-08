@@ -8,7 +8,11 @@ import { catCatch, hasCat } from "./mice.js";
 import { predatorRisk } from "./events.js";
 import { chanceWords } from "./upgrades.js";
 import { paddocks } from "./paddocks.js";
-import { itemName, patternsOf, recipeOf } from "./craft.js";
+import { itemName, itemValue, itemsOf, patternsOf, recipeOf } from "./craft.js";
+import { createRng } from "@blue-sheep/genetics";
+import { fondnessOf } from "./care.js";
+import { addLog } from "./state.js";
+import { BIRD_POWER_FROM, KEA_PINCH } from "./config.js";
 import { demandLevel, demandTarget, itemKey } from "./demand.js";
 import { TUI_SONG } from "./config.js";
 import { numberWord } from "./words.js";
@@ -16,7 +20,7 @@ import { RARE_LOCI } from "./rare.js";
 import { rareCarrierChance } from "./knowledge.js";
 import { forecastScreen, screenOpen, vetScreen, wasScreened } from "./vet.js";
 import { flockSheep, seasonOfYear, yearOf } from "./state.js";
-import type { BirdId, GameState } from "./types.js";
+import type { BirdId, GameState, Item } from "./types.js";
 
 /** The ruru's forecast: a fox's odds and the mice caught, without the owl and with it as it stands. */
 export function forecastRuru(state: GameState): { foxWithout: number; foxWith: number; miceWithout: number; miceWith: number; text: string } {
@@ -108,6 +112,75 @@ export function forecastKiwi(state: GameState): string {
   return `The kiwi forages ${when}: it would turn over ${state.sheep[id]!.name}, ${chanceWords(carrierChance(state, id))} to carry a rare wool gene.`;
 }
 
+// ---- The kea (Phase 9): offer it a steel or strong item; if it can't wreck it, the item is Kea-proof ----------------------------
+
+/** Items the kea will test: steel, or strong wool; not already Kea-proof. */
+export function keaCandidates(state: GameState): Item[] {
+  return itemsOf(state).filter((it) => !it.keaProof && (it.fantasy === "steel" || it.type === "strong"));
+}
+
+/** The chance the kea wrecks an item: worse made, likelier (half for steel), from 2 % to 50 %. */
+export function keaWreckChance(it: Pick<Item, "q" | "fantasy">): number {
+  const p = Math.max(0.02, Math.min(0.5, (100 - it.q) / 200));
+  return it.fantasy === "steel" ? p / 2 : p;
+}
+
+/** Why the kea can't test an item now (null when it can). */
+export function keaBlocked(state: GameState, id: number): string | null {
+  if (!birdHere(state, "kea")) return "The kea isn't on the farm.";
+  if (birdPower(state, "kea") <= 0) return "The kea doesn't trust you enough to take an item yet.";
+  if (state.birds?.kea?.tested === state.season) return "The kea has tested something this season already.";
+  if (!keaCandidates(state).some((x) => x.id === id)) return "The kea only tests steel or strong-wool items it hasn't tested.";
+  return null;
+}
+
+function hash(...xs: number[]): number {
+  let h = 2166136261;
+  for (const x of xs) { h ^= x >>> 0; h = Math.imul(h, 16777619) >>> 0; }
+  return h;
+}
+
+/** Offer an item to the kea (Decide → Forecast → Commit → Reveal): it is wrecked (lost), or survives as Kea-proof. Own stream. */
+export function offerToKea(state: GameState, id: number): { item: Item; wrecked: boolean; chance: number; text: string } {
+  const why = keaBlocked(state, id);
+  if (why) throw new Error(why);
+  const it = itemsOf(state).find((x) => x.id === id)!;
+  const chance = keaWreckChance(it);
+  const wrecked = createRng(hash(state.seed, state.season, id, 0x4b4541)).next() < chance; // "KEA"
+  state.birds!.kea!.tested = state.season;
+  const name = itemName(it.kind).toLowerCase();
+  let text: string;
+  if (wrecked) {
+    state.items = itemsOf(state).filter((x) => x.id !== id);
+    if (state.fair.item === id) state.fair.item = null;
+    text = `The kea pulled your ${name} to bits. It looked very pleased with itself.`;
+  } else {
+    it.keaProof = true;
+    text = `The kea worried at your ${name} all afternoon and gave up: it's Kea-proof now, and sells for more.`;
+  }
+  addLog(state, text);
+  return { item: it, wrecked, chance, text };
+}
+
+/** The season turn: a wary kea (under BIRD_POWER_FROM fondness) may pinch the cheapest small item (own stream). Returns it, or null. */
+export function keaPinch(state: GameState): Item | null {
+  if (!birdHere(state, "kea") || fondnessOf(state, "kea") >= BIRD_POWER_FROM) return null;
+  const items = itemsOf(state).filter((x) => !x.keaProof && x.id !== state.fair.item);
+  if (!items.length || createRng(hash(state.seed, state.season, 0x50494e)).next() >= KEA_PINCH) return null; // "PIN"
+  const it = items.reduce((a, b) => (itemValue(state, b) < itemValue(state, a) ? b : a));
+  state.items = itemsOf(state).filter((x) => x.id !== it.id);
+  addLog(state, `The kea made off with your ${itemName(it.kind).toLowerCase()}. A hello now and then might settle it.`);
+  return it;
+}
+
+/** The kea's forecast: what it would make of each item on offer. */
+export function forecastKea(state: GameState): string {
+  if (birdPower(state, "kea") <= 0) return `It doesn't trust you yet${fondnessOf(state, "kea") < BIRD_POWER_FROM ? ", and a wary kea pinches small things now and then" : ""}.`;
+  const c = keaCandidates(state);
+  if (!c.length) return "Make something in steel or strong wool and the kea will test it.";
+  return c.slice(0, 3).map((it) => `Your ${itemName(it.kind).toLowerCase()}: ${chanceWords(keaWreckChance(it))} to be wrecked.`).join(" ");
+}
+
 /** The card's forecast line for a bird on the farm ("" when it has none yet). */
 export function birdForecastText(state: GameState, id: BirdId): string {
   if (!birdHere(state, id)) return "";
@@ -117,6 +190,7 @@ export function birdForecastText(state: GameState, id: BirdId): string {
     case "tui": return forecastTui(state);
     case "kaka": return forecastKaka(state);
     case "kiwi": return forecastKiwi(state);
+    case "kea": return forecastKea(state);
     default: return "";
   }
 }

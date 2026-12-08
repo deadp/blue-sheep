@@ -1298,4 +1298,9 @@ chapter index in force now (`config.ts`).
   forages: `kiwiForage` runs `vetScreen(state, kiwiPick(state), { free: true })` on the unscreened flock sheep with the most rare-gene
   entropy (`state.birds.kiwi.foraged`). `forecastKiwi`: who it would turn over and `carrierChance` (from `rareCarrierChance`, the
   records' posteriors) in words.
+- **The kea.** `keaCandidates` (steel or strong-wool items not yet tested), `keaWreckChance(item)` ((100 − q)/200, 2–50 %, half for
+  steel), `keaBlocked`, `offerToKea(state, itemId)` (action `{type:"kea", item}`, click `[data-keaoffer=id]` on the kea's card, once a
+  season, own stream): wrecked (the item is gone) or `Item.keaProof` (sells for `KEA_PROOF` ×1.2: `birdPriceMult` with the kākā's tip,
+  and a "Kea-proof" tag in the woolshed). A kea under 40 fondness pinches the cheapest unentered item with `KEA_PINCH` (0.2) chance
+  each season (`keaPinch`, own stream). `forecastKea`: each candidate's wreck odds in words.
 

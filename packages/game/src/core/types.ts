@@ -80,7 +80,7 @@ export type UpgradeId = "terrier" | "collie" | "maremma" | "cat" | "barn" | "pad
 /** The native birds (DESIGN-v3 §8, Phase 9): they come when their conditions hold, can't be bought, and leave if neglected. */
 export type BirdId = "piwakawaka" | "tui" | "kaka" | "ruru" | "kiwi" | "kea";
 /** A bird's presence: on the farm or not, seasons in a row it has been under BIRD_LEAVE_BELOW fondness, and when it left. */
-export interface BirdState { here: boolean; low: number; left?: number; /** The tūī: the season it last sang over a paddock. */ sung?: number; /** The kiwi: the season it last foraged. */ foraged?: number }
+export interface BirdState { here: boolean; low: number; left?: number; /** The tūī: the season it last sang over a paddock. */ sung?: number; /** The kiwi: the season it last foraged. */ foraged?: number; /** The kea: the season it last tested an item. */ tested?: number }
 
 /** Farm animals that are not sheep: bought as improvements, each with its own fondness. */
 export type PetId = "terrier" | "collie" | "maremma" | "cat";
@@ -627,6 +627,8 @@ export interface Item {
   fantasy?: string;
   /** Its best placing at the A&P show (1 to 3: a ribbon; ribbon items sell for RIBBON_PRICE more). Absent: none. */
   ribbon?: number;
+  /** The kea tested it and couldn't wreck it (Phase 9): sells for KEA_PROOF more. */
+  keaProof?: boolean;
 }
 
 export interface CraftStats { made: number; spun: number }

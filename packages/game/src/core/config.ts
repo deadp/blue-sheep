@@ -218,6 +218,10 @@ export const FARBANK_ROOM = 12;
 export const HILL_ROOM = 8;
 /** The tūī at full power: greeting a sheep also warms each of its paddock-mates by this much, once a season. */
 export const TUI_SONG = 4;
+/** The kea (Phase 9): a Kea-proof item sells for KEA_PROOF more; a wary kea (fondness under BIRD_POWER_FROM) pinches a small item with
+ *  KEA_PINCH chance a season. */
+export const KEA_PROOF = 1.2;
+export const KEA_PINCH = 0.2;
 /** The kākā's tip (Phase 9): the item kind it tips sells for this much more during the season. */
 export const KAKA_TIP = 1.1;
 /** The ruru at full power: a fox is this much less likely to get a lamb, and it catches this share of the mice (with the cat's). */

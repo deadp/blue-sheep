@@ -9,7 +9,7 @@ import {
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
   ackLesson, advanceLesson, lessonInfo, lessonStepMet, skipLesson, tutorialOver, LESSONS,
-  paddocks, landZoneFor, flatsOpen, greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
+  paddocks, landZoneFor, flatsOpen, offerToKea, greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
   sellLot, forecastSale, storeOf, allSources, queueJob, cancelJob, sellItem, itemsOf, itemName, itemPrice, itemKey, demandLevel, seasonLabel,
   type Job,
   type GameState, type Goal, type PetId, type SeasonReport, type Sheep, type UpgradeId,
@@ -83,6 +83,7 @@ export type Action =
   | { type: "upgrade"; id: string }
   /** Give a sheep in the flock, or an owned dog/cat, a treat (1 coin, once a season). Greeting is opening its card. */
   | { type: "treat"; id: string }
+  | { type: "kea"; item: number }
   /** Brush a sheep (pat a dog or the cat): once a season. In the game it is a press-and-hold on the live portrait. */
   | { type: "brush"; id: string }
   | { type: "rename"; id: string; name: string }
@@ -584,6 +585,13 @@ export class App {
     }
   }
 
+  /** Offer an item to the kea (its card's button or the probe action): wrecked, or Kea-proof. */
+  private offerKea(item: number): void {
+    let text = "";
+    this.mutate(() => { text = offerToKea(this.state, item).text; });
+    toast(text);
+  }
+
   /** A treat (the card's button or the probe action): costs a coin, more hearts, a happy noise. */
   private treat(id: string): void {
     const name = isPetId(id) ? PET_NAME[id] : isBirdId(id) ? birdName(id, true) : this.state.sheep[id]?.name ?? "It";
@@ -941,6 +949,7 @@ export class App {
       else if (d["hire"]) this.mutate(() => hireVisitingRam(this.state));
       else if (d["upgrade"]) { const opened = this.buyUpgrade(d["upgrade"]!); if (opened) { this.render(); return; } }
       else if (d["treat"]) this.treat(d["treat"]);
+      else if (d["keaoffer"]) this.offerKea(Number(d["keaoffer"]));
       else if (d["test"]) { const [id, l] = d["test"].split(":"); this.mutate(() => vetTest(this.state, id!, l!)); }
       else if (d["screen"]) this.mutate(() => this.screen(d["screen"]!));
       else if (d["accept"]) this.mutate(() => acceptOrder(this.state, d["accept"]!));
@@ -1073,6 +1082,7 @@ export class App {
       case "hire": this.mutate(() => hireVisitingRam(this.state)); break;
       case "upgrade": this.buyUpgrade(a.id); break;
       case "treat": this.treat(a.id); break;
+      case "kea": this.offerKea(a.item); break;
       case "brush": this.brush(a.id); break;
       case "rename": this.mutate(() => renameSheep(this.state, a.id, a.name)); break;
       case "newGame": this.startNewGame(a.seed); return;

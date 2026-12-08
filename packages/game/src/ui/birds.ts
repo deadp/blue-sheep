@@ -1,11 +1,11 @@
 /** The native birds' card (Phase 9): heart meter, kai, its gift and how strong it is, the checklist that brings it, a leaving warning. */
 import {
   BIRD_IDS, BIRD_KIND, BIRD_KAI, BIRD_POWER_FROM, BIRD_POWER_FULL, birdConditions, birdHere, birdLeavesIn, birdName, birdPower,
-  fondnessOf, fondnessWord, birdForecastText, type BirdId, type GameState,
+  fondnessOf, fondnessWord, birdForecastText, chanceWords, itemName, keaBlocked, keaCandidates, keaWreckChance, type BirdId, type GameState,
 } from "../core/index.js";
 import { careHtml, treatButton } from "./sheep.js";
 import { esc, heartMeter, numbersOn } from "./util.js";
-import { icon } from "./felt/index.js";
+import { btn, icon } from "./felt/index.js";
 
 const BIRD_LINE: Record<BirdId, string> = {
   piwakawaka: "A cheeky fantail that follows you about, snapping up the sandflies you stir from the grass.",
@@ -43,6 +43,16 @@ function birdForecast(state: GameState, id: BirdId): string {
   return t ? `<p class="bird-fore" data-bird-forecast="${id}">${esc(t)}</p>` : "";
 }
 
+/** The kea's offers: each steel or strong item with its wreck odds and an Offer button (Decide → Forecast → Commit). */
+function keaOffers(state: GameState): string {
+  const c = keaCandidates(state);
+  if (!c.length) return "";
+  return `<ul class="plain kea-offers">${c.slice(0, 4).map((it) => {
+    const why = keaBlocked(state, it.id);
+    return `<li data-kea-item="${it.id}"><b>${esc(itemName(it.kind))}</b> <span class="meta">${esc(chanceWords(keaWreckChance(it)))} to be wrecked</span> ${btn("Offer to the kea", { kind: "secondary", icon: "bird", cls: "small", data: { keaoffer: String(it.id) }, disabled: !!why, ...(why ? { title: why } : {}) })}</li>`;
+  }).join("")}</ul>`;
+}
+
 /** A native bird's card: here (care, gift, kai) or not yet (its checklist). */
 export function birdCardHtml(state: GameState, id: BirdId): string {
   const here = birdHere(state, id);
@@ -58,6 +68,7 @@ export function birdCardHtml(state: GameState, id: BirdId): string {
     <div class="pet-job bird-gift"><b>Its gift:</b> ${esc(BIRD_GIFT[id])}${here ? `<p class="meta" data-bird-power="${birdPower(state, id)}">${esc(strengthLine(state, id))}</p>` : ""}${birdForecast(state, id)}</div>
     ${leaves !== null ? `<p class="bird-warn" data-bird-leaves="${leaves}">${icon("warn", "inl")} It feels ignored: it leaves ${leaves === 1 ? "after this season" : `in ${leaves} seasons`} unless you say hello${BIRD_KAI[id] ? " or bring kai" : ""}.</p>` : ""}
     ${here && BIRD_KAI[id] ? `<div class="card-acts">${treatButton(state, id)}</div>` : ""}
+    ${id === "kea" && here ? keaOffers(state) : ""}
   </div>`;
 }
 

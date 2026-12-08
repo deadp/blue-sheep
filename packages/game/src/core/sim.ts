@@ -9,7 +9,7 @@ import { cheapestSheep, removeFromFlock, sheepValue } from "./economy.js";
 import { fondWoolMultiplier, fondnessOf, petFeed, seasonCare, welcomeLamb } from "./care.js";
 import { seasonBirds } from "./birds.js";
 import { flystruckAtShearing, rollFlystrike } from "./fly.js";
-import { kakaTip, kiwiForage } from "./birdpowers.js";
+import { kakaTip, keaPinch, kiwiForage } from "./birdpowers.js";
 import { itemName } from "./craft.js";
 import { announceEvent, applyEvent } from "./events.js";
 import { refillDemand } from "./demand.js";
@@ -188,6 +188,9 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   // The kiwi (Phase 9) forages in spring: a free rare-gene screen on the sheep the records know least about.
   const kiwiFound = kiwiForage(state);
   if (kiwiFound) say(`The kiwi foraged under ${state.sheep[kiwiFound]!.name} in the night: the vet has its rare genes on record now.`);
+  // A wary kea (Phase 9) may pinch a small item.
+  const pinched = keaPinch(state);
+  if (pinched) say(`The kea made off with your ${itemName(pinched.kind).toLowerCase()}.`);
   // The kākā (Phase 9) brings its tip for the season that begins.
   report.kakaTip = kakaTip(state);
   if (report.kakaTip) say(`The kākā is back from the village: ${itemName(report.kakaTip).toLowerCase()} will sell for a little more this season.`);

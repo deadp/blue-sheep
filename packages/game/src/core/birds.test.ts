@@ -246,3 +246,44 @@ describe("the kiwi (Phase 9)", () => {
   });
 });
 
+describe("the kea (Phase 9)", () => {
+  it("tests one steel or strong item a season: wrecked (lost) or Kea-proof (+20 %); the same farm and season give the same result", async () => {
+    const { KEA_PROOF, giveItem, itemValue, keaBlocked, keaCandidates, keaWreckChance, offerToKea } = await import("./index.js");
+    const g = farm(5, ["paddock", "meadow", "hill", "high"]);
+    seasonBirds(g, g.season);
+    const it = giveItem(g, "socks", 70);
+    it.type = "strong";
+    expect(keaBlocked(g, it.id)).toMatch(/trust/); // 15: too wary to test
+    g.care!["kea"]!.level = 80;
+    expect(keaCandidates(g).map((x) => x.id)).toContain(it.id);
+    expect(keaWreckChance(it)).toBeCloseTo(0.15, 9);
+    expect(keaWreckChance({ q: 70, fantasy: "steel" })).toBeCloseTo(0.075, 9);
+    const twin = deserialize(serialize(g));
+    const plain = itemValue(g, it);
+    const r = offerToKea(g, it.id);
+    expect(offerToKea(twin, it.id).wrecked).toBe(r.wrecked); // deterministic
+    if (r.wrecked) expect(g.items?.some((x) => x.id === it.id)).toBe(false);
+    else expect(itemValue(g, it)).toBe(Math.round(plain * KEA_PROOF));
+    const other = giveItem(g, "socks", 70); other.type = "strong";
+    expect(keaBlocked(g, other.id)).toMatch(/this season/);
+  });
+
+  it("a wary kea sometimes pinches the cheapest small item; a trusted one never does", async () => {
+    const { giveItem, keaPinch } = await import("./index.js");
+    let pinched = 0, trusted = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const g = newGame(seed); enterAct(g, 5, undefined, { grant: true }); g.money = 5000;
+      for (const u of ["paddock", "meadow", "hill", "high"] as const) buyUpgrade(g, u);
+      seasonBirds(g, g.season);
+      giveItem(g, "socks", 40); giveItem(g, "socks", 90);
+      if (keaPinch(g)) pinched++;
+      g.care!["kea"]!.level = 80;
+      g.season += 1;
+      if (keaPinch(g)) trusted++;
+    }
+    expect(pinched).toBeGreaterThan(0);
+    expect(pinched).toBeLessThan(20);
+    expect(trusted).toBe(0);
+  });
+});
+
