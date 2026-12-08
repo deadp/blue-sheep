@@ -12,6 +12,10 @@ import { itemName, patternsOf, recipeOf } from "./craft.js";
 import { demandLevel, demandTarget, itemKey } from "./demand.js";
 import { TUI_SONG } from "./config.js";
 import { numberWord } from "./words.js";
+import { RARE_LOCI } from "./rare.js";
+import { rareCarrierChance } from "./knowledge.js";
+import { forecastScreen, screenOpen, vetScreen, wasScreened } from "./vet.js";
+import { flockSheep, seasonOfYear, yearOf } from "./state.js";
 import type { BirdId, GameState } from "./types.js";
 
 /** The ruru's forecast: a fox's odds and the mice caught, without the owl and with it as it stands. */
@@ -62,6 +66,48 @@ export function forecastKaka(state: GameState): string {
   return `${tip ? `Its tip this season: ${itemName(tip).toLowerCase()} sells for a little more.` : "No tip this season."}${keen}`;
 }
 
+/** Does the kiwi forage this year (a spring turn): every year at full power, every other year at half. */
+function kiwiForagesIn(state: GameState, season: number): boolean {
+  const p = birdPower(state, "kiwi");
+  return p > 0 && seasonOfYear(season) === 0 && (p >= 1 || yearOf(season) % 2 === 0) && state.birds?.kiwi?.foraged !== season;
+}
+
+/** The sheep the kiwi would turn over: the flock sheep whose rare genes the records leave most open (not yet screened). */
+export function kiwiPick(state: GameState): string | null {
+  let best: { id: string; h: number } | null = null;
+  for (const s of flockSheep(state)) {
+    if (wasScreened(s)) continue;
+    const h = forecastScreen(state, s.id).entropyBits;
+    if (h > 0 && (!best || h > best.h)) best = { id: s.id, h };
+  }
+  return best?.id ?? null;
+}
+
+/** The chance (from the farm's records, never a genome) that a sheep carries at least one rare wool gene. */
+export function carrierChance(state: GameState, id: string): number {
+  return 1 - RARE_LOCI.reduce((miss, l) => miss * (1 - rareCarrierChance(state, id, l)), 1);
+}
+
+/** The spring turn: the kiwi forages and screens one sheep for free (Phase 9). Returns the sheep, or null. */
+export function kiwiForage(state: GameState): string | null {
+  if (!kiwiForagesIn(state, state.season) || !screenOpen(state)) return null;
+  const id = kiwiPick(state);
+  if (!id) return null;
+  vetScreen(state, id, { free: true });
+  state.birds!.kiwi!.foraged = state.season;
+  return id;
+}
+
+/** The kiwi's forecast: who it would turn over and the odds it finds a carrier there. */
+export function forecastKiwi(state: GameState): string {
+  const p = birdPower(state, "kiwi");
+  if (p <= 0) return "Once it trusts you (and no untrained dog is about), the kiwi will turn up a rare gene now and then.";
+  const id = kiwiPick(state);
+  if (!id) return "Every sheep on the farm has been screened: the kiwi has nothing left to find.";
+  const when = p >= 1 ? "this spring" : "every other spring";
+  return `The kiwi forages ${when}: it would turn over ${state.sheep[id]!.name}, ${chanceWords(carrierChance(state, id))} to carry a rare wool gene.`;
+}
+
 /** The card's forecast line for a bird on the farm ("" when it has none yet). */
 export function birdForecastText(state: GameState, id: BirdId): string {
   if (!birdHere(state, id)) return "";
@@ -70,6 +116,7 @@ export function birdForecastText(state: GameState, id: BirdId): string {
     case "ruru": return forecastRuru(state).text;
     case "tui": return forecastTui(state);
     case "kaka": return forecastKaka(state);
+    case "kiwi": return forecastKiwi(state);
     default: return "";
   }
 }

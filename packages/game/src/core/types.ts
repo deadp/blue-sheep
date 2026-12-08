@@ -80,7 +80,7 @@ export type UpgradeId = "terrier" | "collie" | "maremma" | "cat" | "barn" | "pad
 /** The native birds (DESIGN-v3 §8, Phase 9): they come when their conditions hold, can't be bought, and leave if neglected. */
 export type BirdId = "piwakawaka" | "tui" | "kaka" | "ruru" | "kiwi" | "kea";
 /** A bird's presence: on the farm or not, seasons in a row it has been under BIRD_LEAVE_BELOW fondness, and when it left. */
-export interface BirdState { here: boolean; low: number; left?: number; /** The tūī: the season it last sang over a paddock. */ sung?: number }
+export interface BirdState { here: boolean; low: number; left?: number; /** The tūī: the season it last sang over a paddock. */ sung?: number; /** The kiwi: the season it last foraged. */ foraged?: number }
 
 /** Farm animals that are not sheep: bought as improvements, each with its own fondness. */
 export type PetId = "terrier" | "collie" | "maremma" | "cat";

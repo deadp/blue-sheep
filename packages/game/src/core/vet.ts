@@ -119,12 +119,13 @@ export function forecastScreen(state: GameState, sheepId: string): { gainBits: n
 }
 
 /** Run the screen: tests the six rare genes at once. Returns the discovery cards it earned. */
-export function vetScreen(state: GameState, sheepId: string): Discovery[] {
+export function vetScreen(state: GameState, sheepId: string, opts: { free?: boolean } = {}): Discovery[] {
   if (!screenOpen(state)) throw new Error("The vet can't screen for rare genes yet.");
   const s = vetSubject(state, sheepId);
   if (wasScreened(s)) throw new Error(`${s.name} has already been screened.`);
-  if (state.money < RARE_SCREEN_FEE) throw new Error(`The screen costs ${RARE_SCREEN_FEE} coins, and you have ${state.money}.`);
-  state.money -= RARE_SCREEN_FEE;
+  // `free`: the kiwi's yearly forage (Phase 9) turns up what the screen would, at no fee.
+  if (!opts.free && state.money < RARE_SCREEN_FEE) throw new Error(`The screen costs ${RARE_SCREEN_FEE} coins, and you have ${state.money}.`);
+  if (!opts.free) state.money -= RARE_SCREEN_FEE;
   const g = genomeOf(s);
   for (const l of RARE_LOCI) s.tested[l] = genotypeString(g, species.map, l);
   const found = rareFactsFor(state, sheepId).filter((f: Fact) => f.certain);

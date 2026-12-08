@@ -1294,4 +1294,8 @@ chapter index in force now (`config.ts`).
   whose meter stands highest: `state.kakaTip = { kind, season }`, `SeasonReport.kakaTip`; that kind sells for `KAKA_TIP` (×1.1) that
   season (`kakaTipMult`, in `itemValue`, `sellItem`, `sellItems` and the woolshed's Sell button). `forecastKaka`: the tip and the
   village's keenest kinds next season.
+- **The kiwi.** Each spring turn (every spring at full power, every other at half; never in a season with an untrained dog) a kiwi
+  forages: `kiwiForage` runs `vetScreen(state, kiwiPick(state), { free: true })` on the unscreened flock sheep with the most rare-gene
+  entropy (`state.birds.kiwi.foraged`). `forecastKiwi`: who it would turn over and `carrierChance` (from `rareCarrierChance`, the
+  records' posteriors) in words.
 

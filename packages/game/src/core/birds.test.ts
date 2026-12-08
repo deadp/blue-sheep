@@ -223,3 +223,26 @@ describe("the kākā (Phase 9)", () => {
   });
 });
 
+describe("the kiwi (Phase 9)", () => {
+  it("at full power forages once each spring: a free rare-gene screen on the sheep the records know least about; not with an untrained dog", async () => {
+    const { kiwiForage, kiwiPick, forecastKiwi } = await import("./index.js");
+    const g = farm(4, ["bushI", "bushII", "traps"]);
+    seasonBirds(g, g.season);
+    g.care!["kiwi"]!.level = 80;
+    while (g.season % 4 !== 0) g.season++;
+    const pick = kiwiPick(g)!;
+    expect(pick).toBeTruthy();
+    expect(forecastKiwi(g)).toMatch(new RegExp(g.sheep[pick]!.name));
+    const coins = g.money;
+    expect(kiwiForage(g)).toBe(pick);
+    expect(g.money).toBe(coins); // free
+    expect(Object.keys(g.sheep[pick]!.tested).length).toBeGreaterThanOrEqual(6);
+    expect(kiwiForage(g)).toBeNull(); // once a season
+    g.season += 1;
+    expect(kiwiForage(g)).toBeNull(); // summer
+    g.season += 3;
+    buyUpgrade(g, "terrier");
+    expect(kiwiForage(g)).toBeNull(); // an untrained dog: it keeps out of sight
+  });
+});
+
