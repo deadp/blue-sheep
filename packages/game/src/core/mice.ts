@@ -3,8 +3,9 @@
  * mice spoil part of the wool clip (MICE_WOOL) and eat hay (MICE_FEED coins a head). The farm cat catches
  * most of them (CAT_CATCH_FLOOR, rising to all of them when the cat is devoted to you).
  */
+import { birdPower } from "./birds.js";
 import type { Rng } from "@blue-sheep/genetics";
-import { MICE_CHANCE, MICE_FEED, MICE_WOOL, PET_NAME } from "./config.js";
+import { RURU_MICE, MICE_CHANCE, MICE_FEED, MICE_WOOL, PET_NAME } from "./config.js";
 import { ownedPets, petEffort } from "./care.js";
 import { addLog, seasonLabel } from "./state.js";
 import type { GameState, MiceReport } from "./types.js";
@@ -16,8 +17,9 @@ export function hasCat(state: GameState): boolean {
 }
 
 /** Share of the mice the cat catches (0 without a cat). */
-export function catCatch(state: GameState, withCat = hasCat(state)): number {
-  return withCat ? petEffort(state, "cat") : 0;
+export function catCatch(state: GameState, withCat = hasCat(state), ruru = birdPower(state, "ruru")): number {
+  // The ruru (Phase 9) hunts mice too, at up to half the cat's rate; together they miss only what both miss.
+  return 1 - (1 - (withCat ? petEffort(state, "cat") : 0)) * (1 - RURU_MICE * ruru);
 }
 
 /** Are mice due this season? */

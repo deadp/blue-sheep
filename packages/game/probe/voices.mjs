@@ -96,6 +96,16 @@ export const voices = {
         fs.writeFileSync(path.join(dir, `series-${age}-${p}-${k + 1}.wav`), wav(Float32Array.from(out.samples), out.sampleRate));
       }
     }
+    // the native birds' calls (Phase 9): rendered as the game plays them; each must make a sound
+    for (const b of ["piwakawaka", "tui", "kaka", "ruru", "kiwi", "kea"]) {
+      const out = await render(b, "random");
+      if (!out) throw new ProbeError(`no voice for the ${b}`);
+      const x = Float32Array.from(out.samples), st = stats(x, out.sampleRate);
+      if (st.peakDb < -40) throw new ProbeError(`the ${b}'s call rendered silence (peak ${st.peakDb.toFixed(1)} dBFS)`);
+      if (st.peakDb > 0) throw new ProbeError(`the ${b}'s call clips (peak ${st.peakDb.toFixed(1)} dBFS)`);
+      fs.writeFileSync(path.join(dir, `bird-${b}.wav`), wav(x, out.sampleRate));
+      ctx.note(`${b}: ${st.length.toFixed(2)} s, peak ${st.peakDb.toFixed(1)} dB`);
+    }
     const rows = ["voice          designed  measured  length  peak dB  rms dB"];
     for (const [k, t] of Object.entries(table)) {
       rows.push(`${k.padEnd(14)} ${t.designed.toFixed(0).padStart(6)} Hz ${t.pitch.toFixed(0).padStart(5)} Hz ${t.length.toFixed(2).padStart(6)}s ${t.peakDb.toFixed(1).padStart(7)} ${t.rmsDb.toFixed(1).padStart(7)}`);

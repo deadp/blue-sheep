@@ -9,7 +9,7 @@ import {
   seasonOfYear, serialize, unplanMating, vetTest, vetScreen, forecastScreen, rareFactsFor, rareWoolOf, seasonalWool, yearOf, personalityOf, woolOf, breedFractions, breedShares, mainBreed,
   advanceTutorial, newTutorialGame, skipTutorial, tutorialActive, tutorialInfo, tutorialStep, TUTORIAL_STEPS,
   ackLesson, advanceLesson, lessonInfo, lessonStepMet, skipLesson, tutorialOver, LESSONS,
-  greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
+  paddocks, landZoneFor, flatsOpen, offerToKea, greetAnimal, giveTreat, brushAnimal, fondnessOf, isPetId, isBirdId, birdHere, birdName, birdsHere, ownedPets, PET_NAME, forecastUpgrade, upgradeBlocked, upgradeOffered,
   sellLot, forecastSale, storeOf, allSources, queueJob, cancelJob, sellItem, itemsOf, itemName, itemPrice, itemKey, demandLevel, seasonLabel,
   type Job,
   type GameState, type Goal, type PetId, type SeasonReport, type Sheep, type UpgradeId,
@@ -21,9 +21,9 @@ import {
   type ActionData, type PanelName, type TutorialTarget, type View,
 } from "./ui/index.js";
 import { lambTier } from "./ui/ceremony.js";
-import { fastForward } from "./debug.js";
+import { fastForward, plantBirds } from "./debug.js";
 import { AUTOLITE_KEY, recallLite, rememberLite } from "./autolite.js";
-import { Voices, bleatSeries, happySeries, petVoiceFor, renderOffline, voiceFor, type Voice, type VoiceInput } from "./audio/index.js";
+import { Voices, bleatSeries, happySeries, petVoiceFor, birdVoiceFor, renderOffline, voiceFor, type Voice, type VoiceInput } from "./audio/index.js";
 
 /**
  * The six chapters (Phase 7) start fresh under a new key: the v3 save is not migrated (rule 27-09-2026). Older saves
@@ -44,12 +44,6 @@ const DETAIL_KEY = "blue-sheep-detail";
 const AUTOLITE_TOLD_KEY = "blue-sheep-autolite-told";
 type DetailPref = "auto" | "full" | "lite";
 export const VERSION = "1.0.0";
-/** Sheep that fit in the home paddock before the rest move to the creek flats (and the flats before the far bank). */
-const PADDOCK_ROOM = 10;
-const FLATS_ROOM = 8;
-/** Once the terraces are open: the far bank holds this many, the terraces the next HILL_ROOM, the high country the rest. */
-const FARBANK_ROOM = 12;
-const HILL_ROOM = 8;
 /** Which farm improvement opens which land (DESIGN-v3 §9): mending the far paddock's fence opens the creek flats,
  *  renting the long meadow builds the bridge to the far bank. */
 const LAND_UPGRADE: Partial<Record<AreaId, UpgradeId>> = { flats: "paddock", farbank: "meadow", terraces: "hill", high: "high" };
@@ -89,6 +83,7 @@ export type Action =
   | { type: "upgrade"; id: string }
   /** Give a sheep in the flock, or an owned dog/cat, a treat (1 coin, once a season). Greeting is opening its card. */
   | { type: "treat"; id: string }
+  | { type: "kea"; item: number }
   /** Brush a sheep (pat a dog or the cat): once a season. In the game it is a press-and-hold on the live portrait. */
   | { type: "brush"; id: string }
   | { type: "rename"; id: string; name: string }
@@ -177,6 +172,8 @@ export class App {
     if (q.get("act") !== null) {
       const ff = fastForward(seed ?? 7, Number(q.get("act")), q.get("rare") ?? undefined, q.get("golden") === "1");
       this.state = ff.state;
+      // `?bird=tui` (or "tui,kaka", "all"): those native birds on the farm at their start fondness (probes, screenshots)
+      if (q.get("bird")) plantBirds(this.state, q.get("bird")!);
       this.view.report = ff.report;
       this.persist = false;
     } else if (q.get("tutorial") === "1") {
@@ -240,6 +237,7 @@ export class App {
       // a scratch behind the ears: it bleats, and (cosmetic only) a couple of hearts float up in the field
       onPortraitClick: (id) => { this.bleat(id, true); if (this.state.flock.includes(id)) this.world.love(id, 2); },
       onPet: (id) => this.guard(() => this.onPetClick(id)),
+      onBird: (id) => this.guard(() => { this.openPanel("animal", id); this.render(); }),
       // brushing the live portrait: a swish per stroke; a full brushing counts for fondness once a season
       onBrush: (id, phase) => { if (phase === "stroke") this.voices.swish(); else this.guard(() => this.brush(id)); },
       // a felt price tag's "Open this land": the market's improvements, with that one's forecast
@@ -269,6 +267,7 @@ export class App {
    */
   private voiceOf(id: string): Voice | null {
     if (isPetId(id)) return petVoiceFor(id, fondnessOf(this.state, id));
+    if (isBirdId(id)) return birdVoiceFor(id, fondnessOf(this.state, id));
     const s = this.state.sheep[id];
     if (!s) return null;
     return voiceFor({
@@ -501,7 +500,7 @@ export class App {
 
   /** Second paddock opens with the bigger flock (cap 16, act 3 onward) or when the player mends its fence. */
   private paddock2Open(): boolean {
-    return this.state.flockCap >= 16 || this.state.act >= 3 || hasUpgrade(this.state, "paddock");
+    return flatsOpen(this.state);
   }
 
   snapshot(): WorldSnapshot {
@@ -520,28 +519,16 @@ export class App {
       return null;
     };
     const out: WorldSheep[] = [];
-    const meadow = hasUpgrade(s, "meadow"), hill = hasUpgrade(s, "hill"), high = hasUpgrade(s, "high");
-    let inPaddock = 0, inFlats = 0, inFarbank = 0, inHill = 0;
-    // Home paddock first, then the flats, the far bank, the terraces and the high country (each only once it is open).
-    const landZone = (): Zone => {
-      if (!p2 || inPaddock < PADDOCK_ROOM) { inPaddock++; return "paddock"; }
-      if (!meadow || inFlats < FLATS_ROOM) { inFlats++; return "paddock2"; }
-      if (!hill || inFarbank < FARBANK_ROOM) { inFarbank++; return "meadow"; }
-      if (!high || inHill < HILL_ROOM) { inHill++; return "hill"; }
-      return "high";
-    };
+    // The paddock rule lives in core (core/paddocks.ts): home paddock first, then the flats, far bank, terraces, high country.
+    const placed = paddocks(s);
     for (const id of s.flock) {
       const x = s.sheep[id];
-      if (!x) continue;
-      let zone: Zone;
-      if (x.ill || (winter && !isAdult(x, s.season))) zone = "barn";
-      else zone = landZone();
-      out.push(this.worldSheep(x, zone, marker(x)));
+      if (x) out.push(this.worldSheep(x, placed.of.get(id) ?? "paddock", marker(x)));
     }
     // Probe only (`__game.debug.crowd(n)`): n stand-in sheep (copies of the flock's) placed by the same paddock rule, for the perf budget.
     const flockOut = out.filter((w) => w.zone !== "barn");
     for (let k = 0; k < this.debugCrowd && flockOut.length; k++) {
-      out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone: landZone(), marker: null });
+      out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone: landZoneFor(s, placed.n), marker: null });
     }
     for (const id of s.market) {
       const x = s.sheep[id];
@@ -559,9 +546,10 @@ export class App {
       fairToday: s.unlocks.includes("fair") && s.fair.nextSeason === s.season,
       upgrades: [...(s.upgrades ?? [])],
       pets: ownedPets(s).map((p) => ({ id: p, name: PET_NAME[p], fondness: fondnessOf(s, p) })),
+      birds: birdsHere(s).map((b) => ({ id: b, name: birdName(b, true), fondness: fondnessOf(s, b) })),
       land: this.landInfo(),
-      // The bush edge grows with the chapters until Phase 9's plantings take it over: I with the woolshed, II with True blue.
-      bushLevel: s.act >= 3 ? 2 : s.act >= 2 ? 1 : 0,
+      // The bush edge grows with the plantings (Phase 9): I with "Plant the bush edge", II with the native fruiting trees.
+      bushLevel: hasUpgrade(s, "bushII") ? 2 : hasUpgrade(s, "bushI") ? 1 : 0,
     };
   }
 
@@ -600,9 +588,16 @@ export class App {
     }
   }
 
+  /** Offer an item to the kea (its card's button or the probe action): wrecked, or Kea-proof. */
+  private offerKea(item: number): void {
+    let text = "";
+    this.mutate(() => { text = offerToKea(this.state, item).text; });
+    toast(text);
+  }
+
   /** A treat (the card's button or the probe action): costs a coin, more hearts, a happy noise. */
   private treat(id: string): void {
-    const name = isPetId(id) ? PET_NAME[id] : this.state.sheep[id]?.name ?? "It";
+    const name = isPetId(id) ? PET_NAME[id] : isBirdId(id) ? birdName(id, true) : this.state.sheep[id]?.name ?? "It";
     this.mutate(() => giveTreat(this.state, id));
     this.loveQueue.set(id, 6);
     this.bleat(id, true);
@@ -862,7 +857,7 @@ export class App {
     if (!panel) throw new Error(`There is no "${String(name)}" panel.`);
     const s = this.state;
     const flock = s.flock.map((x) => s.sheep[x]!);
-    if (id !== undefined && !s.sheep[id] && !(panel === "animal" && isPetId(id))) throw new Error("I can't find that sheep.");
+    if (id !== undefined && !s.sheep[id] && !(panel === "animal" && (isPetId(id) || isBirdId(id)))) throw new Error("I can't find that sheep.");
     this.view.tab = tab;
     this.view.tray = false;
     if (panel !== "market" && panel !== "woolshed") this.view.sale = undefined;
@@ -876,6 +871,8 @@ export class App {
         if (this.view.sheepId) this.greet(this.view.sheepId);
         break;
       case "animal": {
+        // A native bird's card: greet it when it's on the farm; one that isn't shows what would bring it.
+        if (id && isBirdId(id)) { this.view.sheepId = id; if (birdHere(s, id)) { this.greet(id); this.bleat(id); } break; }
         const own = ownedPets(s);
         const pet: PetId | null = id && isPetId(id) && own.includes(id) ? id : own[0] ?? null;
         this.view.sheepId = pet;
@@ -955,6 +952,7 @@ export class App {
       else if (d["hire"]) this.mutate(() => hireVisitingRam(this.state));
       else if (d["upgrade"]) { const opened = this.buyUpgrade(d["upgrade"]!); if (opened) { this.render(); return; } }
       else if (d["treat"]) this.treat(d["treat"]);
+      else if (d["keaoffer"]) this.offerKea(Number(d["keaoffer"]));
       else if (d["test"]) { const [id, l] = d["test"].split(":"); this.mutate(() => vetTest(this.state, id!, l!)); }
       else if (d["screen"]) this.mutate(() => this.screen(d["screen"]!));
       else if (d["accept"]) this.mutate(() => acceptOrder(this.state, d["accept"]!));
@@ -1087,6 +1085,7 @@ export class App {
       case "hire": this.mutate(() => hireVisitingRam(this.state)); break;
       case "upgrade": this.buyUpgrade(a.id); break;
       case "treat": this.treat(a.id); break;
+      case "kea": this.offerKea(a.item); break;
       case "brush": this.brush(a.id); break;
       case "rename": this.mutate(() => renameSheep(this.state, a.id, a.name)); break;
       case "newGame": this.startNewGame(a.seed); return;

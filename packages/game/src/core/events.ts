@@ -1,7 +1,8 @@
 /** Winter events: announced a season ahead (so they are decisions), resolved in winter. */
+import { birdPower } from "./birds.js";
 import type { Rng } from "@blue-sheep/genetics";
 import { woolOf } from "./colour.js";
-import { DOG_GUARD, DOG_IDS, FOX_GUARD_BOLDNESS, PET_NAME, WOLF_MIN_ACT } from "./config.js";
+import { RURU_FOX_CUT, DOG_GUARD, DOG_IDS, FOX_GUARD_BOLDNESS, PET_NAME, WOLF_MIN_ACT } from "./config.js";
 import { ownedPets, petEffort } from "./care.js";
 import { removeFromFlock } from "./economy.js";
 import { addLog, flockSheep, isAdult, seasonOfYear } from "./state.js";
@@ -42,9 +43,11 @@ export function dogGuardChance(state: GameState, dog: DogId, kind: Predator): nu
  * Chance the predator takes a lamb if it comes and there are lambs in the field, with these dogs keeping
  * watch (default: the dogs you own). A bold grown sheep always sees a fox off.
  */
-export function predatorRisk(state: GameState, kind: Predator, dogs: DogId[] = ownedDogs(state)): number {
+export function predatorRisk(state: GameState, kind: Predator, dogs: DogId[] = ownedDogs(state), ruru = birdPower(state, "ruru")): number {
   if (kind === "fox" && foxGuard(state)) return 0;
-  return dogs.reduce((miss, d) => miss * (1 - dogGuardChance(state, d, kind)), 1);
+  // The ruru's night watch (Phase 9) scares off some foxes; it is no match for a wolf.
+  const owl = kind === "fox" ? 1 - RURU_FOX_CUT * ruru : 1;
+  return dogs.reduce((miss, d) => miss * (1 - dogGuardChance(state, d, kind)), 1) * owl;
 }
 
 export function announceText(kind: EventKind, colour: string | null): string {

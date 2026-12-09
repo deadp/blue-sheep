@@ -74,7 +74,13 @@ export interface LogEntry { season: number; text: string }
 
 /** Farm improvements (definitions and prices in config.ts). The three dogs and the cat are animals too (PetId). */
 export type UpgradeId = "terrier" | "collie" | "maremma" | "cat" | "barn" | "paddock" | "shearing" | "meadow" | "hill" | "high"
+  | "bushI" | "bushII" | "nestBox" | "kiwiTraining" | "bell" | "traps"
   | "drumCarder" | "millShare" | "wheel" | "wheel2" | "circle" | "knitHall" | "tableLoom" | "floorLoom" | "feltTable" | "feltSink" | "press";
+
+/** The native birds (DESIGN-v3 §8, Phase 9): they come when their conditions hold, can't be bought, and leave if neglected. */
+export type BirdId = "piwakawaka" | "tui" | "kaka" | "ruru" | "kiwi" | "kea";
+/** A bird's presence: on the farm or not, seasons in a row it has been under BIRD_LEAVE_BELOW fondness, and when it left. */
+export interface BirdState { here: boolean; low: number; left?: number; /** The tūī: the season it last sang over a paddock. */ sung?: number; /** The kiwi: the season it last foraged. */ foraged?: number; /** The kea: the season it last tested an item. */ tested?: number }
 
 /** Farm animals that are not sheep: bought as improvements, each with its own fondness. */
 export type PetId = "terrier" | "collie" | "maremma" | "cat";
@@ -406,8 +412,14 @@ export interface GameState {
   upgrades?: UpgradeId[];
   /** Fondness per animal (sheep id or PetId). Missing records use a default by origin (core/care.ts). */
   care?: Record<string, CareRecord>;
+  /** The native birds that have come to the farm (absent in older saves: none yet). Fondness lives in `care`. */
+  birds?: Partial<Record<BirdId, BirdState>>;
   /** The season mice are expected in the barn, announced a season ahead (null: none coming). */
   mice?: number | null;
+  /** Flystrike (Phase 9): the sheep struck this summer, whose fleece is spoiled at the autumn shearing (absent/null: none). */
+  flystruck?: { sheep: string; season: number } | null;
+  /** The kākā's tip for a season (Phase 9): that item kind sells for KAKA_TIP more then (absent/null: none). */
+  kakaTip?: { kind: string; season: number } | null;
   /** The wool store: fleece lots from shearing, waiting to be sold (core/woolstore.ts). Absent: empty. */
   store?: FleeceLot[];
   /** Sell each clip to the wool buyer at shearing (default true; core/woolstore.ts). */
@@ -615,6 +627,8 @@ export interface Item {
   fantasy?: string;
   /** Its best placing at the A&P show (1 to 3: a ribbon; ribbon items sell for RIBBON_PRICE more). Absent: none. */
   ribbon?: number;
+  /** The kea tested it and couldn't wreck it (Phase 9): sells for KEA_PROOF more. */
+  keaProof?: boolean;
 }
 
 export interface CraftStats { made: number; spun: number }
@@ -675,4 +689,10 @@ export interface SeasonReport {
   forecastsSeen: Record<string, CrossForecast>;
   /** Mating actually resolved, keyed by ewe id -> ram id. */
   matings: Record<string, string>;
+  /** Birds that arrived, left or came back this season (Phase 9). */
+  birdNews?: { id: BirdId; kind: "arrived" | "left" | "back"; text: string }[];
+  /** Flystrike struck this sheep this summer (Phase 9); its fleece is spoiled at the autumn shearing. */
+  flystrike?: string | null;
+  /** The kākā's tip for the season that begins (Phase 9). */
+  kakaTip?: string | null;
 }

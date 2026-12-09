@@ -24,6 +24,8 @@ export type Personality = "shy" | "calm" | "curious" | "bold";
 export type WorldUpgrade = "paddock" | "terrier" | "collie" | "maremma" | "cat" | "barn" | "shearing" | "meadow";
 /** The farm's other animals: three dogs and a cat. */
 export type PetKind = "terrier" | "collie" | "maremma" | "cat";
+/** The native birds (Phase 9), as the world draws them. */
+export type BirdKind = "piwakawaka" | "tui" | "kaka" | "ruru" | "kiwi" | "kea";
 
 export interface WorldSheep {
   id: string;
@@ -100,9 +102,11 @@ export interface WorldSnapshot {
   land?: LandInfo[];
   /** How far the native bush edge has grown (0 bare, 1 bush edge I, 2 bush edge II); absent: 0. */
   bushLevel?: 0 | 1 | 2;
+  /** Native birds on the farm (Phase 9), each at its own spot; absent: none. */
+  birds?: { id: BirdKind; name: string; fondness?: number }[];
 }
 
-export type HoverTarget = { kind: "sheep"; id: string } | { kind: "hotspot"; id: Hotspot } | { kind: "pet"; id: PetKind } | null;
+export type HoverTarget = { kind: "sheep"; id: string } | { kind: "hotspot"; id: Hotspot } | { kind: "pet"; id: PetKind } | { kind: "bird"; id: BirdKind } | null;
 
 export interface WorldHandlers {
   onSheep(id: string): void;
@@ -112,6 +116,8 @@ export interface WorldHandlers {
   onPortraitClick?(id: string): void;
   /** A dog or the cat was clicked in the field. */
   onPet?(id: PetKind): void;
+  /** A native bird was clicked (Phase 9). */
+  onBird?(id: BirdKind): void;
   /**
    * The live portrait's fleece is being brushed (click-and-drag over the sheep). "stroke": a stretch of
    * brushing (for a swish sound, a few times a second at most); "done": one full brushing has been given,

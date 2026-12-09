@@ -1,4 +1,4 @@
-import { petVoiceFor } from "./voice.js";
+import { birdVoiceFor, petVoiceFor } from "./voice.js";
 import { describe, expect, it } from "vitest";
 import { bleatSeries, happySeries, seriesLength, voiceFor, type VoiceInput, type VoicePersonality } from "./voice.js";
 
@@ -140,3 +140,30 @@ describe("happySeries (being brushed or patted)", () => {
     expect(happySeries(petVoiceFor("cat"))[0]!.pitch).toBeLessThan(1);
   });
 });
+
+describe("native bird calls (Phase 9)", () => {
+  const birds = ["piwakawaka", "tui", "kaka", "ruru", "kiwi", "kea"] as const;
+  it("each bird has its own clean voice, above a sheep's; fondness never changes the pitch", () => {
+    const pitches = birds.map((b) => birdVoiceFor(b).pitch);
+    expect(new Set(pitches).size).toBe(birds.length);
+    for (const b of birds) {
+      const v = birdVoiceFor(b), fond = birdVoiceFor(b, 100);
+      expect(v.species).toBe("bird");
+      expect(v.pitch).toBeGreaterThan(400);
+      expect(fond.pitch).toBe(v.pitch);
+      expect(fond.warmth).toBeGreaterThan(v.warmth ?? 0);
+    }
+    expect(birdVoiceFor("kaka").roughness).toBeGreaterThan(birdVoiceFor("tui").roughness); // the kākā screeches, the tūī rings
+  });
+  it("call patterns: cheeps for the fantail, more-pork (high then low) for the ruru, a rising whistle for the kiwi", () => {
+    const fixed = () => 0.9;
+    const fan = bleatSeries(birdVoiceFor("piwakawaka"), fixed);
+    expect(fan.length).toBeGreaterThanOrEqual(3);
+    const ruru = bleatSeries(birdVoiceFor("ruru"), fixed);
+    expect(ruru.length).toBe(2);
+    expect(ruru[1]!.pitch).toBeLessThan(ruru[0]!.pitch);
+    expect(birdVoiceFor("kiwi").glide).toBeGreaterThan(0);
+    expect(birdVoiceFor("kea").glide).toBeLessThan(0);
+  });
+});
+

@@ -8,16 +8,53 @@
 import {
   CAT_CATCH_FLOOR, DOG_FOND_FLOOR, FOND_BRUSH, FOND_DECAY, FOND_GRACE, FOND_GREET, FOND_LAMB_BASE, FOND_LAMB_FROM_DAM,
   FOND_PET_START, FOND_START, FOND_TREAT, FOND_WOOL_FROM, FOND_WOOL_LOW, FOND_WOOL_LOW_FROM, FOND_WOOL_MAX,
-  FOND_WORDS, PET_FEED, PET_IDS, PET_NAME, SHEARING_BONUS, TREAT_COST,
+  FOND_WORDS, PET_FEED, PET_IDS, PET_NAME, SHEARING_BONUS, TREAT_COST, BIRD_IDS, BIRD_KAI, BIRD_NAME, BIRD_POWER_FROM, BIRD_POWER_FULL, BIRD_START, FANTAIL_GREET, TRAP_UPKEEP, TUI_SONG,
 } from "./config.js";
 import { woolIncome } from "./economy.js";
 import { addLog, isAdult } from "./state.js";
-import type { CareRecord, GameState, PetId, Sheep } from "./types.js";
+import { paddockMates } from "./paddocks.js";
+import type { BirdId, CareRecord, GameState, PetId, Sheep } from "./types.js";
 
 const clamp100 = (v: number) => Math.max(0, Math.min(100, v));
 
 export function isPetId(id: string): id is PetId {
   return (PET_IDS as string[]).includes(id);
+}
+
+export function isBirdId(id: string): id is BirdId {
+  return (BIRD_IDS as string[]).includes(id);
+}
+
+/** Is this native bird on the farm now (core/birds.ts)? */
+export function birdHere(state: GameState, id: BirdId): boolean {
+  return !!state.birds?.[id]?.here;
+}
+
+/** A bird's power from its fondness (core/birds.ts `powerCurve`, worked out here to keep care free of birds' imports). */
+function curve(state: GameState, id: BirdId): number {
+  if (!birdHere(state, id)) return 0;
+  const f = state.care?.[id]?.level ?? BIRD_START;
+  return f < BIRD_POWER_FROM ? 0 : 0.5 + 0.5 * Math.min(1, (f - BIRD_POWER_FROM) / (BIRD_POWER_FULL - BIRD_POWER_FROM));
+}
+/** The fantail's power now (it rests in winter). */
+function fantailPower(state: GameState): number {
+  return Math.floor(((state.season % 4) + 4) % 4) === 3 ? 0 : curve(state, "piwakawaka");
+}
+
+/**
+ * The tūī sings over the paddock (Phase 9): once a season, greeting a sheep also warms each of its paddock-mates by TUI_SONG × its
+ * power (rounded). Returns how many sheep it reached.
+ */
+export function tuiSong(state: GameState, id: string): number {
+  const b = state.birds?.tui;
+  const p = curve(state, "tui");
+  if (!b?.here || p <= 0 || b.sung === state.season || isPetId(id) || isBirdId(id)) return 0;
+  const gain = Math.round(TUI_SONG * p);
+  const mates = paddockMates(state, id);
+  for (const m of mates) { const r = record(state, m); r.level = clamp100(r.level + gain); r.cared = state.season; }
+  b.sung = state.season;
+  if (mates.length) addLog(state, `The tūī sang over the paddock: ${mates.length} sheep warmed to you.`);
+  return mates.length;
 }
 
 /** Owned dogs and cat, in PET_IDS order. */
@@ -26,19 +63,21 @@ export function ownedPets(state: GameState): PetId[] {
   return PET_IDS.filter((p) => (up as string[]).includes(p));
 }
 
-/** Coins of food the dogs and cat eat a season, all together. */
+/** Coins of food the dogs and cat eat a season, all together, plus the trapping line's upkeep (Phase 9). */
 export function petFeed(state: GameState): number {
-  return ownedPets(state).reduce((t, p) => t + PET_FEED[p], 0);
+  return ownedPets(state).reduce((t, p) => t + PET_FEED[p], 0) + ((state.upgrades ?? []).includes("traps") ? TRAP_UPKEEP : 0);
 }
 
-/** Can the player greet or treat this animal (a sheep in the flock, or a dog/cat they own)? */
+/** Can the player greet or treat this animal (a sheep in the flock, a dog/cat they own, or a native bird on the farm)? */
 export function isOwnAnimal(state: GameState, id: string): boolean {
+  if (isBirdId(id)) return birdHere(state, id);
   return isPetId(id) ? ownedPets(state).includes(id) : state.flock.includes(id);
 }
 
 /** Fondness an animal has before any record exists: by where it came from. */
 export function defaultFondness(state: GameState, id: string): number {
   if (isPetId(id)) return FOND_PET_START;
+  if (isBirdId(id)) return BIRD_START;
   const s = state.sheep[id];
   return s ? FOND_START[s.origin] ?? FOND_START.founder : FOND_START.market;
 }
@@ -95,9 +134,12 @@ export function greetAnimal(state: GameState, id: string): number {
   if (!isOwnAnimal(state, id) || greetedThisSeason(state, id)) return 0;
   const r = record(state, id);
   const before = r.level;
-  r.level = clamp100(r.level + FOND_GREET);
+  // The fantail (Phase 9) follows you about: a sheep you greet warms to you a little more (rounded; nothing in winter).
+  const fantail = !isPetId(id) && !isBirdId(id) ? Math.round(FANTAIL_GREET * fantailPower(state)) : 0;
+  r.level = clamp100(r.level + FOND_GREET + fantail);
   r.greeted = state.season;
   r.cared = state.season;
+  tuiSong(state, id);
   return r.level - before;
 }
 
@@ -110,7 +152,7 @@ export function brushedThisSeason(state: GameState, id: string): boolean {
  * +FOND_BRUSH. Returns the fondness gained (0 when already brushed this season or not your animal).
  */
 export function brushAnimal(state: GameState, id: string): number {
-  if (!isOwnAnimal(state, id) || brushedThisSeason(state, id)) return 0;
+  if (!isOwnAnimal(state, id) || isBirdId(id) || brushedThisSeason(state, id)) return 0; // wild birds aren't for brushing
   const r = record(state, id);
   const before = r.level;
   r.level = clamp100(r.level + FOND_BRUSH);
@@ -122,7 +164,7 @@ export function brushAnimal(state: GameState, id: string): number {
 
 /** What brushing would do now, in words (fondness before → after), or null when it can't be done. */
 export function forecastBrush(state: GameState, id: string): { before: number; after: number; text: string } | null {
-  if (!isOwnAnimal(state, id) || brushedThisSeason(state, id)) return null;
+  if (!isOwnAnimal(state, id) || isBirdId(id) || brushedThisSeason(state, id)) return null;
   const before = fondnessOf(state, id);
   const after = clamp100(before + FOND_BRUSH);
   const verb = isPetId(id) ? "A pat" : "A brush";
@@ -136,9 +178,16 @@ export function forecastBrush(state: GameState, id: string): { before: number; a
 /** Why a treat can't be given now (null when it can). */
 export function treatBlocked(state: GameState, id: string): string | null {
   if (!isOwnAnimal(state, id)) return "Only your own animals can have treats.";
-  if (treatedThisSeason(state, id)) return `${nameOf(state, id)} has had a treat this season.`;
-  if (state.money < TREAT_COST) return `A treat costs ${TREAT_COST} coin — you have ${state.money}.`;
+  if (isBirdId(id) && !BIRD_KAI[id]) return `${nameOf(state, id)} doesn't take kai: a hello is all it wants.`;
+  if (treatedThisSeason(state, id)) return `${nameOf(state, id)} has had ${isBirdId(id) ? "kai" : "a treat"} this season.`;
+  const cost = treatCost(id);
+  if (state.money < cost) return `${isBirdId(id) ? "Kai" : "A treat"} costs ${cost} coin${cost === 1 ? "" : "s"} — you have ${state.money}.`;
   return null;
+}
+
+/** A treat's cost: TREAT_COST, or a bird's kai (BIRD_KAI). */
+export function treatCost(id: string): number {
+  return isBirdId(id) ? BIRD_KAI[id] : TREAT_COST;
 }
 
 /** Give a treat: costs TREAT_COST coins, once per animal per season. Returns the fondness gained. */
@@ -147,11 +196,11 @@ export function giveTreat(state: GameState, id: string): number {
   if (blocked) throw new Error(blocked);
   const r = record(state, id);
   const before = r.level;
-  state.money -= TREAT_COST;
+  state.money -= treatCost(id);
   r.level = clamp100(r.level + FOND_TREAT);
   r.treated = state.season;
   r.cared = state.season;
-  addLog(state, `${nameOf(state, id)} had a treat and nuzzled your hand.`);
+  addLog(state, isBirdId(id) ? `${nameOf(state, id)} took the kai and stayed close.` : `${nameOf(state, id)} had a treat and nuzzled your hand.`);
   return r.level - before;
 }
 
@@ -185,7 +234,7 @@ export function forecastTreat(state: GameState, id: string): TreatForecast {
       const d = woolAfter - woolBefore;
       tail = d > 0 ? ` Happier sheep grow better wool: about +${d} coin${d === 1 ? "" : "s"} a shearing.` : " Wool won't change yet — that starts once a sheep is friendly.";
     } else tail = " Lambs raised fond of you grow into happier sheep.";
-  } else tail = id === "cat" ? " A cat who loves you catches more mice." : " A dog who loves you guards the lambs a little harder.";
+  } else tail = isBirdId(id) ? " A bird that trusts you does more for the farm." : id === "cat" ? " A cat who loves you catches more mice." : " A dog who loves you guards the lambs a little harder.";
   const word = fondnessWord(after);
   const text = after === before
     ? `${name} couldn't be any fonder of you.`
@@ -208,7 +257,7 @@ export function welcomeLamb(state: GameState, lamb: Sheep, damId: string, season
  */
 export function seasonCare(state: GameState, season: number): void {
   if (!state.care) state.care = {};
-  const own = new Set<string>([...state.flock, ...ownedPets(state)]);
+  const own = new Set<string>([...state.flock, ...ownedPets(state), ...BIRD_IDS.filter((b) => birdHere(state, b))]);
   for (const id of Object.keys(state.care)) if (!own.has(id)) delete state.care[id];
   for (const id of own) {
     const had = !!state.care[id];
@@ -219,5 +268,6 @@ export function seasonCare(state: GameState, season: number): void {
 }
 
 function nameOf(state: GameState, id: string): string {
+  if (isBirdId(id)) return BIRD_NAME[id].replace(/^./, (c) => c.toUpperCase());
   return isPetId(id) ? PET_NAME[id] : state.sheep[id]?.name ?? "That animal";
 }

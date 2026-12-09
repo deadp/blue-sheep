@@ -54,8 +54,32 @@ baseline (30 fps in SwiftShader is not reachable: about 360 ms a frame at full d
 - Fleece link: the tūī adds quality through `benchBonus` in `core/craft.ts`; the kea tests steel fleece items for "Kea-proof"; the kākā shows next-season demand.
 - Cap: bird power at most 15% of income (DESIGN-v3 §13 sim check).
 - Risk: kiwi screens and kākā tips shift the economy and the blind ending rate; rerun the four blind chunks.
-- Q3: does the kea ship in Phase 9, or wait for the steel durability star and ch5?
-- Q4: is the kiwi berry dye (DESIGN-v3 Q2) in or out?
+- Q3 (answered 09-12-2026): the kea ships in Phase 9, in the high country (built empty in Phase 8).
+- Q4 (answered 09-12-2026): the kiwi berry dye is out for now; colour stays purely genetic. The kiwi keeps its rare-gene screen.
+
+### Phase 9 build plan (09-12-2026; gap analysis against the pets system, the cosmetic birds in ambient.ts and Phase 8's bush layers)
+
+User answers: the kea ships (high country); the kiwi berry dye is out; flystrike is a new summer event (at most one fleece lot,
+announced like the mice), the fantail's power; a trapping line (150c, then 6c a season while it runs) is the late money sink and a
+kiwi condition; the kea test is the player's pick after seeing the wreck odds (Decide → Forecast → Commit → Reveal: a wrecked
+item is lost, a survivor is Kea-proof, +20 %); the kākā's tip also adds +10 % to one tipped item kind that season.
+Engineering calls: the tūī follows DESIGN §8 (a greeting also greets its paddock-mates), not the old `benchBonus` note; the ruru
+can be greeted any time; the fantail stays perched in winter but has no power; a bird's card warns "leaves in N seasons" once
+neglected; the felt kiwi toy is dropped; birds start at fondness 15.
+
+Model: `BirdId` (piwakawaka, tui, kaka, ruru, kiwi, kea); care reuses `state.care[birdId]` (kai = treat); `state.birds?` holds
+presence and neglect; plantings and the rest are upgrades (`bushI` 40c index 2, `bushII` 90c index 3, `nestBox` 35c index 3,
+`kiwiTraining` 30c index 4, `bell` 5c with the cat, `traps` 150c + 6c a season); `bushLevel` follows the plantings; power curve
+0 below 40, half at 40, full at 80; leave after two seasons under 10, back when its conditions hold and it is greeted. The bird
+tick runs last in the season turn so earlier draws keep their order. No save-key bump (missing fields = no birds).
+
+1. Core birds (`core/birds.ts`): arrival, presence, care, power curve, leave and return; tests.
+2. Upgrades and plantings: the six upgrades, `bushLevel` from plantings, `?act=N` grants plantings; CONTRACTS.
+3. UI and controller: the animal card for birds (heart meter, kai, power box with forecast), the board's animals list, `?bird=`.
+4. Powers (economy risk): flystrike + fantail, ruru, tūī, kākā (+10 % tip), kiwi (free yearly screen), kea (offer an item);
+   the blind sim with `NOBIRDS=1` A/B, bird income at most 15 % (DESIGN §13), Golden Fleece still at least 80 %.
+5. World (perf risk): `world3d/bird.ts`, `WorldSnapshot.birds`, perches; at most ~8 more draw calls (125 of 150 used).
+6. Calls (`audio/voice.ts`), `probe/birds.mjs`, `voices.mjs`, panels; docs.
 
 ## Phase 10: Blender model refresh
 

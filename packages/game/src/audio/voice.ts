@@ -31,6 +31,8 @@ export interface VoiceInput {
 
 /** Farm animals that aren't sheep. */
 export type PetVoiceKind = "terrier" | "collie" | "maremma" | "cat";
+/** The native birds (Phase 9). */
+export type BirdVoiceKind = "piwakawaka" | "tui" | "kaka" | "ruru" | "kiwi" | "kea";
 
 export interface Voice {
   id: string;
@@ -64,7 +66,9 @@ export interface Voice {
   /** 0..1: how warm (fond of you) the voice is; adds happy extra bleats (absent = 0). */
   warmth?: number;
   /** What is speaking (absent = a sheep). */
-  species?: "sheep" | "dog" | "cat";
+  species?: "sheep" | "dog" | "cat" | "bird";
+  /** A bird's call pattern (Phase 9). */
+  call?: BirdVoiceKind;
 }
 
 /** One bleat in a series: offsets relative to the voice. */
@@ -169,6 +173,7 @@ export function voiceFor(s: VoiceInput): Voice {
  */
 export function bleatSeries(v: Voice, rnd: () => number = Math.random): BleatStep[] {
   if (v.species === "dog" || v.species === "cat") return petSeries(v, rnd);
+  if (v.species === "bird") return birdSeries(v, rnd);
   const steps = sheepSeries(v, rnd);
   // A sheep that is fond of you often adds a little happy bleat, rising, after the rest.
   const w = v.warmth ?? 0;
@@ -264,6 +269,49 @@ export function petVoiceFor(kind: PetVoiceKind, fondness = 0): Voice {
     vibratoRate: b.vib || 6, vibratoDepth: b.vibDepth, tremolo: b.tremolo, formants: b.formants, vowel: b.vowel, attack: b.attack,
     warmth: round(w, 3), species: kind === "cat" ? "cat" : "dog",
   };
+}
+
+// ---- Native birds (Phase 9): whistles and calls from the same synth (high, clean, little breath) ---------------------------
+
+interface BirdBase { pitch: number; duration: number; glide: number; loud: number; rough: number; breath: number; formants: [number, number, number]; vib: number; vibDepth: number }
+const BIRD: Record<BirdVoiceKind, BirdBase> = {
+  // a quick, bright cheep
+  piwakawaka: { pitch: 2400, duration: 0.07, glide: 6, loud: 0.45, rough: 0.05, breath: 0.05, formants: [2400, 3600, 5200], vib: 0, vibDepth: 0 },
+  // a ringing chime (then a click)
+  tui: { pitch: 1700, duration: 0.2, glide: 8, loud: 0.55, rough: 0.02, breath: 0.03, formants: [1700, 3400, 5000], vib: 9, vibDepth: 0.4 },
+  // a loud, harsh screech
+  kaka: { pitch: 900, duration: 0.34, glide: -4, loud: 0.42, rough: 0.6, breath: 0.3, formants: [1100, 2300, 3600], vib: 0, vibDepth: 0 },
+  // "more-pork": two soft hoots, the second lower
+  ruru: { pitch: 430, duration: 0.3, glide: 2, loud: 0.5, rough: 0.05, breath: 0.25, formants: [500, 900, 2400], vib: 0, vibDepth: 0 },
+  // a shrill, rising whistle
+  kiwi: { pitch: 1500, duration: 0.42, glide: 10, loud: 0.6, rough: 0.04, breath: 0.08, formants: [1500, 3000, 4500], vib: 0, vibDepth: 0 },
+  // "keee-aa": a long, falling call
+  kea: { pitch: 1250, duration: 0.5, glide: -7, loud: 0.65, rough: 0.3, breath: 0.12, formants: [1300, 2600, 4000], vib: 6, vibDepth: 0.3 },
+};
+
+/** The voice of a native bird. Fondness makes it a little more willing to sing (warmth), never another bird. */
+export function birdVoiceFor(kind: BirdVoiceKind, fondness = 0): Voice {
+  const b = BIRD[kind];
+  const w = clamp((fondness - 40) / 60, 0, 1);
+  return {
+    id: `bird:${kind}`, age: "adult", sex: "ewe", personality: "calm",
+    pitch: b.pitch, glide: b.glide, duration: b.duration, loudness: b.loud, roughness: b.rough, breath: b.breath,
+    vibratoRate: b.vib || 6, vibratoDepth: b.vibDepth, tremolo: 0, formants: b.formants, vowel: "meh", attack: 0.004,
+    warmth: round(w, 3), species: "bird", call: kind,
+  };
+}
+
+function birdSeries(v: Voice, rnd: () => number): BleatStep[] {
+  const step = (at: number, dur = 1, pitch = 1, gain = 1, glide = v.glide): BleatStep => ({ at, dur, pitch, gain, glide });
+  const extra = (v.warmth ?? 0) > 0.4 && rnd() < 0.5;
+  switch (v.call) {
+    case "piwakawaka": return [0, 1, 2, 3].slice(0, extra ? 4 : 3).map((i) => step(i * 0.13, 1, 1 + (i % 2) * 0.08, 1 - i * 0.1));
+    case "tui": return [step(0), step(0.26, 0.35, 0.45, 0.6, 0), ...(extra ? [step(0.5, 0.8, 1.2, 0.7, 4)] : [])]; // chime, click, (a second note)
+    case "kaka": return extra ? [step(0), step(0.45, 0.8, 0.95, 0.8)] : [step(0)];
+    case "ruru": return [step(0, 1, 1.05, 1, 3), step(0.42, 1.1, 0.88, 0.9, -3)]; // more … pork
+    case "kiwi": return [0, 1, 2].slice(0, extra ? 3 : 2).map((i) => step(i * 0.55, 1, 1 + i * 0.03, 1 - i * 0.08));
+    default: return [step(0)];
+  }
 }
 
 function petSeries(v: Voice, rnd: () => number): BleatStep[] {

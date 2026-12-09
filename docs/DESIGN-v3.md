@@ -898,6 +898,13 @@ pasture (tussock gold would suit it), and the rushy corner stays "Coming later".
 - **Sim:** bird power value per season (coins or risk) is ≤ 15 % of income, so they're gentle.
 - **Demo:** the tūī singing over the paddock; the kākā's market tip.
 
+*Phase 9 notes (09-12-2026; PLAN-v3 "Phase 9 build plan", CONTRACTS §17):* the six birds come by their checklists and leave if
+neglected, as §8 has it. Built differently or left out: flystrike is a summer roll on its own stream that spoils one sheep's autumn
+fleece; the tūī greets paddock-mates (not a bench bonus); the kākā's tip is real (+10 % on one item kind for the season); the kiwi
+needs a trapping line too (150c, 6c a season: the late money sink) and has no berry dye; the kea test is the player's pick after
+seeing the odds (a wrecked item is lost). Not built: the ruru hearing events a season early, birds flying between perches and to the
+visited sheep, the felt kiwi toy, bird portraits on the card (a felt icon stands in).
+
 ### Phase 10: Model refresh via Blender (optional, needs Blender on the box)
 - **Scope:** install Blender (headless); `art/blender/*.py`; commit the `.glb` files;
   `world3d/models.ts` loader with procedural fallback; birds, dogs, cat, woolshed, homestead and

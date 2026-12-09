@@ -18,9 +18,11 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - Phase 7 is done (08-12-2026); step C: the sim farmer plays each chapter's goal; the market offers a coloured ewe in Hidden
   colours and, softly, one of a missing rainbow colour in the last chapter (kept by the user, 08-12-2026).
   Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 83 %, median season 43 (target 80 %, 36).
-- Phase 8 (river valley) is built on branch phase8-valley (08-12-2026): the terraces and the high country as new land (cap max 48),
-  bush edge I/II by chapter, pan to every place, hotspot/crowd/season probes. Phases 9 (native birds) and 10 (Blender refresh,
-  dropped for now) are still to do (docs/PLAN-v3.md).
+- Phase 8 (river valley) merged (#36, 08-12-2026): the terraces and the high country (cap max 48), bush edge I/II, pan to every place.
+- Phase 9 (native birds) built on branch phase9-birds (09-12-2026): six birds, plantings and traps, flystrike, the powers, the bird
+  card, birds in the world, calls. Phase 10 (Blender refresh) is dropped for now (docs/PLAN-v3.md).
+- Balance: step C's 83 % was overfitted to seeds 1-30; on fresh seeds the blind farmer wins the Golden Fleece about 40-50 %
+  (BACKLOG "Balance after Phase 9").
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
 
@@ -44,8 +46,9 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026: market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (67ce3fb; user kept it).
 - 08-12-2026: cloud wool variant 1 (billows) is the default look; forecast litter keeps long shots out of the ten pictures (marker and hint carry them).
 - 08-12-2026: Phase 7 done (Golden Fleece 83 % of 30 blind seeds, median season 43 vs 36 accepted). Phase 8: pan camera for all saves; high country built empty; money sink waits for Phase 9's plantings.
+- 09-12-2026: Phase 8 merged (#36). Phase 9: the kea ships with the other five birds; the kiwi berry dye is out (colour stays genetic).
 
 ## Next action
-`Phase 9 (native birds, docs/PLAN-v3.md; answer Q3 kea timing and Q4 kiwi berry dye first). Open: why a blind farmer with the terraces and high country wins the Golden Fleece less often (BACKLOG Phase 8 follow-ups).`
+`Merge phase9-birds (PR). Then balance on held-out seeds: the blind farmer wins the Golden Fleece ~40-50 % on fresh seeds (target 80 %); re-tune the sim farmer and, if needed, the game, measuring on seeds it was not tuned on (BACKLOG "Balance after Phase 9").`
 
-Last updated: 08-12-2026
+Last updated: 09-12-2026

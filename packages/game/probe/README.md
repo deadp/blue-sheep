@@ -8,7 +8,7 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → world → hotspots → dressing → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → birds → world → hotspots → dressing → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
 | `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
@@ -132,6 +132,9 @@ therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the 
   orders, vet, farm, dogs and cat lessons are completed by real clicks; a lesson
   resumes after a sleep; the forecast keeps ten lambs on one row and long names
   clear of the hint at 1280×800 and 1024×768. Screenshots `lesson-*`, `forecast-*`.
+- **birds.mjs** (Phase 9): with `?bird=all` the six native birds are drawn (at most six draw calls), each in view after `debug.focus`;
+  a real click opens its card and greets it (+8); the kea's Offer resolves the strong item (wrecked or Kea-proof) once a season; a bird
+  not on the farm lists its checklist. Shots `bird-<id>`, `birds-kea-offer`.
 - **hotspots.mjs** (Phase 8): every hotspot (house, shed, market, vet, fairground, mailbox) is in view after `debug.focus`, in walk and
   in pan mode (`hotspot-<id>.png`); `debug.crowd` brings the drawn flock to 40, every sheep in a land zone or the barn, and the draw
   calls, triangles and frame rate go to `out/hotspots-perf.json` (`hotspots-crowd.png`): the Phase 8 perf baseline.

@@ -8,7 +8,8 @@ import { ProbeError } from "./lib/browser.mjs";
  * `shot` + `scrollTo` (a CSS selector) take an extra screenshot of a lower part of the panel.
  * `noUi` keeps an entry out of ui.mjs's layout sweep (the same panel is already swept; keeps that step short).
  * `rare` adds `&rare=<wool>` (the fixture's rare sheep, see rare.mjs); `golden` adds `&golden=1` (a full rainbow and a Signature knit, see show.mjs).
- * @type {{ name: string, act?: number, rare?: string, golden?: boolean, shot?: string, scrollTo?: string, click?: string, noUi?: boolean }[]}
+ * `bird` adds `&bird=<id>` (that native bird on the farm, Phase 9).
+ * @type {{ name: string, act?: number, rare?: string, golden?: boolean, bird?: string, shot?: string, scrollTo?: string, click?: string, noUi?: boolean }[]}
  */
 export const PANELS = [
   { name: "title" },
@@ -22,6 +23,7 @@ export const PANELS = [
   { name: "market", act: 3, shot: "market-upgrades", scrollTo: "#overlay .mcard.upgrade" },
   { name: "market", act: 3, shot: "market-improvements", scrollTo: '#overlay [data-upgrade-card="paddock"]' },
   { name: "animal" },
+  { name: "board", act: 3, bird: "tui", shot: "bird-card", click: '#overlay .my-birds [data-sheep-id="tui"]', noUi: true },
   { name: "woolshed", act: 3 },
   { name: "woolshed", act: 3, shot: "woolshed-items", click: "#overlay [data-tab=\"items\"]" },
   { name: "woolshed", act: 3, shot: "woolshed-store", click: "#overlay [data-tab=\"store\"]" },
@@ -46,7 +48,7 @@ export const panels = {
     const failures = [];
     for (const p of PANELS) {
       const g = await ctx.newPage();
-      const query = `?seed=7&fresh=1&nomotion=1${p.act !== undefined ? `&act=${p.act}` : ""}${p.rare ? `&rare=${p.rare}` : ""}${p.golden ? "&golden=1" : ""}&panel=${p.name}`;
+      const query = `?seed=7&fresh=1&nomotion=1${p.act !== undefined ? `&act=${p.act}` : ""}${p.rare ? `&rare=${p.rare}` : ""}${p.golden ? "&golden=1" : ""}${p.bird ? `&bird=${p.bird}` : ""}&panel=${p.name}`;
       try {
         await g.boot(query);
         await g.waitPanel(p.name);

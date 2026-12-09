@@ -25,7 +25,7 @@ import {
   rainbowFamilies, RAINBOW, GOLDEN_MIN_I, enterShowItem, showSheepScore, sheepClass, showSheepEntrants, showItemEntrants, flockSheep,
   forecastOrder, isAdult, isEnding, lambRoom, markEndingShown, newGame, pedigreeOf, planMating, ramAvailable, RAM_CAPACITY,
   sellSheep, sheepValue, MAX_AGE, hireVisitingRam, ageOf, buyUpgrade, upgradeBlocked, upgradeDef, greetAnimal, giveTreat, treatBlocked,
-  ownedPets, fondnessOf, hasUpgrade, brushAnimal, woolOf, FINE_REF, feedPerHead, isShearingSeason, rareWoolOf,
+  ownedPets, birdsHere, keaCandidates, keaBlocked, keaWreckChance, offerToKea, fondnessOf, hasUpgrade, brushAnimal, woolOf, FINE_REF, feedPerHead, isShearingSeason, rareWoolOf,
   allSources, craftOn, demandLevel, forecastJob, itemKey, itemPrice, itemsOf, jobsOf, lotPrice, patternsOf, queueJob, rawKey, sellItem, sellLot, storeCap, storeOf,
   RARE_SCREEN_FEE, screenOpen, vetScreen, wasScreened, ITEM_TYPES_FOR_CH2,
   type GameState, type Order, type Sheep, type UpgradeId,
@@ -367,6 +367,8 @@ function manageUpgrades(g: GameState): void {
   if (ev === "wolf") buy("maremma", 10);
   if (g.act < 2) { for (const id of ["paddock", "barn"] as const) buy(id); return; }
   for (const id of ["paddock", "collie", "cat", "barn", "maremma", "shearing", "meadow"] as const) buy(id); // not the terraces or high country: see BACKLOG (Phase 8 balance)
+  // The native birds (Phase 9; NOBIRDS=1 leaves them out): plantings, the nest box, the dogs' training, the bell, the traps.
+  if (!process.env["NOBIRDS"]) for (const id of ["bushI", "nestBox", "bushII", "kiwiTraining", "bell", "traps"] as const) buy(id);
 }
 
 
@@ -436,10 +438,17 @@ function manageCraft(g: GameState, sale: (cat: string, coins: number) => void): 
   if (storeOf(g).length >= storeCap(g) - 1) { const l = [...storeOf(g)].find((x) => !keepRare.has(x.fantasy ?? "") || !x.fantasy); if (l) sale("raw", sellLot(g, l.id)); }
 }
 
+/** The kea (Phase 9): offer it the best-odds item it would test, when the odds of losing it are no worse than one in five. */
+function manageKea(g: GameState): void {
+  if (process.env["NOBIRDS"]) return;
+  const c = keaCandidates(g).filter((it) => !keaBlocked(g, it.id) && keaWreckChance(it) <= 0.2).sort((a, b) => keaWreckChance(a) - keaWreckChance(b));
+  if (c[0]) offerToKea(g, c[0].id);
+}
+
 /** Say hello to and brush (pat) every animal each season (free); give treats when coins are plentiful. */
 function manageCare(g: GameState): void {
   if (process.env["NOCARE"]) return;
-  const ids = [...g.flock, ...ownedPets(g)];
+  const ids = [...g.flock, ...ownedPets(g), ...(process.env["NOBIRDS"] ? [] : birdsHere(g))];
   for (const id of ids) { greetAnimal(g, id); brushAnimal(g, id); }
   if (g.money < 150 + feedReserve(g)) return;
   for (const id of ids) if (fondnessOf(g, id) < 100 && !treatBlocked(g, id)) giveTreat(g, id);
@@ -498,6 +507,7 @@ export async function play(seed: number, b: Brain, maxSeasons = 60): Promise<Run
     T("upgrades", () => manageUpgrades(g));
     T("craft", () => manageCraft(g, sale));
     T("care", () => manageCare(g));
+    T("kea", () => manageKea(g));
     T("flock", () => manageFlock(g, b));
     T("visitor", () => manageVisitor(g, b, cache));
     T("plan", () => planAll(g, b, cache));

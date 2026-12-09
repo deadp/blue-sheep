@@ -1,7 +1,7 @@
 /** Sheep card and family tree. */
 import {
   rosetteLabel, PERSONALITY_WORD, TREAT_COST, rareDef, rareWoolOf, ageOf, fondnessWord, type Personality, brushedThisSeason, forecastBrush, isPetId, canBreed, factsFor, familyTree, flavoursOf, fleeceAt, fondWoolMultiplier, fondnessOf,
-  fleeceWords, forecastTreat, greetedThisSeason, isAdult, isIll, personalityLine, personalityOf, sheepValue, treatBlocked, treatedThisSeason, woolOf,
+  fleeceWords, forecastTreat, isBirdId, treatCost, greetedThisSeason, isAdult, isIll, personalityLine, personalityOf, sheepValue, treatBlocked, treatedThisSeason, woolOf,
   type AncestorNode, type DescendantNode, type GameState, type Sheep, type TreeNode,
 } from "../core/index.js";
 import { ageWords, chip, dot, esc, has, heartMeter, numbersOn, breedWords, pigmentDots, portrait, rareWoolTag, sexMark, swatch, traitWords, woolTypeTag, LOCUS_FRIENDLY } from "./util.js";
@@ -32,6 +32,7 @@ export function careHtml(state: GameState, id: string, _effect = ""): string {
   const treated = treatedThisSeason(state, id);
   const fc = treated ? null : forecastTreat(state, id);
   const pet = isPetId(id);
+  const bird = isBirdId(id);
   const brushed = brushedThisSeason(state, id);
   const said = greetedThisSeason(state, id) ? `<span class="c-said">${icon("heart", "sm")}said hello this season</span>` : "";
   const brush = brushed
@@ -40,16 +41,17 @@ export function careHtml(state: GameState, id: string, _effect = ""): string {
   const gain = fc && fc.after > level && fondnessWord(fc.after) !== fondnessWord(level) ? ` <span class="c-gain" title="A treat would make ${esc(fondnessWord(fc.after).toLowerCase())}">${icon("apple", "sm")}→ ${esc(fondnessWord(fc.after))}</span>` : "";
   return `<div class="care" data-care="${esc(id)}">
     <div class="c-top">${heartMeter(state, level, fc && fc.after > level ? { to: fc.after } : {})}${gain}</div>
-    <div class="c-notes">${brush}${said}</div>
+    <div class="c-notes">${bird ? "" : brush}${said}</div>
   </div>`;
 }
 
 /** The treat button (or "Treat given ✓"). */
 export function treatButton(state: GameState, id: string): string {
-  if (treatedThisSeason(state, id)) return tag(`Treat given ${icon("check", "sm")}`, { icon: "apple", tone: "rose", cls: "ok" });
+  const what = isBirdId(id) ? "Kai" : "Treat", cost = treatCost(id);
+  if (treatedThisSeason(state, id)) return tag(`${what} given ${icon("check", "sm")}`, { icon: "apple", tone: "rose", cls: "ok" });
   const blocked = treatBlocked(state, id);
   const fc = forecastTreat(state, id);
-  return btn(`Give a treat · ${TREAT_COST}`, { kind: "secondary", icon: "apple", cls: "treat", data: { treat: id }, disabled: !!blocked, title: blocked && state.money < TREAT_COST ? "Not enough coins" : fc.text });
+  return btn(`${isBirdId(id) ? "Bring kai" : "Give a treat"} · ${cost}`, { kind: "secondary", icon: "apple", cls: "treat", data: { treat: id }, disabled: !!blocked, title: blocked && state.money < cost ? "Not enough coins" : fc.text });
 }
 
 /** The words behind "more" for the care row: the treat's forecast, the brushing's, and what fondness does. */

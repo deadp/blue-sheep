@@ -5,6 +5,7 @@ import {
   type GameState, type PetId,
 } from "../core/index.js";
 import { careHtml, treatButton } from "./sheep.js";
+import { birdCardHtml, isBirdView } from "./birds.js";
 import { esc, heartMeter, oddsMeter, numbersOn } from "./util.js";
 import { btn, head, icon, more, type IconName } from "./felt/index.js";
 import type { View } from "./view.js";
@@ -63,6 +64,7 @@ function petJob(state: GameState, id: PetId): string {
 function cap(s: string): string { return s.charAt(0).toUpperCase() + s.slice(1); }
 
 export function animalCardHtml(state: GameState, view: View): string {
+  if (isBirdView(view.sheepId)) return birdCardHtml(state, view.sheepId);
   const id = petSubject(state, view);
   if (!id) {
     return `${head("paw", "No farm animals yet", 2)}<p>A dog keeps foxes off the lambs; a cat keeps mice out of the barn. Find them at the market.</p>

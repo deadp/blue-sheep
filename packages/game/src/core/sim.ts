@@ -7,6 +7,10 @@ import { plannedPairings } from "./breeding.js";
 import { MAX_AGE, SHEARING_BONUS } from "./config.js";
 import { cheapestSheep, removeFromFlock, sheepValue } from "./economy.js";
 import { fondWoolMultiplier, fondnessOf, petFeed, seasonCare, welcomeLamb } from "./care.js";
+import { seasonBirds } from "./birds.js";
+import { flystruckAtShearing, rollFlystrike } from "./fly.js";
+import { kakaTip, keaPinch, kiwiForage } from "./birdpowers.js";
+import { itemName } from "./craft.js";
 import { announceEvent, applyEvent } from "./events.js";
 import { refillDemand } from "./demand.js";
 import { lotPrice, sellStoreForCash, shearFlock, storeOf } from "./woolstore.js";
@@ -58,8 +62,14 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   const ev = applyEvent(state, rng);
   if (ev) { report.event = ev.record; say(ev.record.text); if (ev.lost) report.deaths.push(state.sheep[ev.lost]!); }
 
+  // 1b. Flystrike (summer): one grown sheep may be struck; the fantail keeps the flies down (core/fly.ts, its own stream).
+  report.flystrike = rollFlystrike(state, t);
+  if (report.flystrike) say(`Flystrike! Blowflies struck ${state.sheep[report.flystrike]!.name}: its fleece will be spoiled at the autumn shearing.`);
+
   // 2. Shearing: accepted wool orders first, the rest goes to market.
   const shorn = shearForOrders(state);
+  const struck = flystruckAtShearing(state, t);
+  if (struck) { shorn.used.add(struck); say(`${state.sheep[struck]!.name}'s fleece was spoiled by flystrike and went to the compost.`); }
   report.orderResults.push(...shorn.results);
   for (const r of shorn.results) say(r.text);
   // The rest of the clip goes through the wool store (spring and autumn only): lots, auto-sold or held.
@@ -175,6 +185,15 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   // 6. Ageing. The wool meters refill toward next season's targets.
   refillDemand(state, t + 1);
   state.season = t + 1;
+  // The kiwi (Phase 9) forages in spring: a free rare-gene screen on the sheep the records know least about.
+  const kiwiFound = kiwiForage(state);
+  if (kiwiFound) say(`The kiwi foraged under ${state.sheep[kiwiFound]!.name} in the night: the vet has its rare genes on record now.`);
+  // A wary kea (Phase 9) may pinch a small item.
+  const pinched = keaPinch(state);
+  if (pinched) say(`The kea made off with your ${itemName(pinched.kind).toLowerCase()}.`);
+  // The kākā (Phase 9) brings its tip for the season that begins.
+  report.kakaTip = kakaTip(state);
+  if (report.kakaTip) say(`The kākā is back from the village: ${itemName(report.kakaTip).toLowerCase()} will sell for a little more this season.`);
   report.season = state.season;
   for (const s of flockSheep(state)) {
     if (ageOf(s, state.season) >= MAX_AGE) {
@@ -194,8 +213,10 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
     say(`There wasn't room for everyone, so the trader took ${s.name} for ${price} coins.`);
   }
 
-  // 7b. Fondness fades for animals left alone for a while.
+  // 7b. Fondness fades for animals left alone for a while; then native birds come, leave or come back (no rng).
   seasonCare(state, t);
+  report.birdNews = seasonBirds(state, t);
+  for (const b of report.birdNews) say(b.text);
 
   // 8. Plans resolve; last season's invalids are well again.
   state.plans = {};
