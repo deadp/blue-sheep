@@ -10,6 +10,16 @@ ported onto origin's chapter ladder (#2, #5, #20, #28) on branch phase7-port (07
 the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece within 60 seasons, including the rare-fleece target
 <= 27 carried over from Phase 6). The ported baseline is below.
 
+Balance after Phase 9 (09-12-2026; decisions the owner may want a say in are marked ?):
+- ? Step C's 83 % was overfitted: the sim farmer was tuned on seeds 1-30. On fresh seeds 31-42 it wins the Golden Fleece 6 of 12
+  (birds and flystrike on; 4 of 12 with flystrike off), so the true blind rate is nearer 40-50 % against DESIGN's 80 %. Any change
+  (flystrike, birds) moved seeds 1-19 from 16 to 11 wins, which is the same overfitting. Re-tune and measure on held-out seeds.
+- Birds A/B on seeds 1-19 (both arms with flystrike): Golden Fleece 10 of 19 with birds, 11 of 19 without (neutral), median end
+  money 20 371 against 14 784 (birds and the kākā's tip add coins; the trapping line is the only steady cost). DESIGN §13's 15 %
+  cap on bird income was not measured separately.
+- Not built from DESIGN §8: the ruru hearing events a season early; birds flying between perches and to the visited sheep; the
+  felt kiwi toy (dropped); bird portraits on the card (a felt icon stands in). Birds are small at play zoom (one figure each).
+
 Phase 8 follow-ups (08-12-2026):
 - Balance: a blind farmer that also buys the terraces and the high country wins the Golden Fleece less often (18 of 29 seeds
   against 25 of 29 without them; median season 47 against 43; end money doubles to ~24 500). The land is optional, so the sim
@@ -274,6 +284,11 @@ existing saves), then implementation in phases, each probe-verified.
 
 ## Done
 
+- v3 Phase 9, native birds (09-12-2026; PLAN-v3 "Phase 9 build plan", CONTRACTS §17, DESIGN-v3 Phase 9 notes): the six birds with
+  their checklists, care (greet, kai), power curve, leaving and coming back; plantings, nest box, kiwi training, bell, trapping line;
+  flystrike and the fantail, the ruru (foxes, mice), the tūī (paddock-mates), the kākā's +10 % tip, the kiwi's free spring screen,
+  the kea's test (Kea-proof +20 % or wrecked) and pinching; the bird card and board chips; birds in the world (clicks open cards);
+  calls; `probe/birds.mjs`, voices WAVs; the sim farmer cares for birds (`NOBIRDS=1` for A/B).
 - v3 Phase 8, the river valley's last pieces (08-12-2026; PLAN-v3 "Phase 8 build plan", CONTRACTS §4, §6): zones and hotspots
   as tested data; the terraces ("Lease the terraces", index 4, 300c, +6) and the high country ("Take up the high country", index 5,
   400c, +8, a tussock shelf) as sheep land with placement, walk grid, pan bounds, minimap and signposts; bush edge I and II by
