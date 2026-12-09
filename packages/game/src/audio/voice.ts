@@ -280,7 +280,7 @@ const BIRD: Record<BirdVoiceKind, BirdBase> = {
   // a ringing chime (then a click)
   tui: { pitch: 1700, duration: 0.2, glide: 8, loud: 0.55, rough: 0.02, breath: 0.03, formants: [1700, 3400, 5000], vib: 9, vibDepth: 0.4 },
   // a loud, harsh screech
-  kaka: { pitch: 900, duration: 0.34, glide: -4, loud: 0.7, rough: 0.6, breath: 0.3, formants: [1100, 2300, 3600], vib: 0, vibDepth: 0 },
+  kaka: { pitch: 900, duration: 0.34, glide: -4, loud: 0.42, rough: 0.6, breath: 0.3, formants: [1100, 2300, 3600], vib: 0, vibDepth: 0 },
   // "more-pork": two soft hoots, the second lower
   ruru: { pitch: 430, duration: 0.3, glide: 2, loud: 0.5, rough: 0.05, breath: 0.25, formants: [500, 900, 2400], vib: 0, vibDepth: 0 },
   // a shrill, rising whistle

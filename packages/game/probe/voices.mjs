@@ -102,6 +102,7 @@ export const voices = {
       if (!out) throw new ProbeError(`no voice for the ${b}`);
       const x = Float32Array.from(out.samples), st = stats(x, out.sampleRate);
       if (st.peakDb < -40) throw new ProbeError(`the ${b}'s call rendered silence (peak ${st.peakDb.toFixed(1)} dBFS)`);
+      if (st.peakDb > 0) throw new ProbeError(`the ${b}'s call clips (peak ${st.peakDb.toFixed(1)} dBFS)`);
       fs.writeFileSync(path.join(dir, `bird-${b}.wav`), wav(x, out.sampleRate));
       ctx.note(`${b}: ${st.length.toFixed(2)} s, peak ${st.peakDb.toFixed(1)} dB`);
     }
