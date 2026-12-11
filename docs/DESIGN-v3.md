@@ -590,7 +590,8 @@ the woolshed in between.
 At any autumn A&P show from ch5, the **Supreme: Golden Fleece** class opens. You enter a
 collection, and the entry wins when all three hold on show day:
 
-1. **Rainbow:** six living flock sheep, one each of red, orange, yellow, green, blue and purple,
+1. **Rainbow** (judged over the year since 11-12-2026: a sheep that stood for a colour on the farm at any point since spring counts,
+   even if sold or lost since; spring starts the year afresh): six sheep, one each of red, orange, yellow, green, blue and purple,
    each at I ≥ 0.6 and not dilute. The same sheep can't count twice. A pōhutukawa sheep counts as its own wool here, not as summer red
    (Phase 7 decision: the rainbow is judged on show day, in autumn; the summer-red rule applies to orders and the show's
    colour class).

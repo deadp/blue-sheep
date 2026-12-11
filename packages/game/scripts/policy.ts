@@ -24,7 +24,7 @@ import {
   acceptOrder, advanceSeason, buyPrice, buySheep, canBreed, currentAct, enterFair, enterGolden, forecastGoldenFleece, goldenFleeceStatus, goldenOpen,
   rainbowFamilies, RAINBOW, GOLDEN_MIN_I, enterShowItem, showSheepScore, sheepClass, showSheepEntrants, showItemEntrants, flockSheep,
   forecastOrder, isAdult, isEnding, lambRoom, markEndingShown, newGame, pedigreeOf, planMating, ramAvailable, RAM_CAPACITY,
-  sellSheep, sheepValue, MAX_AGE, hireVisitingRam, ageOf, buyUpgrade, upgradeBlocked, upgradeDef, greetAnimal, giveTreat, treatBlocked,
+  sellSheep, sheepValue, MAX_AGE, MARKET_RAINBOW_ACT, hireVisitingRam, ageOf, buyUpgrade, upgradeBlocked, upgradeDef, greetAnimal, giveTreat, treatBlocked,
   ownedPets, birdsHere, keaCandidates, keaBlocked, keaWreckChance, offerToKea, fondnessOf, hasUpgrade, brushAnimal, woolOf, FINE_REF, feedPerHead, isShearingSeason, rareWoolOf,
   allSources, craftOn, demandLevel, forecastJob, itemKey, itemPrice, itemsOf, jobsOf, lotPrice, patternsOf, queueJob, rawKey, sellItem, sellLot, storeCap, storeOf,
   RARE_SCREEN_FEE, screenOpen, vetScreen, wasScreened, ITEM_TYPES_FOR_CH2,
@@ -85,6 +85,9 @@ const wantsColour = (g: GameState): boolean => g.act === 1 && !Object.values(g.s
 /** Ch4's fineness pull: only wool coarser than this costs anything, finer is no use. */
 const FINE_ENOUGH = 24;
 const coarse = (x: number) => Math.max(0, x - FINE_ENOUGH);
+
+/** When the farmer starts building the Golden Fleece's rainbow: when the market starts offering missing colours (RAINBOW_FROM=n). */
+const RAINBOW_FROM = Number(process.env["RAINBOW_FROM"] ?? MARKET_RAINBOW_ACT);
 
 /** How many flock sheep stand for a rainbow family at the Golden Fleece's strength. */
 function rainbowCount(g: GameState, fam: string): number {
@@ -165,10 +168,10 @@ function keepValue(g: GameState, b: Brain, s: Sheep): number {
     // A strong colour counts, but only the first two of a family (a spare); a twentieth blue is no help to the rainbow.
     const fams = rainbowFamilies(s);
     if (fams.length) v += act >= 5 ? (fams.some((f) => rainbowCount(g, f) <= 2) ? 8 : -2) : 3;
-    if (act >= 5 && gaps.only.has(s.id)) v += 40;
+    if (act >= RAINBOW_FROM && gaps.only.has(s.id)) v += 40;
     if (act >= 5 && gaps.youngest.has(s.id)) v += 12; // the youngest of a colour carries it past the old one
-    if (act >= 5) v += rainbowParent(s, gaps.missing) * 8;
-    if (act >= 5 && gaps.missing.has(w.family) && !w.dilute) v += 6; // a soft or bright step toward a missing colour
+    if (act >= RAINBOW_FROM) v += rainbowParent(s, gaps.missing) * 8;
+    if (act >= RAINBOW_FROM && gaps.missing.has(w.family) && !w.dilute) v += 6; // a soft or bright step toward a missing colour
   }
   if (s.rosettes.length) v += 1;
   // Rare wools (act 3 on, when the screen is open): a sheep showing one is worth keeping, and so is a likely carrier.
@@ -200,7 +203,7 @@ export function matingScore(g: GameState, b: Brain, ewe: Sheep, ram: Sheep, cach
   if (act >= 3) v -= F * (act >= 4 ? 60 : 20);
   if (act >= 3 && !process.env["NORARE"]) v += (c.rare ?? 0) * (wantsFantasy(g) || (act >= 5 && flockSheep(g).filter((x) => rareWoolOf(x)).length <= 1) ? 30 : 15);
   // The Golden Fleece: lambs of the rainbow colours still missing (and some for the ones held by a single sheep).
-  if (act >= 5 && c.rainbow) {
+  if (act >= RAINBOW_FROM && c.rainbow) {
     const gaps = rainbowGaps(g), single = new Set(gaps.only.values());
     for (const f of RAINBOW) v += (c.rainbow[f] ?? 0) * (gaps.missing.has(f) ? 40 : single.has(f) || gaps.weak.has(f) ? 15 : 1);
     // Parents of a missing colour: the stronger the pair's paint for it, the closer the next generation gets.
@@ -305,7 +308,7 @@ function manageFlock(g: GameState, b: Brain): void {
       if (g.flock.length < g.flockCap) { buySheep(g, id); continue; }
     }
     // The Golden Fleece: a market sheep that shows a missing rainbow colour (or a paint that mixes into one) is worth a lot.
-    if (g.act >= 5 && g.money >= price + 100 + feedReserve(g) && (rainbowFamilies(m).some((f) => rainbowGaps(g).missing.has(f)) || rainbowParent(m, rainbowGaps(g).missing) >= 0.25)) {
+    if (g.act >= RAINBOW_FROM && g.money >= price + 100 + feedReserve(g) && (rainbowFamilies(m).some((f) => rainbowGaps(g).missing.has(f)) || rainbowParent(m, rainbowGaps(g).missing) >= 0.25)) {
       const w = flockSheep(g).filter((s) => !reserve.has(s.id) && !rainbowGaps(g).only.has(s.id)).sort((x, y) => keepValue(g, b, x) - keepValue(g, b, y))[0];
       if (g.flock.length >= g.flockCap && w) sellSheep(g, w.id);
       if (g.flock.length < g.flockCap) { buySheep(g, id); continue; }
@@ -478,6 +481,25 @@ function planAll(g: GameState, b: Brain, cache: Map<string, CrossDist>): void {
   for (const e of breedingEwes(g)) for (const r of rams) opts.push({ e, r, v: matingScore(g, b, e, r, cache) });
   opts.sort((x, y) => y.v - x.v);
   const used = new Set<string>(), load = new Map<string, number>();
+  // Experimental (LINES=1; 11-12-2026 it did no better on seeds 1-12: 5 of 12 against 7): in the last chapter every rainbow colour
+  // still missing, then every one held by a single or ageing sheep, gets its own mating first, the pair whose lambs most likely show it.
+  if (g.act >= RAINBOW_FROM && process.env["LINES"]) {
+    const gaps = rainbowGaps(g);
+    const want = [...gaps.missing, ...RAINBOW.filter((f) => !gaps.missing.has(f) && gaps.weak.has(f))];
+    for (const fam of want) {
+      let best: { e: Sheep; r: Sheep; v: number } | null = null;
+      for (const o of opts) {
+        if (used.has(o.e.id) || (load.get(o.r.id) ?? 0) >= RAM_CAPACITY) continue;
+        const c = cache.get(`${o.e.id}|${o.r.id}`);
+        if (!c?.rainbow) continue;
+        const v = (c.rainbow[fam] ?? 0) + 0.25 * (c.near?.[fam] ?? 0);
+        if (v > 0.02 && (!best || v > best.v)) best = { e: o.e, r: o.r, v };
+      }
+      if (!best || lambRoom(g) < 1) continue;
+      planMating(g, best.e.id, best.r.id);
+      used.add(best.e.id); load.set(best.r.id, (load.get(best.r.id) ?? 0) + 1);
+    }
+  }
   for (const o of opts) {
     if (used.has(o.e.id) || (load.get(o.r.id) ?? 0) >= RAM_CAPACITY || lambRoom(g) < 1) continue;
     planMating(g, o.e.id, o.r.id);

@@ -93,7 +93,9 @@ export function goldenHtml(state: GameState): string {
   const tick = (ok: boolean) => `<span class="gf-tick ${ok ? "ok" : ""}">${icon(ok ? "check" : "minus", "inl")}</span>`;
   const sws = g.rainbow.map((r) => {
     const s = r.sheep ? state.sheep[r.sheep] : undefined;
-    return `<span class="gf-sw ${s ? "on" : ""}" data-family="${esc(r.family)}" data-has="${s ? 1 : 0}" title="${esc(s ? `${r.family}: ${s.name}` : `${r.family}: not yet`)}">${swatch(hex(FAMILY_HEX[r.family]!), `big ${s ? "" : "missing"}`)}<span class="gf-nm">${s ? nm(esc(s.name)) : "?"}</span></span>`;
+    // a sheep that stood for the colour earlier this year still counts (the rainbow is judged over the year)
+    const was = s && r.gone ? " (earlier this year)" : "";
+    return `<span class="gf-sw ${s ? "on" : ""}${r.gone ? " gone" : ""}" data-family="${esc(r.family)}" data-has="${s ? 1 : 0}" title="${esc(s ? `${r.family}: ${s.name}${was}` : `${r.family}: not yet`)}">${swatch(hex(FAMILY_HEX[r.family]!), `big ${s ? "" : "missing"}`)}<span class="gf-nm">${s ? nm(esc(s.name)) : "?"}${r.gone ? `<small class="meta"> this year</small>` : ""}</span></span>`;
   }).join("");
   const have = g.rainbow.filter((r) => r.sheep).length;
   const rs = g.rare.sheep ? state.sheep[g.rare.sheep] : undefined;
@@ -114,7 +116,7 @@ export function goldenHtml(state: GameState): string {
     <div class="sc-head">${icon("sparkle", "lg")}<div class="sc-title"><b class="big">Supreme: Golden Fleece</b><div class="meta">Bring all three on show day. No judge's roll for this one.${won ? " You've won it once already." : ""}</div></div>
       ${ctl}</div>
     <ul class="plain golden-list">
-      <li data-golden-piece="rainbow" data-met="${g.rainbowMet ? 1 : 0}">${tick(g.rainbowMet)}<div><b>A rainbow</b> <span class="meta">${have} of 6 strong colours, one sheep each</span><div class="gf-rainbow">${sws}</div></div></li>
+      <li data-golden-piece="rainbow" data-met="${g.rainbowMet ? 1 : 0}">${tick(g.rainbowMet)}<div><b>A rainbow</b> <span class="meta">${have} of 6 strong colours this year, one sheep each</span><div class="gf-rainbow">${sws}</div></div></li>
       <li data-golden-piece="rare" data-met="${g.rare.met ? 1 : 0}">${tick(g.rare.met)}<div><b>Rare wool</b> <span class="meta">${rareLine}</span></div></li>
       <li data-golden-piece="knit" data-met="${g.knit.met ? 1 : 0}">${tick(g.knit.met)}<div><b>Signature knit</b> <span class="meta">${knitLine}</span></div></li>
     </ul>

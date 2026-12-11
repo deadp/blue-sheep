@@ -1,7 +1,7 @@
 /** The season turn: events, shearing, lambing, the A&P show (and the Golden Fleece), feed, ageing, orders, discoveries, chapters. */
 import { mate, sheep3 } from "@blue-sheep/genetics";
 import { checkActAdvance } from "./acts.js";
-import { judgeGolden } from "./golden.js";
+import { judgeGolden, noteRainbow } from "./golden.js";
 import { isTrueBlue, woolOf } from "./colour.js";
 import { plannedPairings } from "./breeding.js";
 import { MAX_AGE, SHEARING_BONUS } from "./config.js";
@@ -140,6 +140,9 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
     if (f >= 0.125) say(`${born.map((b) => b.name).join(" and ")} ${born.length > 1 ? "are" : "is"} a little small — the parents are close kin.`);
   }
 
+  // 3b. The rainbow over the year: note every sheep standing for a rainbow colour (lambs just born included).
+  noteRainbow(state);
+
   // 4. The A&P show: both classes judged (lambs born this season are on the farm, the woolshed hasn't run yet).
   if (state.unlocks.includes("fair")) {
     if (t === state.fair.nextSeason) {
@@ -185,6 +188,7 @@ export function advanceSeason(state: GameState, opts: { sports?: boolean } = {})
   // 6. Ageing. The wool meters refill toward next season's targets.
   refillDemand(state, t + 1);
   state.season = t + 1;
+  noteRainbow(state); // the new season's flock (a new year starts the rainbow afresh)
   // The kiwi (Phase 9) forages in spring: a free rare-gene screen on the sheep the records know least about.
   const kiwiFound = kiwiForage(state);
   if (kiwiFound) say(`The kiwi foraged under ${state.sheep[kiwiFound]!.name} in the night: the vet has its rare genes on record now.`);
