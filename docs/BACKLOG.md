@@ -10,6 +10,18 @@ ported onto origin's chapter ladder (#2, #5, #20, #28) on branch phase7-port (07
 the §10.1 chapter targets and >= 80 % of blind seeds winning the Golden Fleece within 60 seasons, including the rare-fleece target
 <= 27 carried over from Phase 6). The ported baseline is below.
 
+Retune on held-out seeds (11-12-2026, in progress):
+- Held-out baseline (seeds 31-60, birds on; 27 of 30 finished in the time limit): chapter arrivals 1, 3, 12, 19, 33 (targets 1, 5,
+  11, 18, 27); Golden Fleece 9 of 27 (33 %), median season 39. 16 of the 18 failures are stuck in the last chapter.
+- Tried on training seeds 1-12 (current code: 7 of 12): dedicated matings per missing rainbow colour (5 of 12; kept as LINES=1);
+  the soft rainbow ewe and the farmer's rainbow work from chapter index 4 (5 of 12, and chapter 5 stalls on two seeds); the rainbow's
+  strength 0.6 -> 0.5 (3 of 12). None beat the noise: a 12-seed comparison swings by about 2 seeds on any change. All reverted.
+- What fails (GOLDLOG): the three pieces rarely line up on one show day. A late farm reaches the last chapter around season 40+;
+  warm colours (red, orange, yellow) are thin because the true-blue hunt sold them off; colours held by one sheep come and go.
+- ? Options: (a) judge the rainbow over the year, not only on show day; (b) offer the missing colours at full strength in the last
+  chapter (a bought rainbow); (c) let the run go to 80 seasons or accept a lower blind rate for the "long goal" (a real player plans
+  better than the blind farmer); (d) more farmer work, measured with 30 held-out seeds per arm (about 1.5 h a run on this host).
+
 Balance after Phase 9 (09-12-2026; decisions the owner may want a say in are marked ?):
 - ? Step C's 83 % was overfitted: the sim farmer was tuned on seeds 1-30. On fresh seeds 31-42 it wins the Golden Fleece 6 of 12
   (birds and flystrike on; 4 of 12 with flystrike off), so the true blind rate is nearer 40-50 % against DESIGN's 80 %. Any change
