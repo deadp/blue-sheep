@@ -48,7 +48,7 @@ export {
   type ShowForecast,
 } from "./show.js";
 export {
-  RAINBOW, goldenOpen, plantRainbowSheep, giveSignatureKnit, plantGoldenFixture, rainbowFamilies, assignRainbow, rareFleecesThisYear, goldenFleeceStatus, forecastGoldenFleece,
+  RAINBOW, noteRainbow, goldenOpen, plantRainbowSheep, giveSignatureKnit, plantGoldenFixture, rainbowFamilies, assignRainbow, rareFleecesThisYear, goldenFleeceStatus, forecastGoldenFleece,
   enterGolden, judgeGolden,
   type GoldenStatus, type GoldenForecast,
 } from "./golden.js";

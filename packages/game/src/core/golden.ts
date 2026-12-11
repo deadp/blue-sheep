@@ -72,8 +72,8 @@ export function assignRainbow(cands: { id: string; fams: string[] }[]): Record<s
 export interface GoldenStatus {
   /** Is the class shown yet. */
   open: boolean;
-  /** One entry per rainbow family, in order, with the sheep that stands for it (null: none yet). */
-  rainbow: { family: string; sheep: string | null }[];
+  /** One entry per rainbow family, in order, with the sheep that stands for it (null: none yet); `gone`: it was here this year. */
+  rainbow: { family: string; sheep: string | null; gone?: boolean }[];
   rainbowMet: boolean;
   /** The rare wool piece: a sheep showing it, its wool, whether a fleece of it is in the store or used this year. */
   rare: { met: boolean; sheep: string | null; wool: string | null; fleece: boolean };
@@ -96,11 +96,32 @@ export function rareFleecesThisYear(state: GameState): Set<string> {
 
 function sortById(a: Sheep, b: Sheep): number { return Number(a.id.slice(1)) - Number(b.id.slice(1)); }
 
+/**
+ * The rainbow is judged over the year (11-12-2026): every sheep that stood for a rainbow colour on the farm since spring counts,
+ * even one sold or lost since, so the collection is a year's work rather than one show day's luck. The season turn notes the flock
+ * (`noteRainbow`); a new year starts afresh in spring.
+ */
+export function noteRainbow(state: GameState): void {
+  const y = yearOf(state.season);
+  if (!state.rainbowYear || state.rainbowYear.year !== y) state.rainbowYear = { year: y, ids: [] };
+  const ids = state.rainbowYear.ids;
+  for (const s of flockSheep(state)) if (rainbowFamilies(s).length && !ids.includes(s.id)) ids.push(s.id);
+}
+
+/** The sheep the rainbow is judged on: the flock now and every sheep noted this year (each once, in id order). */
+function rainbowCandidates(state: GameState): Sheep[] {
+  const y = yearOf(state.season), seen = new Set<string>(), out: Sheep[] = [];
+  const add = (s: Sheep | undefined) => { if (s && !seen.has(s.id)) { seen.add(s.id); out.push(s); } };
+  for (const s of flockSheep(state)) add(s);
+  if (state.rainbowYear?.year === y) for (const id of state.rainbowYear.ids) add(state.sheep[id]);
+  return out.sort(sortById);
+}
+
 /** Where the farm stands on the three pieces right now. */
 export function goldenFleeceStatus(state: GameState): GoldenStatus {
   const flock = flockSheep(state).sort(sortById);
-  const map = assignRainbow(flock.map((s) => ({ id: s.id, fams: rainbowFamilies(s) })));
-  const rainbow = RAINBOW.map((family) => ({ family, sheep: map[family] ?? null }));
+  const map = assignRainbow(rainbowCandidates(state).map((s) => ({ id: s.id, fams: rainbowFamilies(s) })));
+  const rainbow = RAINBOW.map((family) => ({ family, sheep: map[family] ?? null, gone: !!map[family] && !state.flock.includes(map[family]!) }));
   const rainbowMet = rainbow.every((r) => r.sheep !== null);
   const fleeces = rareFleecesThisYear(state);
   let rare: GoldenStatus["rare"] = { met: false, sheep: null, wool: null, fleece: false };
@@ -150,7 +171,9 @@ export function forecastGoldenFleece(state: GameState): GoldenForecast {
   const show = state.fair.nextSeason;
   const now = goldenFleeceStatus(state);
   const flock = flockSheep(state).sort(sortById);
-  const base = flock.map((s) => ({ id: s.id, fams: rainbowFamilies(s) }));
+  // This year's sheep count only if the show is this year (spring starts the rainbow afresh).
+  const sameYear = yearOf(show) === yearOf(state.season);
+  const base = (sameYear ? rainbowCandidates(state) : flock).map((s) => ({ id: s.id, fams: rainbowFamilies(s) }));
   // Lambs of this season's plans are born before the show if the show is no earlier than this season.
   const pairs = show >= state.season ? plannedPairings(state) : [];
   const ped = pedigreeOf(state);
@@ -173,8 +196,9 @@ export function forecastGoldenFleece(state: GameState): GoldenForecast {
   const pKnit = 1 - pKnitNone;
   const rng = createRng(hashSeed(state.seed, state.season, show, pairs.length, ...pairs.flatMap((p) => [Number(p.ewe.slice(1)), Number(p.ram.slice(1))])));
   let hitRainbow = 0;
-  for (let k = 0; k < (now.rainbowMet || !litters.length ? 1 : TRIALS); k++) {
-    if (now.rainbowMet) { hitRainbow = 1; break; }
+  const metNow = now.rainbowMet && (sameYear || RAINBOW.every((f) => base.some((b) => b.fams.includes(f))));
+  for (let k = 0; k < (metNow || !litters.length ? 1 : TRIALS); k++) {
+    if (metNow) { hitRainbow = 1; break; }
     const cands = [...base];
     litters.forEach((l, i) => {
       const n = rng.chance(l.twin) ? 2 : 1;

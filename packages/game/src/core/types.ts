@@ -418,6 +418,8 @@ export interface GameState {
   mice?: number | null;
   /** Flystrike (Phase 9): the sheep struck this summer, whose fleece is spoiled at the autumn shearing (absent/null: none). */
   flystruck?: { sheep: string; season: number } | null;
+  /** The Golden Fleece's rainbow over the year (11-12-2026): sheep that stood for a rainbow colour on the farm this year, spring on. */
+  rainbowYear?: { year: number; ids: string[] } | null;
   /** The kākā's tip for a season (Phase 9): that item kind sells for KAKA_TIP more then (absent/null: none). */
   kakaTip?: { kind: string; season: number } | null;
   /** The wool store: fleece lots from shearing, waiting to be sold (core/woolstore.ts). Absent: empty. */

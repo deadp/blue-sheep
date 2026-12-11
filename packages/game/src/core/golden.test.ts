@@ -100,8 +100,9 @@ describe("the Golden Fleece", () => {
 
   it("the forecast is deterministic, knowledge-limited and leaves the game's rng alone; planned lambs can complete it", () => {
     const g = golden();
-    // Take out the purple sheep: now only a lamb could bring purple back.
+    // Take out the purple sheep (and this year's record of it): now only a lamb could bring purple back.
     g.flock = g.flock.filter((id) => !rainbowFamilies(g.sheep[id]!).includes("purple"));
+    g.rainbowYear = null;
     expect(goldenFleeceStatus(g).rainbowMet).toBe(false);
     expect(forecastGoldenFleece(g).p).toBe(0);
     // Plan every ewe with the first ram that can serve her.
@@ -120,5 +121,23 @@ describe("the Golden Fleece", () => {
     expect(f1.p).toBeGreaterThanOrEqual(0);
     expect(f1.p).toBeLessThanOrEqual(1);
     expect(f1.text).not.toMatch(/\d/);
+  });
+
+  it("the rainbow is judged over the year: a sheep that stood for a colour this year still counts once sold; next spring it doesn't", async () => {
+    const { noteRainbow, sellSheep, yearOf } = await import("./index.js");
+    const g = golden();
+    noteRainbow(g);
+    expect(goldenFleeceStatus(g).rainbowMet).toBe(true);
+    const purples = g.flock.filter((id) => rainbowFamilies(g.sheep[id]!).includes("purple"));
+    for (const id of purples) sellSheep(g, id);
+    const st = goldenFleeceStatus(g);
+    expect(st.rainbowMet).toBe(true);
+    const p = st.rainbow.find((r) => r.family === "purple")!;
+    expect(purples).toContain(p.sheep);
+    expect(p.gone).toBe(true);
+    const y = yearOf(g.season);
+    while (yearOf(g.season) === y) g.season++;
+    noteRainbow(g);
+    expect(goldenFleeceStatus(g).rainbowMet).toBe(false);
   });
 });
