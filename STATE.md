@@ -21,8 +21,8 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - Phase 8 (river valley) merged (#36, 08-12-2026): the terraces and the high country (cap max 48), bush edge I/II, pan to every place.
 - Phase 9 (native birds) built on branch phase9-birds (09-12-2026): six birds, plantings and traps, flystrike, the powers, the bird
   card, birds in the world, calls. Phase 10 (Blender refresh) is dropped for now (docs/PLAN-v3.md).
-- Balance: step C's 83 % was overfitted to seeds 1-30; on fresh seeds the blind farmer wins the Golden Fleece about 40-50 %
-  (BACKLOG "Balance after Phase 9").
+- Balance: measured on held-out seeds 31-60 only (the farmer is tuned on 1-30). Baseline 33 %; with the rainbow judged over the
+  year (11-12-2026) the blind farmer wins the Golden Fleece 44 % (target 80 %). BACKLOG "Retune on held-out seeds".
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
 
@@ -46,9 +46,10 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026: market offers a coloured ewe in Hidden colours and a soft missing-rainbow ewe in the last chapter (67ce3fb; user kept it).
 - 08-12-2026: cloud wool variant 1 (billows) is the default look; forecast litter keeps long shots out of the ten pictures (marker and hint carry them).
 - 08-12-2026: Phase 7 done (Golden Fleece 83 % of 30 blind seeds, median season 43 vs 36 accepted). Phase 8: pan camera for all saves; high country built empty; money sink waits for Phase 9's plantings.
+- 11-12-2026: the Golden Fleece's rainbow is judged over the year (a colour counts if a sheep of it was on the farm since spring).
 - 09-12-2026: Phase 8 merged (#36). Phase 9: the kea ships with the other five birds; the kiwi berry dye is out (colour stays genetic).
 
 ## Next action
-`Merge phase9-birds (PR). Then balance on held-out seeds: the blind farmer wins the Golden Fleece ~40-50 % on fresh seeds (target 80 %); re-tune the sim farmer and, if needed, the game, measuring on seeds it was not tuned on (BACKLOG "Balance after Phase 9").`
+`Retune continues on held-out seeds (44 % now, target 80 %): the last chapter starts late (chapter 5 takes ~14 seasons against 9) and 13 of 27 held-out farms never finish the Golden Fleece; diagnose on seeds 1-30, measure on 31-60.`
 
-Last updated: 09-12-2026
+Last updated: 11-12-2026

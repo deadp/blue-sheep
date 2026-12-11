@@ -18,7 +18,10 @@ Retune on held-out seeds (11-12-2026, in progress):
   strength 0.6 -> 0.5 (3 of 12). None beat the noise: a 12-seed comparison swings by about 2 seeds on any change. All reverted.
 - What fails (GOLDLOG): the three pieces rarely line up on one show day. A late farm reaches the last chapter around season 40+;
   warm colours (red, orange, yellow) are thin because the true-blue hunt sold them off; colours held by one sheep come and go.
-- ? Options: (a) judge the rainbow over the year, not only on show day; (b) offer the missing colours at full strength in the last
+- (a) chosen by the owner and built (11-12-2026, CONTRACTS §18): held-out seeds 31-60 (27 of 30 in the time limit) Golden Fleece
+  12 of 27 (44 %, was 9 of 27), median season 43; arrivals 1, 3, 12, 19, 33. Still 13 stuck in the last chapter, which starts late
+  (median 33 against 27: chapter 5's rare fleece and first place take about 14 seasons against 9).
+- ? Options were: (a) judge the rainbow over the year, not only on show day; (b) offer the missing colours at full strength in the last
   chapter (a bought rainbow); (c) let the run go to 80 seasons or accept a lower blind rate for the "long goal" (a real player plans
   better than the blind farmer); (d) more farmer work, measured with 30 held-out seeds per arm (about 1.5 h a run on this host).
 
