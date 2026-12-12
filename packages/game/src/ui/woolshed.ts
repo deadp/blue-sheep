@@ -1,7 +1,7 @@
 /** The wool store (the woolshed panel) and the wool buyer with its demand meters (in the market). DESIGN-v3 §5, §7. */
 import {
   WOOL_TYPES, WOOL_TYPE_LABEL, autoSellOn, boomColourNow, demandFraction, demandLevel, demandMult, demandWord, finenessWord, flockSheep, forecastSale, isAdult, isShearingSeason,
-  lotPrice, rawKey, craftOn, hasUpgrade, itemsOf, jobsOf, upgradeBlocked, upgradeDef, upgradeOffered, forecastUpgrade, seasonLabel, storeCap, storeOf, woolTypeOf, type FleeceLot, type GameState,
+  lotPrice, rawKey, craftOn, hasUpgrade, itemsOf, jobsOf, upgradeBlocked, upgradeDef, upgradeOffered, forecastUpgrade, seasonLabel, arrivesIn, storeCap, storeOf, woolTypeOf, type FleeceLot, type GameState,
 } from "../core/index.js";
 import { btn, head, icon, tag } from "./felt/index.js";
 import { esc, numbersOn, rareTagFor, swatch } from "./util.js";
@@ -52,8 +52,11 @@ function revealLine(view: View): string {
   return `<div class="sale-reveal ${ok ? "same" : "off"}" data-sale="1">${icon("check", "inl")} ${esc(s.text)} You expected <b>${s.forecast}</b> coins and got <b>${s.paid}</b>.</div>`;
 }
 
-/** The wool buyer: a demand meter per wool type, and what selling what you have stored would do (Forecast, then Commit). */
-export function woolBuyerHtml(state: GameState, view: View): string {
+/**
+ * The wool buyer: a demand meter per wool type, and what selling what you have stored would do (Forecast, then Commit).
+ * `link: false` drops the "Open the woolshed" button (inside the woolshed it would only reopen the same panel).
+ */
+export function woolBuyerHtml(state: GameState, view: View, o: { link?: boolean } = {}): string {
   const store = storeOf(state);
   const types = typesShown(state);
   const boom = boomColourNow(state);
@@ -81,7 +84,7 @@ export function woolBuyerHtml(state: GameState, view: View): string {
     ${revealLine(view)}
     <div class="buyer-rows">${rows || `<p class="meta">No grown sheep to shear yet.</p>`}</div>
     ${all && store.length > 1 ? `<div class="row">${btn(`Sell all ${store.length} fleeces · ${all.coins}`, { kind: "secondary", icon: "coin", data: { selltype: "all" } })}</div>` : ""}
-    <div class="row">${btn("Open the woolshed", { kind: "ghost", icon: "board", data: { open: "woolshed" } })}</div>`;
+    ${o.link === false ? "" : `<div class="row">${btn("Open the woolshed", { kind: "ghost", icon: "board", data: { open: "woolshed" } })}</div>`}`;
 }
 
 function lotCard(state: GameState, l: FleeceLot): string {
@@ -107,14 +110,16 @@ function storeTabHtml(state: GameState, view: View): string {
     const why = upgradeBlocked(state, "press");
     return `<div class="row">${btn(`${upgradeDef("press").name} · ${upgradeDef("press").price}`, { kind: why ? "ghost" : "secondary", icon: "store", cls: "small", data: { upgrade: "press" }, title: why ?? forecastUpgrade(state, "press").text })}<span class="meta">${esc(upgradeDef("press").blurb)}</span></div>`;
   })();
-  return `<p class="meta">Every adult is shorn in spring and autumn. Each fleece is washed and kept here until you sell it or work it, so you can wait for the wool buyer to want it. A full store sends the extra fleeces straight to the buyer.</p>
+  // Before the workbench arrives (the calendar's craft concept), say when it will, so a goal about items isn't a mystery.
+  const bench = state.unlocks.includes("craft") ? "" : `<p class="note-line" data-bench-opens>${icon("calendar", "inl")} The workbench opens in ${esc(seasonLabel(arrivesIn(state, "craft") ?? state.season + 1))}: socks and other things are made here from your wool, to sell or to fill orders.</p>`;
+  return `${bench}<p class="meta">Every adult is shorn in spring and autumn. Each fleece is washed and kept here until you sell it or work it, so you can wait for the wool buyer to want it. A full store sends the extra fleeces straight to the buyer.</p>
     <div class="row autosell">${btn(`Auto-sell: ${auto ? "on" : "off"}`, { kind: auto ? "secondary" : "primary", icon: auto ? "check" : "yarn", data: { autosell: auto ? "off" : "on" }, title: "Sell each clip to the wool buyer at shearing" })}
       <span class="meta">${auto ? "Each clip is sold at shearing." : "Clips are kept here until you sell them."}</span></div>
     ${press}
     ${revealLine(view)}
     ${head("store", "In the store")}
     ${lots}
-    ${woolBuyerHtml(state, { ...view, sale: undefined })}`;
+    ${woolBuyerHtml(state, { ...view, sale: undefined }, { link: false })}`;
 }
 
 /** The woolshed: the wool store, and (once the craft concept has arrived) the workbench and the finished items. */

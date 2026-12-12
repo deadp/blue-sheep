@@ -68,7 +68,9 @@ describe("acts", () => {
     g.stats.itemTypesSold = ["a", "b"];
     g.stats.ordersFilled += 2;
     expect(checkActAdvance(g)).toBeNull(); // two kinds
-    expect(currentAct(g).progressText).toBe("Two of three kinds sold · Two of two orders filled.");
+    expect(currentAct(g).progressText).toBe("Two of three kinds sold · Two of two orders filled. Items are made at the woolshed's workbench, which opens in Year 2, Winter.");
+    g.unlocks.push("craft");
+    expect(currentAct(g).progressText).toBe("Two of three kinds sold · Two of two orders filled."); // once the bench is open, no pointer
     g.stats.itemTypesSold.push("c");
     g.stats.ordersFilled = g.actStart.ordersFilled + 1;
     expect(checkActAdvance(g)).toBeNull(); // one order is short
@@ -82,7 +84,7 @@ describe("acts", () => {
     enterAct(g, 1);
     g.stats.ordersFilled = 5;
     enterAct(g, 2);
-    expect(currentAct(g).progressText).toMatch(/Two of two orders filled\.$/);
+    expect(currentAct(g).progressText).toMatch(/Two of two orders filled\./);
   });
 
   it("ch3: a true blue and a ribbon, both needed", () => {
