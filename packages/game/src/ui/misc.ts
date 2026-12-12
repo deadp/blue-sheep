@@ -197,7 +197,7 @@ export function hudHtml(state: GameState, view: View): string {
     <div class="hud-poms">
       ${pom("season", SEASON_ICON[soy]!, esc(season ?? ""), esc(year ?? ""), { tone: SEASON_TONE[soy] ?? "cream", title: seasonLabel(state.season) })}
       ${pom("coins", "coin", String(state.money), "", { tone: "butter", title: "Coins" })}
-      ${pom("flock", "sheep", `${state.flock.length}<span class="dim">/${state.flockCap}</span>`, "", { tone: "cream", title: "Sheep in your flock / room" })}
+      <span class="pom-pair">${pom("flock", "sheep", `${state.flock.length}<span class="dim">/${state.flockCap}</span>`, "", { tone: "cream", title: "Sheep in your flock / room" })}<button class="pom-list ${view.panel === "flock" ? "on" : ""}" data-open="flock" data-hud-piece="flock-list" title="Your flock: every sheep in a list" aria-label="Your flock">${icon("family")}</button></span>
     </div>
     ${goalPill(state)}
   </div>

@@ -602,7 +602,7 @@ blocks play (no ewe/ram ready, fields full: with a market link) or at the very s
 `data-hud-piece` (season, coins, flock, goal, bag, sleep, tray, hint) for the overlap probe.
 
 Overlay: `#overlay > .panel[data-panel] > .panel-x + .panel-body`. The frame is felt with blanket
-stitching and does not scroll; `.panel-body` scrolls. Side panels (sheep, animal) dock right, 400 px.
+stitching and does not scroll; `.panel-body` scrolls. Side panels (sheep, animal, flock) dock right, 400 px.
 
 Panels (all fewer words, facts as icons, details behind `more`):
 - **sheep**: a docked felt card as in the style lab. Oval live portrait (`[data-live-portrait-slot]`), the
@@ -613,6 +613,9 @@ Panels (all fewer words, facts as icons, details behind `more`):
   mate**, **Give a treat · 1**) and small ghost tools (Vet, Family, Sell · n). `more`: traits, the treat and
   brush forecasts, what fondness does for the wool, parents and lambs, what you know (dots).
 - **animal**: the same card for a dog or the cat, with its job (predator odds or mice).
+- **flock**: the flock list (side panel), opened by the HUD's round button beside the sheep counter (`data-open="flock"`,
+  `data-hud-piece="flock-list"`). Grown ewes, grown rams, then lambs; each row (`data-flock-row`) opens the sheep's card
+  (`data-sheep`) and a sheep that can breed this season has "Find a mate" (`data-findmate`) on the row.
 - **forecast**: parents on the left (both portraits, then the mates list best first), goal tabs, ten lamb
   tiles as a 5 × 2 grid of bigger lambs (DESIGN-v3 §15 item 26) on a felt patch with "Each lamb = one chance in ten" and the horned/spotted share, one hint line
   for the chosen goal (blue odds, what you'd learn, or wool), inbreeding warnings, one commit button

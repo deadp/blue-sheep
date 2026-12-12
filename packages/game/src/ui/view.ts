@@ -3,10 +3,10 @@ import type { Goal, SeasonReport } from "../core/index.js";
 
 export type PanelName =
   | "title" | "help" | "sheep" | "forecast" | "board" | "orders" | "market" | "vet"
-  | "show" | "codex" | "tree" | "report" | "ending" | "settings" | "animal" | "woolshed";
+  | "show" | "codex" | "tree" | "report" | "ending" | "settings" | "animal" | "woolshed" | "flock";
 
 export const PANEL_NAMES: PanelName[] = [
-  "title", "help", "sheep", "forecast", "board", "orders", "market", "vet", "show", "codex", "tree", "report", "ending", "settings", "animal", "woolshed",
+  "title", "help", "sheep", "forecast", "board", "orders", "market", "vet", "show", "codex", "tree", "report", "ending", "settings", "animal", "woolshed", "flock",
 ];
 
 /** Old panel names still accepted in deep links and `open` actions: the village fair became the A&P show. */
