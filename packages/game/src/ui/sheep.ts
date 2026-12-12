@@ -181,8 +181,10 @@ export function sheepCardHtml(state: GameState, view: View): string {
     </div>
     ${coloured ? `<div class="sc-colour" data-colour="${esc(w.family)}" data-hex="${esc(w.hex)}">${pigmentDots(s)}</div>` : ""}
     ${facts.length ? `<div class="sc-know" data-know title="What you know about the hidden genes (open “more” for the words)">${icon("lens", "inl")}${facts.map((f) => `<span class="k-item" title="${esc(`${f.label}: ${f.text}`)}">${dot(f.confidence, f.certain)}${KNOW_PAINT.has(f.locus) ? `<span class="v-pig ${f.locus}" aria-label="${esc(f.label)}"></span>` : `<span>${esc(KNOW_SHORT[f.locus] ?? LOCUS_FRIENDLY[f.locus] ?? f.label)}</span>`}</span>`).join("")}</div>` : ""}
-    ${primary.length ? `<div class="card-acts">${primary.slice(0, 2).join("")}</div>` : ""}
-    ${small.length ? `<div class="card-tools">${small.join("")}</div>` : ""}
+    ${primary.length || small.length ? `<div class="card-foot" data-card-foot>
+      ${primary.length ? `<div class="card-acts">${primary.slice(0, 2).join("")}</div>` : ""}
+      ${small.length ? `<div class="card-tools">${small.join("")}</div>` : ""}
+    </div>` : ""}
     ${more("sheep-more", "What you know, family, wool", details)}
   </div>`;
 }
