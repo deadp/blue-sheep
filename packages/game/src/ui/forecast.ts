@@ -214,6 +214,26 @@ export function relationText(r: number, F: number): { text: string; warn: string
   return { text: label, warn };
 }
 
+/**
+ * The mate list's kin line: how a candidate is related to the sheep whose mates these are ("his mother", "her half brother"),
+ * shown when the lambs would be inbred (F >= 1/8), so a close-kin mating is flagged before it is chosen. "" otherwise.
+ */
+export function kinWord(state: GameState, me: Sheep, c: Sheep, F: number): string {
+  if (F < 0.125) return "";
+  const my = me.sex === "ram" ? "his" : "her";
+  const kid = (x: Sheep) => (x.sex === "ram" ? "son" : "daughter");
+  const sib = (x: Sheep) => (x.sex === "ram" ? "brother" : "sister");
+  let rel = "close kin";
+  if (me.dam === c.id || me.sire === c.id) rel = `${my} ${c.sex === "ram" ? "father" : "mother"}`;
+  else if (c.dam === me.id || c.sire === me.id) rel = `${my} ${kid(c)}`;
+  else {
+    const shared = [me.dam && me.dam === c.dam, me.sire && me.sire === c.sire].filter(Boolean).length;
+    if (shared === 2) rel = `${my} ${sib(c)}`;
+    else if (shared === 1) rel = `${my} half ${sib(c)}`;
+  }
+  return `${rel}: ${F >= 0.25 ? "weak lambs" : "small lambs"}`;
+}
+
 /** "likely" from about one flock SD away, "may be" for a smaller lean, "likely <average>" inside 0.4 SD. */
 const leanWord = (d: number, average: string, less: string, more: string): string =>
   Math.abs(d) < 0.4 ? `likely ${average}` : `${Math.abs(d) < 1 ? "may be" : "likely"} ${d < 0 ? less : more}`;
@@ -318,9 +338,10 @@ export function forecastPanelHtml(state: GameState, view: View): string {
     const isVisitor = c.id === visitorId;
     const elsewhere = me.sex === "ram" && state.plans[e] && state.plans[e] !== r ? state.sheep[state.plans[e]!]?.name : null;
     const sub = isVisitor ? "visiting — nothing known" : busy ? "busy this season" : elsewhere ? `planned with ${elsewhere}` : "";
+    const kin = kinWord(state, me, c, f.inbreeding);
     return `<button class="cand ${c.id === chosen.sheep.id ? "on" : ""} ${busy ? "busy" : ""} ${isVisitor ? "visitor" : ""}" data-mate="${esc(c.id)}" ${busy ? "disabled" : ""} ${sub ? `title="${esc(sub)}"` : ""}>
       ${woolSwatch(c)}
-      <span class="cname"><span class="cn nm" title="${esc(c.name)}">${esc(c.name)}${planned ? ` <span class="star" title="planned">${icon("star", "inl")}</span>` : ""}${c.rosettes.length ? icon("rosette", "inl") : ""}</span>${sub ? `<span class="csub">${esc(sub)}</span>` : ""}</span>
+      <span class="cname"><span class="cn nm" title="${esc(c.name)}">${esc(c.name)}${planned ? ` <span class="star" title="planned">${icon("star", "inl")}</span>` : ""}${c.rosettes.length ? icon("rosette", "inl") : ""}</span>${sub ? `<span class="csub">${esc(sub)}</span>` : ""}${kin ? `<span class="csub kin" data-kin="${esc(c.id)}">${icon("warn", "inl")} ${esc(kin)}</span>` : ""}</span>
       <span class="hint">${esc(hintFor(state, f, goal))}</span></button>`;
   }).join("");
 

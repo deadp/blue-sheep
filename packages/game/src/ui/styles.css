@@ -248,6 +248,7 @@ button.par::after { border-color: transparent; }
 .cname { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; flex: 1 1 auto; }
 .cname .cn { font-size: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .csub { font-size: 11px; color: var(--muted); font-weight: 700; }
+.csub.kin { color: var(--bad); display: inline-flex; align-items: center; gap: 3px; }
 .cand .hint { flex: 0 0 auto; font-size: 11.5px; font-weight: 800; color: var(--ink-soft); }
 .forecast { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding-right: 40px; }
 .forecast .tabs { margin-right: 8px; }

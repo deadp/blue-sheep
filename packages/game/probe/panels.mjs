@@ -73,6 +73,27 @@ export const panels = {
         await g.close();
       }
     }
+    // Rule: the mate list flags close kin before a mating is chosen: a ewe's grown son is listed as "her son" with a warning.
+    {
+      const g = await ctx.newPage();
+      await g.boot("?seed=7&fresh=1&nomotion=1&act=1");
+      const ewe = await g.page.evaluate(() => {
+        const s = /** @type {any} */ (window).__game.state();
+        const sh = Object.values(s.sheep);
+        const e = sh.find((/** @type {any} */ x) => s.flock.includes(x.id) && x.sex === "ewe"), r = sh.find((/** @type {any} */ x) => s.flock.includes(x.id) && x.sex === "ram");
+        const son = JSON.parse(JSON.stringify(r));
+        Object.assign(son, { id: "s900", name: "Sonny", dam: e.id, sire: null, born: s.season - 8 });
+        s.sheep[son.id] = son; s.flock.push(son.id);
+        return e.id;
+      });
+      await g.act({ type: "open", panel: "forecast", id: ewe });
+      await g.waitPanel("forecast");
+      const kin = await g.page.evaluate(() => document.querySelector('#overlay [data-kin="s900"]')?.textContent?.trim() ?? null);
+      if (!kin || !/her son/.test(kin)) failures.push(`forecast-kin: the mate list should flag her son as close kin, got ${JSON.stringify(kin)}`);
+      else ctx.note(`mate list kin line: "${kin}"`);
+      ctx.artifact(await g.screenshot("panel-forecast-kin"));
+      await g.close();
+    }
     if (failures.length) throw new ProbeError(`${failures.length}/${PANELS.length} panels failed:\n    ${failures.join("\n    ")}`);
   },
 };
