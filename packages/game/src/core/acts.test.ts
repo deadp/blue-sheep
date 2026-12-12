@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACTS, advanceSeason, checkActAdvance, currentAct, enterAct, enterGolden, enterShowItem, flockSheep, forecastGoldenFleece, giveItem,
-  goldenFleeceStatus, goldenOpen, isEnding, judgeGolden, markEndingShown, newGame, patternHint, RARE_CLASS_ACT, setColour, showClassesFor,
+  ACTS, advanceSeason, CALENDAR, checkActAdvance, checkPacing, currentAct, enterAct, enterGolden, enterShowItem, flockSheep, forecastGoldenFleece, giveItem,
+  goldenFleeceStatus, goldenOpen, isEnding, judgeGolden, markEndingShown, newGame, nextUnlock, patternHint, RARE_CLASS_ACT, setColour, showClassesFor,
 } from "./index.js";
 import { fastForward } from "../debug.js";
 import { GENOTYPE_RE, planAll } from "./testkit.js";
@@ -46,7 +46,26 @@ describe("acts", () => {
     expect(checkActAdvance(g)).toBeNull(); // colour but only two clips
     expect(currentAct(g).progress).toBeCloseTo((1 + 2 / 3) / 2);
     g.stats.shearingsSold = 3;
+    g.unlocks.push("craft");
     expect(checkActAdvance(g)?.act).toBe(2);
+  });
+
+  it("ch1: the next chapter waits for the workbench, says when it opens, and begins the season it opens", () => {
+    const g = newGame(27);
+    enterAct(g, 1);
+    colourLamb(g);
+    g.stats.shearingsSold = 3;
+    expect(g.unlocks).not.toContain("craft");
+    expect(checkActAdvance(g)).toBeNull(); // both done, but no workbench yet
+    expect(currentAct(g).progressText).toBe("A coloured lamb · Three of three shearings sold. The next chapter begins when the woolshed's workbench opens, in Year 2, Winter.");
+    // the season the calendar opens the workbench: the chapter begins with it, in the same report
+    g.season = CALENDAR.craft!;
+    for (const id of ["vet", "farm"] as const) if (!g.unlocks.includes(id)) g.unlocks.push(id); // the earlier dated concepts
+    g.paced = {};
+    expect(nextUnlock(g)).toBe("craft");
+    expect(checkActAdvance(g)?.act).toBe(2);
+    expect(checkPacing(g)).toBe("craft");
+    expect(currentAct(g).progressText).not.toMatch(/workbench/);
   });
 
   it("ch1: a pale colour or a founder does not count as the colour lamb", () => {

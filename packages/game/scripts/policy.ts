@@ -589,8 +589,8 @@ export async function play(seed: number, b: Brain, maxSeasons = 60): Promise<Run
 export function summarise(label: string, results: RunResult[], maxSeasons: number): void {
   const med = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)]! : NaN; };
   console.log(`\n== ${label}: ${results.length} seeds, max ${maxSeasons} seasons ==`);
-  // Chapters as the player reads them (1-6); DESIGN-v3 §10.1 targets (blind median, cumulative seasons) for leaving each: 1, 5, 11, 18, 27, 36.
-  const TARGET = [1, 5, 11, 18, 27, 36];
+  // Chapters as the player reads them (1-6); DESIGN-v3 §10.1 targets (blind median, cumulative seasons) for leaving each: 1, 7, 11, 18, 27, 36.
+  const TARGET = [1, 7, 11, 18, 27, 36];
   for (let act = 1; act <= 5; act++) {
     const reached = results.filter((r) => r.actSeason[act]! >= 0);
     const inAct = reached.map((r) => r.actSeason[act]! - r.actSeason[act - 1]!);
