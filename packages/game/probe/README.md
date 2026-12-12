@@ -153,6 +153,18 @@ therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the 
 When a step fails, the harness saves `<step>-FAILED.png`. The full browser
 console is in `out/log.txt`.
 
+## Agent playtests (not part of `npm run probe`)
+
+`probe/playtest/` lets an agent play the game the way a person does: it sees screenshots, the text on screen and the
+numbered controls, and never reads `window.__game` state. Probes check rules; a playtest finds what confuses a player.
+
+1. Start the browser: `node packages/game/probe/playtest/server.mjs --session <name> [--query "?seed=11&fresh=1"]`
+   (builds into `probe/.build-playtest`, control server on 127.0.0.1:47231; leave it running).
+2. Give the playing agent `probe/playtest/BRIEF.md` plus a goal and a move budget. It drives the game with
+   `node packages/game/probe/playtest/cli.mjs look | click N | xy X Y | key K | drag | wheel | wait` and writes `journal.md`
+   and `report.md` next to its screenshots in `probe/playtest-out/<name>/` (gitignored; `session.log` lists every command).
+3. Stop: `node packages/game/probe/playtest/cli.mjs stop`. Move findings worth keeping into `docs/BACKLOG.md`.
+
 ## Contract the game must meet
 
 Defined in `docs/CONTRACTS.md` §6. In short:
