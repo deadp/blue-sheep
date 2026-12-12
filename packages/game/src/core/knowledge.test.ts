@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advanceSeason, factsFor, newGame, plannedPairings, planMating, RAM_CAPACITY, updateDiscoveries } from "./index.js";
+import { advanceSeason, enterAct, factsFor, newGame, plannedPairings, planMating, posteriors, RAM_CAPACITY, updateDiscoveries, vetTest } from "./index.js";
 import { planAll } from "./testkit.js";
 
 describe("planned pairings", () => {
@@ -53,5 +53,24 @@ describe("facts and discoveries", () => {
     expect(g.stats.discoveries).toBe(cards);
     expect(cards).toBeGreaterThan(0);
     expect(g.discoveries.every((d) => d.id && d.locus && !/\//.test(d.text))).toBe(true);
+  });
+});
+
+describe("posterior cache", () => {
+  it("a vet test remakes only that gene's posterior, and the cache reads the same as a fresh build", () => {
+    const g = newGame(6);
+    enterAct(g, 2);
+    g.money = 999;
+    if (!g.unlocks.includes("vet")) g.unlocks.push("vet");
+    const blue = posteriors(g).byTrait.get("blue"), white = posteriors(g).byTrait.get("white"), steel = posteriors(g).byTrait.get("steel");
+    const id = g.flock.find((x) => !g.sheep[x]!.tested["W"])!;
+    vetTest(g, id, "W");
+    expect(posteriors(g).byTrait.get("blue")).toBe(blue);
+    expect(posteriors(g).byTrait.get("steel")).toBe(steel);
+    expect(posteriors(g).byTrait.get("white")).not.toBe(white);
+    const cached = posteriors(g), fresh = posteriors(JSON.parse(JSON.stringify(g)));
+    for (const t of ["white", "red", "yellow", "blue", "dilute", "pattern", "horns", "steel", "cloud"]) {
+      expect(cached.byTrait.get(t)!.marginals, t).toEqual(fresh.byTrait.get(t)!.marginals);
+    }
   });
 });

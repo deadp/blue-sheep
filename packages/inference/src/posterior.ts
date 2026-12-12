@@ -146,27 +146,30 @@ export function isConsistent(map: GenomeMap, trait: DiscreteTrait, individuals: 
 // ---- Exact sampling (variable elimination) --------------------------------------------------------------------------
 
 /** Largest table (entries) variable elimination may build; a wider pedigree falls back to the Gibbs chain. */
-const EXACT_MAX_TABLE = 1_600_000; // 3^13: elimination degree up to 12 stays exact (late-game pedigrees reach 11)
+const EXACT_MAX_TABLE = 1_600_000;
 
 interface Factor { vars: number[]; t: Float64Array }
 
-/** Product of factors over `scope` (scope[0] most significant), as a table. */
-function product(fs: Factor[], scope: number[], n: number): Float64Array {
-  const k = scope.length, size = n ** k;
+/** Product of factors over `scope` (scope[0] most significant), as a table; `dim[v]` is variable v's number of candidates. */
+function product(fs: Factor[], scope: number[], dim: Int32Array): Float64Array {
+  const k = scope.length;
+  let size = 1;
+  for (const v of scope) size *= dim[v]!;
   const out = new Float64Array(size).fill(1);
   const where = new Map(scope.map((v, i) => [v, i]));
+  const dims = Int32Array.from(scope, (v) => dim[v]!);
   for (const f of fs) {
     const fstr = new Int32Array(k);
     let s = 1;
-    for (let a = f.vars.length - 1; a >= 0; a--) { fstr[where.get(f.vars[a]!)!] = s; s *= n; }
+    for (let a = f.vars.length - 1; a >= 0; a--) { fstr[where.get(f.vars[a]!)!] = s; s *= dim[f.vars[a]!]!; }
     const digits = new Int32Array(k);
     let fi = 0;
     for (let idx = 0; idx < size; idx++) {
       out[idx]! *= f.t[fi]!;
       for (let p = k - 1; p >= 0; p--) {
         digits[p]!++; fi += fstr[p]!;
-        if (digits[p]! < n) break;
-        fi -= fstr[p]! * n; digits[p] = 0;
+        if (digits[p]! < dims[p]!) break;
+        fi -= fstr[p]! * dims[p]!; digits[p] = 0;
       }
     }
   }
@@ -175,30 +178,34 @@ function product(fs: Factor[], scope: number[], n: number): Float64Array {
 
 /**
  * Exact joint samples of every individual's genotype: variable elimination (min-degree order) over the pedigree's factors, then
- * backward sampling in reverse elimination order. Null when a table would be too big. Throws "no consistent genotype assignment
- * exists" when the evidence is impossible.
+ * backward sampling in reverse elimination order. Each variable ranges over its own candidates only (a sheep the records pin has
+ * one, a plain sheep can't hold two copies of a recessive), so a table is the product of its variables' candidate counts, not n^k.
+ * Null when a table would be too big. Throws "no consistent genotype assignment exists" when the evidence is impossible.
  */
 function exactSamples(
   m: number, n: number, candIdx: number[][], parents: { dam: number | null; sire: number | null }[],
   T: Float64Array, U: Float64Array, priors: number[], ownPrior: (number[] | null)[], rng: Rng, count: number, maxTable: number,
 ): Int16Array[] | null {
+  const cands = candIdx.map((c) => [...c].sort((a, b) => a - b));
+  const dim = Int32Array.from(cands, (c) => c.length);
+  for (let i = 0; i < m; i++) if (!dim[i]) throw new Error("no consistent genotype assignment exists");
   const pool = new Set<Factor>();
-  const mask = (i: number) => { const a = new Float64Array(n); for (const c of candIdx[i]!) a[c] = 1; return a; };
   for (let i = 0; i < m; i++) {
-    const { dam, sire } = parents[i]!, ok = mask(i);
+    const { dam, sire } = parents[i]!, ci = cands[i]!;
     let f: Factor;
     if (dam !== null && sire !== null) {
-      const t = new Float64Array(n * n * n);
-      for (let c = 0; c < n; c++) for (let d = 0; d < n; d++) for (let s = 0; s < n; s++) t[(c * n + d) * n + s] = T[(c * n + d) * n + s]! * ok[c]!;
+      const cd = cands[dam]!, cs = cands[sire]!, t = new Float64Array(ci.length * cd.length * cs.length);
+      let q = 0;
+      for (const c of ci) for (const d of cd) for (const s of cs) t[q++] = T[(c * n + d) * n + s]!;
       f = { vars: [i, dam, sire], t };
     } else if (dam !== null || sire !== null) {
-      const t = new Float64Array(n * n), par = (dam ?? sire)!;
-      for (let c = 0; c < n; c++) for (let d = 0; d < n; d++) t[c * n + d] = U[c * n + d]! * ok[c]!;
+      const par = (dam ?? sire)!, cp = cands[par]!, t = new Float64Array(ci.length * cp.length);
+      let q = 0;
+      for (const c of ci) for (const d of cp) t[q++] = U[c * n + d]!;
       f = { vars: [i, par], t };
     } else {
-      const pr = ownPrior[i] ?? priors, t = new Float64Array(n);
-      for (let c = 0; c < n; c++) t[c] = pr[c]! * ok[c]!;
-      f = { vars: [i], t };
+      const pr = ownPrior[i] ?? priors;
+      f = { vars: [i], t: Float64Array.from(ci, (c) => pr[c]!) };
     }
     pool.add(f);
   }
@@ -211,8 +218,10 @@ function exactSamples(
   while (alive.size) {
     let best = -1, bd = Infinity;
     for (const v of alive) { const d = adj[v]!.size; if (d < bd) { bd = d; best = v; } }
-    if (n ** (bd + 1) > maxTable) return null;
     const nb = [...adj[best]!].sort((a, b) => a - b);
+    let size = dim[best]!;
+    for (const a of nb) size *= dim[a]!;
+    if (size > maxTable) return null;
     for (const a of nb) { adj[a]!.delete(best); for (const b of nb) if (a !== b) adj[a]!.add(b); }
     alive.delete(best);
     order.push(best); scopes.push([best, ...nb]);
@@ -225,10 +234,10 @@ function exactSamples(
     const v = order[k]!, scope = scopes[k]!;
     const fs = [...byVar[v]!];
     for (const f of fs) { pool.delete(f); for (const u of f.vars) byVar[u]!.delete(f); }
-    const tab = product(fs, scope, n);
+    const tab = product(fs, scope, dim);
     psi.push(tab);
-    const rest = n ** (scope.length - 1), msg = new Float64Array(rest);
-    for (let a = 0; a < n; a++) for (let r = 0; r < rest; r++) msg[r]! += tab[a * rest + r]!;
+    const dv = dim[v]!, rest = tab.length / dv, msg = new Float64Array(rest);
+    for (let a = 0; a < dv; a++) for (let r = 0; r < rest; r++) msg[r]! += tab[a * rest + r]!;
     // normalise every message (the largest entry becomes 1) so long pedigrees never underflow; sampling only needs ratios
     let mx = 0;
     for (let r = 0; r < rest; r++) if (msg[r]! > mx) mx = msg[r]!;
@@ -238,22 +247,27 @@ function exactSamples(
     pool.add(nf);
     for (const u of nf.vars) byVar[u]!.add(nf);
   }
-  // backward sampling
+  // backward sampling over candidate positions (each step's scope and stride precomputed), mapped back to support indices
+  const K = order.length;
+  const rests = new Int32Array(K), scopeAt = new Int32Array(K + 1);
+  for (let k = 0; k < K; k++) { rests[k] = psi[k]!.length / dim[order[k]!]!; scopeAt[k + 1] = scopeAt[k]! + scopes[k]!.length; }
+  const flat = new Int32Array(scopeAt[K]!);
+  for (let k = 0; k < K; k++) flat.set(scopes[k]!, scopeAt[k]!);
   const out: Int16Array[] = [];
-  const vals = new Int16Array(m);
+  const at = new Int32Array(m), vals = new Int16Array(m);
   for (let s = 0; s < count; s++) {
-    for (let k = order.length - 1; k >= 0; k--) {
-      const v = order[k]!, scope = scopes[k]!, tab = psi[k]!;
-      const rest = n ** (scope.length - 1);
+    for (let k = K - 1; k >= 0; k--) {
+      const tab = psi[k]!, rest = rests[k]!, end = scopeAt[k + 1]!, v = flat[scopeAt[k]!]!, dv = dim[v]!;
       let r = 0;
-      for (let q = 1; q < scope.length; q++) r = r * n + vals[scope[q]!]!;
+      for (let q = scopeAt[k]! + 1; q < end; q++) r = r * dim[flat[q]!]! + at[flat[q]!]!;
       let total = 0;
-      for (let a = 0; a < n; a++) total += tab[a * rest + r]!;
-      let u = rng.next() * total, pick = n - 1;
-      for (let a = 0; a < n; a++) { u -= tab[a * rest + r]!; if (u <= 0) { pick = a; break; } }
-      vals[v] = pick;
+      for (let a = 0; a < dv; a++) total += tab[a * rest + r]!;
+      let u = rng.next() * total, pick = dv - 1;
+      for (let a = 0; a < dv; a++) { u -= tab[a * rest + r]!; if (u <= 0) { pick = a; break; } }
+      at[v] = pick;
+      vals[v] = cands[v]![pick]!;
     }
-    out.push(Int16Array.from(vals));
+    out.push(vals.slice());
   }
   return out;
 }
