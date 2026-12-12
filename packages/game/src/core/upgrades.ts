@@ -1,6 +1,6 @@
 /** Farm improvements: one-time purchases with a clear effect, each shown with a forecast before buying. */
 import { BENCH_CAP, BENCH_LABEL, BENCH_UPGRADES, STORE_CAP, STORE_CAP_PRESS, STORE_CAP_SHED, type BenchName, FEED_COST, FEED_GROWTH, FEED_MAX, PET_FEED, PET_NAME, PET_SEX, SHEARING_BONUS, UPGRADES, WOLF_MIN_ACT, type UpgradeDef } from "./config.js";
-import { fondWoolMultiplier, fondnessOf, isPetId } from "./care.js";
+import { fondWoolMultiplier, fondnessOf, isPetId, petFeed } from "./care.js";
 import { woolIncome } from "./economy.js";
 import { ownedDogs, predatorRisk } from "./events.js";
 import { miceCost } from "./mice.js";
@@ -21,6 +21,15 @@ export function hasUpgrade(state: GameState, id: UpgradeId): boolean {
 /** Coins per sheep for one season's feed. Hay gets dearer as the years go by. */
 export function feedPerHead(season: number): number {
   return Math.min(FEED_MAX, FEED_COST + Math.floor(Math.max(0, yearOf(season) - 1) * FEED_GROWTH));
+}
+
+/**
+ * The feed bill if the season ended now (sim step 5): every sheep in the flock today, a hard winter's double if one is
+ * announced for this season, and the dogs, cat and traps. Mice that may come are not in it. Shown before Next season.
+ */
+export function feedDue(state: GameState): number {
+  const hard = state.pendingEvent?.kind === "hardWinter" && state.pendingEvent.season === state.season ? 2 : 1;
+  return state.flock.length * feedPerHead(state.season) * hard + petFeed(state);
 }
 
 /** Is this improvement on offer at the market yet (its concept has arrived)? */

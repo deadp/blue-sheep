@@ -18,7 +18,7 @@ export {
   colourValue, colourShowScore, woolInSeason, POHUTUKAWA_SEASON, BANDS, PASTEL_NAMES, HUE_NAMES, type Wool, type Band, type ColourTarget,
 } from "./colour.js";
 export {
-  buyUpgrade, forecastUpgrade, upgradeBlocked, upgradeOffered, upgradeDef, hasUpgrade, upgradeCapBonus, feedPerHead, chanceWords, type UpgradeForecast,
+  buyUpgrade, forecastUpgrade, upgradeBlocked, upgradeOffered, upgradeDef, hasUpgrade, upgradeCapBonus, feedPerHead, feedDue, chanceWords, type UpgradeForecast,
 } from "./upgrades.js";
 export {
   fondnessOf, defaultFondness, fondnessWord, fondnessHearts, fondWoolMultiplier, greetAnimal, giveTreat, treatBlocked,
