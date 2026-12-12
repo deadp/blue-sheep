@@ -13,6 +13,7 @@ import { ProbeError } from "./lib/browser.mjs";
  */
 export const PANELS = [
   { name: "title" },
+  { name: "flock", act: 2 },
   { name: "help" },
   { name: "sheep" },
   { name: "forecast" },
@@ -92,6 +93,26 @@ export const panels = {
       if (!kin || !/her son/.test(kin)) failures.push(`forecast-kin: the mate list should flag her son as close kin, got ${JSON.stringify(kin)}`);
       else ctx.note(`mate list kin line: "${kin}"`);
       ctx.artifact(await g.screenshot("panel-forecast-kin"));
+      await g.close();
+    }
+    // Rule: the flock list, by real clicks: the HUD's button beside the sheep counter opens it with one row per flock sheep,
+    // and a row opens that sheep's card.
+    {
+      const g = await ctx.newPage();
+      await g.boot("?seed=7&fresh=1&nomotion=1&act=2");
+      await g.page.click('[data-hud-piece="flock-list"]');
+      await g.waitPanel("flock");
+      const ids = await g.page.evaluate(() => [...document.querySelectorAll("#overlay [data-flock-row]")].map((r) => r.getAttribute("data-flock-row")));
+      const flock = (await g.state()).flock;
+      if (ids.length !== flock.length || flock.some((/** @type {string} */ id) => !ids.includes(id))) failures.push(`flock: the list should have one row per flock sheep (${ids.length} rows, ${flock.length} sheep)`);
+      ctx.artifact(await g.screenshot("panel-flock-list"));
+      const pick = ids[ids.length - 1];
+      await g.page.click(`#overlay [data-flock-row="${pick}"] [data-sheep]`);
+      await g.waitPanel("sheep");
+      const shown = await g.page.evaluate(() => document.querySelector("#overlay [data-live-portrait-slot]")?.getAttribute("data-live-portrait-slot"));
+      if (shown !== pick) failures.push(`flock: clicking ${pick}'s row should open its card, opened ${shown}`);
+      else ctx.note(`flock list: ${ids.length} rows by a click on the HUD button; a row opened its sheep's card`);
+      g.assertNoErrors("in the flock list");
       await g.close();
     }
     if (failures.length) throw new ProbeError(`${failures.length}/${PANELS.length} panels failed:\n    ${failures.join("\n    ")}`);

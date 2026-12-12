@@ -26,23 +26,26 @@ export { showHtml, goldenHtml } from "./show.js";
 export { woolshedHtml, woolBuyerHtml, demandMeter } from "./woolshed.js";
 export { codexHtml, CONCEPTS } from "./codex.js";
 export { reportHtml } from "./report.js";
+export { flockHtml } from "./flock.js";
 export { actTrack, ACT_ICONS } from "./track.js";
 export {
   mentorHtml, tutorialTarget, tutorialStepMet, tutorialLamb, lessonShown, lessonTarget, lessonMentorHtml, pointTarget, type TutorialTarget,
 } from "./tutorial.js";
 export { oddsMeter, learnMeter, ODDS_SCALE, LEARN_SCALE } from "./util.js";
 
+import { flockHtml } from "./flock.js";
 const RENDER: Record<PanelName, (s: GameState, v: View) => string> = {
   title: titleHtml, help: helpHtml, sheep: sheepCardHtml, forecast: forecastPanelHtml, board: boardHtml,
   orders: ordersHtml, market: marketHtml, vet: vetHtml, show: showHtml, codex: codexHtml, tree: treeHtml,
   report: reportHtml, ending: endingHtml, settings: settingsHtml, animal: animalCardHtml, woolshed: woolshedHtml,
+  flock: flockHtml,
 };
 
 /** Panels that want the wide layout. */
 export const WIDE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>(["forecast", "board", "orders", "market", "vet", "show", "codex", "tree", "report", "woolshed"]);
 
 /** Panels docked to the right so the farm stays visible beside them (the sheep card: the sheep says hello). */
-export const SIDE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>(["sheep", "animal"]);
+export const SIDE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>(["sheep", "animal", "flock"]);
 
 /** Options for Overlay.show for a panel. The title and ending cannot be dismissed with the backdrop. */
 export function panelOptions(panel: PanelName): { wide: boolean; closable: boolean; name: string; side: boolean } {

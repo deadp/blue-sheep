@@ -50,6 +50,8 @@ const VOCAB = new Set([
   "card-foot",
   // the mate list's close-kin warning (the candidate's id)
   "kin",
+  // the flock list's rows (sheep id)
+  "flock-row",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;
@@ -166,6 +168,17 @@ describe("panel content", () => {
     expect(h).toMatch(/data-kin="s900"[^>]*>.*her son: weak lambs/s);
     // an unrelated ram gets no kin line
     expect(h).not.toContain(`data-kin="${ram.id}"`);
+  });
+
+  it("the flock list names every sheep, opens its card, and offers Find a mate only to a sheep that can breed", () => {
+    const s = fx("act3").state;
+    const h = renderPanel(s, view({ panel: "flock" }));
+    for (const id of s.flock) {
+      expect(h).toContain(`data-flock-row="${id}"`);
+      expect(h).toContain(`data-sheep="${id}"`);
+      expect(h.includes(`data-findmate="${id}"`), id).toBe(canBreed(s.sheep[id]!, s.season));
+    }
+    expect(hudHtml(s, view({ panel: null }))).toContain('data-open="flock"');
   });
 
   it("the forecast shows the planned star and the planned count", () => {
