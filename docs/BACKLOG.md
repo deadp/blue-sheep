@@ -25,6 +25,18 @@ Retune on held-out seeds (11-12-2026, in progress):
   chapter (a bought rainbow); (c) let the run go to 80 seasons or accept a lower blind rate for the "long goal" (a real player plans
   better than the blind farmer); (d) more farmer work, measured with 30 held-out seeds per arm (about 1.5 h a run on this host).
 
+Agent playtest run 1 (12-12-2026, docs/playtests/12-12-2026-run1.md; findings 1, 3, 4 checked against the screenshots):
+- STUCK: an adult sheep's card is taller than 800 px; "Find a mate", treat and sell fall below the screen, and the wheel pans the
+  world, not the card (a crossbred ram with the paint dots lost all its buttons).
+- STUCK: no flock list; planning means catching a wandering sheep, and clicks near the stall's label open the market.
+- WRONG: "Mates, best first" lists a ram's own mother at "a lot", with no kin warning until the folded "kinship" line.
+- CONFUSED: chapter 3's "sell three different kinds of item" while the woolshed (auto-sell on) shows only wool; its "Open the
+  woolshed" button seemed to do nothing.
+- WORDS: Old Tom's letter uses "polled", "carriers" and "the square" before they are taught; "Short lambing: off" and "room for 5"
+  unexplained; the empty-mailbox line stays after a letter arrives.
+- ? A surprise purple lamb when the long shot named orange and yellow; feed costs only show after the season; orders fill
+  themselves without a choice; chapter 2 ended without the player noticing.
+
 Sim speed (12-12-2026): the blind sim spent 86 % of its time remaking posteriors. Now each trait is cached on its own (a vet test
 remakes only that gene; the key is the sheep on the records, not `nextId`), lamb outcomes are memoised per posterior, and the exact
 sampler's tables run over each sheep's own candidates (a plain sheep can't hold two recessive copies; a screened one has one), not
