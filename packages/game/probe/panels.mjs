@@ -61,6 +61,7 @@ export const panels = {
         }
         if (p.click) { await g.page.click(p.click); await g.page.waitForTimeout(150); }
         if (p.name === "forecast") await assertSwatches(g, query);
+        await assertActionsInView(g, query);
         ctx.artifact(await g.screenshot(`panel-${p.shot ?? p.name}`));
         g.assertNoErrors(`on ${query}`);
       } catch (e) {
@@ -75,6 +76,24 @@ export const panels = {
     if (failures.length) throw new ProbeError(`${failures.length}/${PANELS.length} panels failed:\n    ${failures.join("\n    ")}`);
   },
 };
+
+/**
+ * A card's actions (`.card-acts`, `.card-tools`; the sheep card pins them in a sticky foot) are on screen and clickable however tall the card is: each button's
+ * centre is inside the viewport and hit-tests to that button (a tall card used to push "Find a mate" below the screen).
+ * @param {import("./lib/browser.mjs").GamePage} g @param {string} where
+ */
+export async function assertActionsInView(g, where) {
+  const bad = await g.page.evaluate(() => {
+    const out = [];
+    for (const b of document.querySelectorAll("#overlay .card-acts button, #overlay .card-tools button")) {
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      if (y < 0 || y > innerHeight || !hit || !(hit === b || b.contains(hit))) out.push(`${(/** @type {HTMLElement} */ (b).innerText || "").trim()} @${Math.round(y)}`);
+    }
+    return out;
+  });
+  if (bad.length) throw new ProbeError(`card actions should be on screen and clickable ${where}: ${bad.join(", ")}`);
+}
 
 /**
  * Rule (DESIGN-v3 §2.3): the forecast shows exactly ten lamb swatches, each tinted with a valid wool hex, and

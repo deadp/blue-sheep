@@ -46,6 +46,8 @@ const VOCAB = new Set([
   "screen", "screened", "screen-forecast", "screen-expected", "rare", "rare-chance", "rare-fact", "rare-wool", "rare-lamb", "rare-expected", "found",
   // chapters and the Golden Fleece: the report's chapter banner and ending, the entry (an action) and its markers
   "chapter", "ending", "entergolden", "golden-entry", "entered", "golden-entered", "golden-result", "golden-seen", "golden-piece-result", "ending-golden",
+  // the sheep card's actions, pinned at the foot of the panel while the card scrolls
+  "card-foot",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;

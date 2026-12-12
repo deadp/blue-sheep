@@ -178,6 +178,8 @@ ul.plain.small { font-size: 14px; }
 .card-acts > button { flex: 1 1 0; min-height: 48px; min-width: 0; }
 .card-acts > .tag { align-self: center; }
 .card-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+/* the card's actions stay in view at the foot of the panel while the card scrolls (a tall card used to hide "Find a mate") */
+.card-foot { position: sticky; bottom: -6px; z-index: 4; align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0 -6px; padding: 14px 6px 8px; background: linear-gradient(to bottom, rgba(247, 239, 226, 0), var(--felt) 16px); }
 .sheep-card details.more { align-self: stretch; text-align: center; }
 .traits { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin: 4px 0 10px; }
 .traits div { display: flex; gap: 8px; font-size: 14px; }
