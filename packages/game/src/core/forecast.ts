@@ -189,13 +189,14 @@ export function longShotsOf(swatches: LambSwatch[]): LambSwatch[] {
 }
 
 /**
- * The long shots of a forecast by name (true blue as "true blue", never "vivid blue"; at most `max`, each once).
+ * The long shots of a forecast by name (true blue as "true blue", never "vivid blue"; at most `max`, each once), then
+ * "another colour" when there are more, so a lamb in an unnamed long-shot colour doesn't read as the forecast being wrong.
  * The hint line (`colourText`), the litter's marker swatch and the legend all read this one list.
  */
 export function longShotNames(swatches: LambSwatch[], max = 3): string[] {
   const names: string[] = [];
   for (const s of longShotsOf(swatches)) { const n = s.trueBlue ? "true blue" : s.word; if (!names.includes(n)) names.push(n); }
-  return names.slice(0, max);
+  return names.length > max ? [...names.slice(0, max), "another colour"] : names;
 }
 
 /** P(one lamb has a colour name at `min` band or better); "vivid" = any vivid colour; "true blue". */

@@ -174,10 +174,13 @@ describe("forecast swatches match the hint", () => {
       sw("pink:soft", 0.01, { word: "soft pink" }),
     ];
     const names = longShotNames(swatches);
-    expect(names).toEqual(["true blue", "soft purple", "vivid purple"]);
-    expect(longShotsOf(swatches).slice(0, 3).map((w) => (w.trueBlue ? "true blue" : w.word))).toEqual(names);
+    // soft pink is a fourth long shot: not named, but the list says there are more
+    expect(names).toEqual(["true blue", "soft purple", "vivid purple", "another colour"]);
+    expect(longShotsOf(swatches).slice(0, 3).map((w) => (w.trueBlue ? "true blue" : w.word))).toEqual(names.slice(0, 3));
     const text = colourText({ swatches, trueBlue: 0.05 });
-    expect(text).toContain("a long shot at true blue, soft purple or vivid purple");
+    expect(text).toContain("a long shot at true blue, soft purple, vivid purple or another colour");
+    // three long shots or fewer: no "another colour"
+    expect(longShotNames(swatches.filter((w) => w.key !== "pink:soft"))).toEqual(["true blue", "soft purple", "vivid purple"]);
     expect(text).not.toContain("vivid blue");
   });
 
