@@ -1,6 +1,6 @@
 /** Shed board (goal, plans, orders, announcements, diary) and the orders panel. */
 import {
-  MAX_ACCEPTED_ORDERS, chapterLabel, chapterWaitsUntil, classInSentence, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
+  MAX_ACCEPTED_ORDERS, chapterLabel, chapterWaitsUntil, feedDue, classInSentence, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
@@ -22,6 +22,14 @@ export function goalCard(state: GameState): string {
     <div class="bar" role="progressbar" aria-label="Goal progress" title="${esc(a.progressText)}"><span style="${prop("p", a.progress)}"></span></div>
     ${wait !== null ? `<p class="note-line" data-chapter-wait>${icon("calendar", "inl")} Done! The next chapter begins when the woolshed's workbench opens, in ${esc(seasonLabel(wait))}.</p>` : ""}
   </div>`;
+}
+
+/** This season's feed bill, before Next season (core feedDue), and what happens if the coins don't cover it. */
+export function feedLine(state: GameState): string {
+  const due = feedDue(state);
+  if (due <= 0) return "";
+  const short = state.money < due ? ` You have ${state.money}: stored fleeces, then a sheep, will be sold to cover it.` : "";
+  return `<p class="meta" data-feed-due>${icon("hay", "inl")} Feed this season: ${due} coins.${short}</p>`;
 }
 
 const COMING: Partial<Record<Unlock, string>> = {
@@ -79,6 +87,7 @@ export function boardHtml(state: GameState, _view: View): string {
     <div class="note goal-note">${goalCard(state)}</div>
     <div class="note">${head("rings", "Planned")}
       ${plans ? `<ul class="plain plans">${plans}</ul>` : `<p class="meta">None yet. Click a sheep, then Find a mate.</p>`}
+      ${feedLine(state)}
       <div class="row">${btn("Next season", { kind: "sky", icon: "moon", data: { sleep: "1" } })}</div></div>
     ${has(state, "orders") ? `<div class="note">${head("mail", "Promised")}<div class="rep">${stars(state.reputation)}</div>${orders ? `<ul class="plain">${orders}</ul>` : `<p class="meta">None taken yet.</p>`}
       <div class="row">${btn("Letters", { icon: "mail", data: { open: "orders" } })}</div></div>` : ""}

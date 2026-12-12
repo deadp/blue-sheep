@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  advanceSeason, announceText, buyUpgrade, deserialize, enterAct, feedPerHead, flockSheep, forecastUpgrade, hasUpgrade,
+  advanceSeason, announceText, buyUpgrade, deserialize, enterAct, feedDue, feedPerHead, flockSheep, forecastUpgrade, hasUpgrade,
   isAdult, newGame as freshGame, grantUnlock, serialize, updateDiscoveries, upgradeBlocked, UPGRADES, woolIncome, type EventKind, type GameState,
 } from "./index.js";
 import { GENOTYPE_RE, planAll } from "./testkit.js";
@@ -135,6 +135,28 @@ describe("farm improvements", () => {
     expect(feedPerHead(0)).toBe(2);
     expect(feedPerHead(3)).toBe(2);
     expect(feedPerHead(8 * 4)).toBeGreaterThan(feedPerHead(0));
+  });
+
+  it("the feed shown before Next season is the bill the season charges, when no sheep leaves and no mice come", () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const g = newGame(300 + seed);
+      for (let i = 0; i < 8; i++) {
+        g.money = 1000;
+        planAll(g);
+        const due = feedDue(g), before = [...g.flock];
+        const r = advanceSeason(g);
+        if (before.every((id) => g.flock.includes(id)) && !r.mice) { expect(r.feed).toBe(due); checked++; }
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
+  it("an announced hard winter doubles the sheep's feed in the forecast", () => {
+    const g = newGame(310);
+    const plain = feedDue(g);
+    g.pendingEvent = { kind: "hardWinter", season: g.season, colour: null, text: announceText("hardWinter", null) };
+    expect(feedDue(g)).toBe(2 * plain);
   });
 });
 
