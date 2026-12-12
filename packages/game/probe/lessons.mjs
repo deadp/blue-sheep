@@ -212,12 +212,13 @@ export const lessons = {
     await until("cat");
     await waitLesson(g, "cat", 1, "the cat arrived");
     await shot("lesson-cat-1");
+    // Coins for Mog before the market draws its Buy button (a panel doesn't redraw when state is set from outside).
+    await g.page.evaluate(() => { /** @type {any} */ (window).__game.state().money += 60; });
     how.push(`cat:${await clickSpot(g, "market", "market")}`);
     await waitLesson(g, "cat", 2, "market opened (cat)");
     await shot("lesson-cat-2");
     await click(g, "#mentor [data-lesson=ack]", "got it (mice)");
     await waitLesson(g, "cat", 3, "mice read");
-    await g.page.evaluate(() => { /** @type {any} */ (window).__game.state().money += 60; });
     await click(g, "#overlay [data-upgrade=cat]", "buy Mog");
     await waitLesson(g, "cat", 0, "cat lesson (bought)");
     await g.act({ type: "close" });

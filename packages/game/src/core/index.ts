@@ -65,7 +65,7 @@ export {
 } from "./knowledge.js";
 export { familyTree, type FamilyTree, type TreeNode, type AncestorNode, type DescendantNode } from "./tree.js";
 export {
-  currentAct, actInfo, isEnding, markEndingShown, enterAct, checkActAdvance, chapterLabel,
+  currentAct, actInfo, isEnding, markEndingShown, enterAct, checkActAdvance, chapterLabel, chapterWaitsUntil,
 } from "./acts.js";
 export { oddsText, oddsLabel, oddsHint, percentText, shareWord, learnBand, fractionWords, hornKey, LONG_SHOT, MENTION_MIN, ALMOST, CERTAIN, isLongShot } from "./words.js";
 export {

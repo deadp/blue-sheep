@@ -133,6 +133,26 @@ export const panels = {
       g.assertNoErrors("in the woolshed before the workbench");
       await g.close();
     }
+    // Rule (DESIGN-v3 §10.1): chapter 2 done before the workbench opens: the board says the next chapter waits for it, and when.
+    {
+      const g = await ctx.newPage();
+      await g.boot("?seed=7&fresh=1&nomotion=1&act=1");
+      await g.page.evaluate(() => {
+        const s = /** @type {any} */ (window).__game.state();
+        s.unlocks = s.unlocks.filter((/** @type {string} */ u) => u !== "craft");
+        s.stats.shearingsSold = 3;
+      });
+      await g.act({ type: "open", panel: "board" });
+      await g.waitPanel("board");
+      const wait = await g.page.evaluate(() => document.querySelector("#overlay [data-chapter-wait]")?.textContent?.trim() ?? null);
+      const st = await g.state();
+      if (st.act !== 1) failures.push(`chapter-wait: expected chapter index 1, got ${st.act}`);
+      else if (!wait || !/The next chapter begins when the woolshed's workbench opens, in Year \d+, (Spring|Summer|Autumn|Winter)/.test(wait)) failures.push(`chapter-wait: the board should say the next chapter waits for the workbench, got ${JSON.stringify(wait)}`);
+      else ctx.note(`board while chapter 2 waits: "${wait}"`);
+      ctx.artifact(await g.screenshot("panel-board-chapter-wait"));
+      g.assertNoErrors("on the board while chapter 2 waits");
+      await g.close();
+    }
     if (failures.length) throw new ProbeError(`${failures.length}/${PANELS.length} panels failed:\n    ${failures.join("\n    ")}`);
   },
 };

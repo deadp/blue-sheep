@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { GOALS, acceptOrder, canBreed, factsFor, forecastOrder, giveTreat, greetAnimal, isAdult, seasonLabel, type GameState } from "../core/index.js";
+import { GOALS, acceptOrder, canBreed, setColour, factsFor, forecastOrder, giveTreat, greetAnimal, isAdult, seasonLabel, type GameState } from "../core/index.js";
 import { CONCEPTS, ODDS_SCALE, PANEL_NAMES, hudHtml, lessonMentorHtml, lessonTarget, mentorHtml, renderPanel, forecastPanelHtml, tutorialStepMet, tutorialTarget, type View, type PanelName } from "./index.js";
 import { TUTORIAL_STEPS, advanceSeason, advanceTutorial, buySheep, cheapestMarketEwe, newTutorialGame, planMating, tutorialStep } from "../core/index.js";
 import { personalityLine } from "../core/index.js";
@@ -54,6 +54,8 @@ const VOCAB = new Set([
   "flock-row",
   // the woolshed before the workbench arrives: when it opens
   "bench-opens",
+  // the goal card when chapter 2's goals are met but the workbench (and chapter 3) hasn't come yet
+  "chapter-wait",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;
@@ -181,6 +183,22 @@ describe("panel content", () => {
       expect(h.includes(`data-findmate="${id}"`), id).toBe(canBreed(s.sheep[id]!, s.season));
     }
     expect(hudHtml(s, view({ panel: null }))).toContain('data-open="flock"');
+  });
+
+  it("the board's goal card says when chapter 2 is done but waits for the workbench, and not otherwise", () => {
+    const s = structuredClone(fx("midAct1").state) as GameState;
+    s.act = 1;
+    s.unlocks = s.unlocks.filter((u) => u !== "craft");
+    const board = () => renderPanel(s, view({ panel: "board" }));
+    s.stats.shearingsSold = 2;
+    expect(board()).not.toContain("data-chapter-wait"); // a shearing short
+    s.stats.shearingsSold = 3;
+    const lamb = Object.values(s.sheep).find((x) => x.dam !== null) ?? Object.values(s.sheep)[0]!;
+    lamb.dam ??= "s0";
+    setColour(lamb.phenotype, { red: 4, depth: 1 });
+    expect(board()).toMatch(/data-chapter-wait[^>]*>.*The next chapter begins when the woolshed's workbench opens, in Year \d+, (Spring|Summer|Autumn|Winter)/s);
+    s.unlocks.push("craft");
+    expect(board()).not.toContain("data-chapter-wait");
   });
 
   it("inside the woolshed, the wool buyer has no button that reopens the woolshed; before the workbench, it says when it opens", () => {

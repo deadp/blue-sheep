@@ -50,6 +50,12 @@ function benchReady(state: GameState): boolean {
   return state.unlocks.includes("craft") || nextUnlock(state) === "craft";
 }
 
+/** Chapter index 1's goals are met but the workbench isn't open yet: the season it opens (the next chapter with it), else null. */
+export function chapterWaitsUntil(state: GameState): number | null {
+  if (state.act !== 1 || !colourLambBred(state) || state.stats.shearingsSold < SHEARINGS_FOR_CH1 || benchReady(state)) return null;
+  return arrivesIn(state, "craft");
+}
+
 function goalMet(state: GameState, act: ActNumber): boolean {
   switch (act) {
     // In the tutorial the story's first act waits for the coloured lamb (hidden colours!), the third lambing.
@@ -74,7 +80,7 @@ function progressOf(state: GameState, act: ActNumber): { text: string; progress:
     case 1: {
       const colour = colourLambBred(state), clips = Math.min(SHEARINGS_FOR_CH1, state.stats.shearingsSold);
       // Both done but the workbench not yet open: say what the next chapter waits for.
-      const due = colour && clips >= SHEARINGS_FOR_CH1 && !benchReady(state) ? arrivesIn(state, "craft") : null;
+      const due = chapterWaitsUntil(state);
       const text = `${colour ? "A coloured lamb" : "No coloured lamb yet"} · ${ofText(clips, SHEARINGS_FOR_CH1, "shearings sold.")}${due !== null ? ` The next chapter begins when the woolshed's workbench opens, in ${seasonLabel(due)}.` : ""}`;
       return { text, progress: ((colour ? 1 : 0) + clips / SHEARINGS_FOR_CH1) / 2 };
     }
