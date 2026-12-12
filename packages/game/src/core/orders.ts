@@ -357,7 +357,7 @@ function orderText(o: Order): string {
     return `${who} wants ${o.kg} kg of ${type} finer than ${o.microns} µm from one shearing, ${deadlineWords(o.deadline)}.`;
   }
   const lamb = o.sex ? `${o.sex} lamb` : "lamb";
-  if (o.kind === "horns") return `${who} needs a ${o.horns} ${lamb} for the hill flock, ${deadlineWords(o.deadline)}.`;
+  if (o.kind === "horns") return `${who} needs a ${o.horns === "polled" ? "hornless" : o.horns} ${lamb} for the hill flock, ${deadlineWords(o.deadline)}.`;
   return `${who} would love ${article(targetWords(orderTarget(o)))} ${lamb} bred on your farm, ${deadlineWords(o.deadline)}.`;
 }
 

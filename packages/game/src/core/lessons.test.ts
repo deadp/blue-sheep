@@ -157,3 +157,16 @@ describe("mini-lessons", () => {
     expect(deserialize(serialize(h)).lesson).toEqual({ id: "vet", step: 2 });
   });
 });
+
+describe("the letters lesson's words", () => {
+  it("talks about horn orders in plain words: no polled, carriers or the square (it can come before the tutorial's square)", () => {
+    const g = newGame(5);
+    const step = LESSONS.find((l) => l.id === "orders")!.steps.find((x) => x.id === "accept")!;
+    for (const horns of ["horned", "polled"] as const) {
+      g.orders = [{ id: 1, kind: "horns", horns, villager: "Mrs Pike", status: "open", deadline: g.season + 8 } as never];
+      const text = step.say(g, { panel: "orders" } as never).join(" ");
+      expect(text).toContain(horns === "polled" ? "hornless" : "horned");
+      expect(text).not.toMatch(/polled|carrier|the square/i);
+    }
+  });
+});
