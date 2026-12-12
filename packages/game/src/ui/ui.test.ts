@@ -48,6 +48,8 @@ const VOCAB = new Set([
   "chapter", "ending", "entergolden", "golden-entry", "entered", "golden-entered", "golden-result", "golden-seen", "golden-piece-result", "ending-golden",
   // the sheep card's actions, pinned at the foot of the panel while the card scrolls
   "card-foot",
+  // the mate list's close-kin warning (the candidate's id)
+  "kin",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;
@@ -150,6 +152,20 @@ describe("panel content", () => {
     expect(h).toContain('class="range"');
     expect(h).toContain("%");
     expect(h).toMatch(/\d µm/);
+  });
+
+  it("the mate list flags close kin before the mating is chosen, naming the relation", () => {
+    const s = structuredClone(fx("fresh").state) as GameState;
+    const ram = Object.values(s.sheep).find((x) => s.flock.includes(x.id) && x.sex === "ram")!;
+    const ewe = Object.values(s.sheep).find((x) => s.flock.includes(x.id) && x.sex === "ewe")!;
+    // a grown son of this ewe: her mates list should show him as "her son"
+    const son = structuredClone(ram);
+    son.id = "s900"; son.name = "Sonny"; son.dam = ewe.id; son.sire = null; son.born = s.season - 8;
+    s.sheep[son.id] = son; s.flock.push(son.id);
+    const h = renderPanel(s, view({ panel: "forecast", sheepId: ewe.id }));
+    expect(h).toMatch(/data-kin="s900"[^>]*>.*her son: weak lambs/s);
+    // an unrelated ram gets no kin line
+    expect(h).not.toContain(`data-kin="${ram.id}"`);
   });
 
   it("the forecast shows the planned star and the planned count", () => {
