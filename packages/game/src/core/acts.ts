@@ -5,7 +5,7 @@
 import { ACTS, ITEM_TYPES_FOR_CH2, ORDERS_CARRIED, ORDERS_FOR_CH2 } from "./config.js";
 import { addLog, seasonLabel } from "./state.js";
 import { woolOf } from "./colour.js";
-import { arrivesIn, grantUnlock } from "./pacing.js";
+import { arrivesIn, grantUnlock, nextUnlock } from "./pacing.js";
 import { TUTORIAL_LAMBS, tutorialActive, tutorialLambs } from "./tutorial.js";
 import { upgradeCapBonus } from "./upgrades.js";
 import type { ActInfo, ActNumber, GameState } from "./types.js";
@@ -42,11 +42,25 @@ function fantasyFleeceShorn(state: GameState): boolean {
   return state.stats.firstFantasyFleeceSeason !== null;
 }
 
+/**
+ * Chapter index 2 is the woolshed, and its goal needs the workbench, which the calendar opens (core/pacing.ts). So chapter
+ * index 1 ends only once the workbench is open, or opens as this season begins: the chapter and the bench arrive together.
+ */
+function benchReady(state: GameState): boolean {
+  return state.unlocks.includes("craft") || nextUnlock(state) === "craft";
+}
+
+/** Chapter index 1's goals are met but the workbench isn't open yet: the season it opens (the next chapter with it), else null. */
+export function chapterWaitsUntil(state: GameState): number | null {
+  if (state.act !== 1 || !colourLambBred(state) || state.stats.shearingsSold < SHEARINGS_FOR_CH1 || benchReady(state)) return null;
+  return arrivesIn(state, "craft");
+}
+
 function goalMet(state: GameState, act: ActNumber): boolean {
   switch (act) {
     // In the tutorial the story's first act waits for the coloured lamb (hidden colours!), the third lambing.
     case 0: return state.stats.lambsBorn >= 1 && !(tutorialActive(state) && tutorialLambs(state).length < TUTORIAL_LAMBS.length);
-    case 1: return colourLambBred(state) && state.stats.shearingsSold >= SHEARINGS_FOR_CH1;
+    case 1: return colourLambBred(state) && state.stats.shearingsSold >= SHEARINGS_FOR_CH1 && benchReady(state);
     case 2: return state.stats.itemTypesSold.length >= ITEM_TYPES_FOR_CH2 && act2Orders(state) >= ORDERS_FOR_CH2;
     case 3: return state.stats.bluesBorn >= 1 && ribbonWon(state);
     case 4: return fantasyFleeceShorn(state) && firstWon(state);
@@ -65,12 +79,15 @@ function progressOf(state: GameState, act: ActNumber): { text: string; progress:
     case 0: return state.stats.lambsBorn ? { text: "Lambs born!", progress: 1 } : { text: "No lambs yet.", progress: 0 };
     case 1: {
       const colour = colourLambBred(state), clips = Math.min(SHEARINGS_FOR_CH1, state.stats.shearingsSold);
-      const text = `${colour ? "A coloured lamb" : "No coloured lamb yet"} · ${ofText(clips, SHEARINGS_FOR_CH1, "shearings sold.")}`;
+      // Both done but the workbench not yet open: say what the next chapter waits for.
+      const due = chapterWaitsUntil(state);
+      const text = `${colour ? "A coloured lamb" : "No coloured lamb yet"} · ${ofText(clips, SHEARINGS_FOR_CH1, "shearings sold.")}${due !== null ? ` The next chapter begins when the woolshed's workbench opens, in ${seasonLabel(due)}.` : ""}`;
       return { text, progress: ((colour ? 1 : 0) + clips / SHEARINGS_FOR_CH1) / 2 };
     }
     case 2: {
       const kinds = Math.min(ITEM_TYPES_FOR_CH2, state.stats.itemTypesSold.length), orders = Math.min(ORDERS_FOR_CH2, act2Orders(state));
-      // Items come from the woolshed's workbench, which the calendar opens: until then, say when.
+      // Items come from the woolshed's workbench. The chapter begins with it open (benchReady), but a save from before
+      // that rule can be here without it: say when it opens.
       const due = arrivesIn(state, "craft");
       const text = `${ofText(kinds, ITEM_TYPES_FOR_CH2, "kinds sold")} · ${ofText(orders, ORDERS_FOR_CH2, "orders filled.")}${due !== null ? ` Items are made at the woolshed's workbench, which opens in ${seasonLabel(due)}.` : ""}`;
       return { text, progress: (kinds / ITEM_TYPES_FOR_CH2 + orders / ORDERS_FOR_CH2) / 2 };

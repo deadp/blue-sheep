@@ -138,6 +138,8 @@ export const play = {
       if (!(st.money >= 0)) throw new ProbeError(`${where}: money is ${st.money}`);
       if (st.flock.length > capOf(st)) throw new ProbeError(`${where}: flock ${st.flock.length} > cap ${capOf(st)}`);
       if (st.act < prevAct) throw new ProbeError(`${where}: act went backwards ${prevAct} -> ${st.act}`);
+      // Rule (DESIGN-v3 §10.1): the woolshed chapter (index 2) never begins before the workbench has opened.
+      if (st.act >= 2 && !st.unlocks.includes("craft")) throw new ProbeError(`${where}: chapter index ${st.act} began without the workbench`);
       prevAct = st.act;
       for (const id of st.acceptedOrders ?? []) {
         const o = (st.orders ?? []).find((x) => x.id === id);

@@ -1,6 +1,6 @@
 /** Shed board (goal, plans, orders, announcements, diary) and the orders panel. */
 import {
-  MAX_ACCEPTED_ORDERS, chapterLabel, classInSentence, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
+  MAX_ACCEPTED_ORDERS, chapterLabel, chapterWaitsUntil, classInSentence, classLabel, craftClass, itemName, itemsOf, recipeOf, sheepClass, currentAct, forecastOrderFor, lambRoom, miceComingText, nextDated, seasonLabel,
   type GameState, type Order, type Unlock,
 } from "../core/index.js";
 import { myAnimalsHtml } from "./pets.js";
@@ -14,11 +14,13 @@ import { actTrack } from "./track.js";
 
 export function goalCard(state: GameState): string {
   const a = currentAct(state);
+  const wait = chapterWaitsUntil(state);
   return `<div class="goal-card">
     ${actTrack(state)}
     <div class="act">${esc(chapterLabel(a))}</div>
     <div class="goal">${esc(a.goalText)}</div>
     <div class="bar" role="progressbar" aria-label="Goal progress" title="${esc(a.progressText)}"><span style="${prop("p", a.progress)}"></span></div>
+    ${wait !== null ? `<p class="note-line" data-chapter-wait>${icon("calendar", "inl")} Done! The next chapter begins when the woolshed's workbench opens, in ${esc(seasonLabel(wait))}.</p>` : ""}
   </div>`;
 }
 
