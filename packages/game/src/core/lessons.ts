@@ -95,9 +95,12 @@ export const LESSONS: readonly LessonDef[] = [
         say: (s, v) => {
           const o = openLetters(s)[0];
           if (!at(v, "orders") || !o) return ["Open the mailbox (📮) and take the letter on."];
-          const want = o.kind === "horns" ? `a <b>${esc(o.horns ?? "horned")}</b> lamb` : "a lamb";
+          const want = o.kind === "horns" ? `a <b>${o.horns === "polled" ? "hornless" : "horned"}</b> lamb` : "a lamb";
+          // Plain words: this letter can come before the tutorial's Punnet square (or without the tutorial at all).
+          const tip = o.kind === "horns" && (o.horns ?? "horned") === "horned"
+            ? " Two sheep without horns can still have a horned lamb, about one in four, when both hide a horn copy." : "";
           return [
-            `<b>${esc(o.villager)}</b> wants ${want}. Remember the square: two polled carriers give about one lamb in four with horns.`,
+            `<b>${esc(o.villager)}</b> wants ${want}.${tip}`,
             "The dots show your chance to fill it in time. Press <b>Accept</b> to take it on: you're paid when a lamb fits.",
           ];
         },
