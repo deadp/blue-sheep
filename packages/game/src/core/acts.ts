@@ -3,9 +3,9 @@
  * A&P show (core/golden.ts): the sim judges it on show day and the first win sets `state.ending`; free play after.
  */
 import { ACTS, ITEM_TYPES_FOR_CH2, ORDERS_CARRIED, ORDERS_FOR_CH2 } from "./config.js";
-import { addLog } from "./state.js";
+import { addLog, seasonLabel } from "./state.js";
 import { woolOf } from "./colour.js";
-import { grantUnlock } from "./pacing.js";
+import { arrivesIn, grantUnlock } from "./pacing.js";
 import { TUTORIAL_LAMBS, tutorialActive, tutorialLambs } from "./tutorial.js";
 import { upgradeCapBonus } from "./upgrades.js";
 import type { ActInfo, ActNumber, GameState } from "./types.js";
@@ -70,7 +70,9 @@ function progressOf(state: GameState, act: ActNumber): { text: string; progress:
     }
     case 2: {
       const kinds = Math.min(ITEM_TYPES_FOR_CH2, state.stats.itemTypesSold.length), orders = Math.min(ORDERS_FOR_CH2, act2Orders(state));
-      const text = `${ofText(kinds, ITEM_TYPES_FOR_CH2, "kinds sold")} · ${ofText(orders, ORDERS_FOR_CH2, "orders filled.")}`;
+      // Items come from the woolshed's workbench, which the calendar opens: until then, say when.
+      const due = arrivesIn(state, "craft");
+      const text = `${ofText(kinds, ITEM_TYPES_FOR_CH2, "kinds sold")} · ${ofText(orders, ORDERS_FOR_CH2, "orders filled.")}${due !== null ? ` Items are made at the woolshed's workbench, which opens in ${seasonLabel(due)}.` : ""}`;
       return { text, progress: (kinds / ITEM_TYPES_FOR_CH2 + orders / ORDERS_FOR_CH2) / 2 };
     }
     case 3: {

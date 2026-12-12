@@ -127,6 +127,12 @@ export function nextDated(state: GameState): { id: Unlock; season: number } | nu
   return p ? { id: p.id, season: Math.max(p.at!, state.season + 1) } : null;
 }
 
+/** When a dated concept still to come is due (its calendar season, or next season if that has passed), or null. */
+export function arrivesIn(state: GameState, id: Unlock): number | null {
+  const at = paceStep(id)?.at;
+  return at === undefined || state.unlocks.includes(id) ? null : Math.max(at, state.season + 1);
+}
+
 /** Open a concept now (records the season; the A&P show gets its first date). No lesson (see `checkPacing`). */
 export function grantUnlock(state: GameState, id: Unlock, opts: { fixture?: boolean } = {}): void {
   if (state.unlocks.includes(id)) return;

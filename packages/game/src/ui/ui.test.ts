@@ -52,6 +52,8 @@ const VOCAB = new Set([
   "kin",
   // the flock list's rows (sheep id)
   "flock-row",
+  // the woolshed before the workbench arrives: when it opens
+  "bench-opens",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;
@@ -179,6 +181,16 @@ describe("panel content", () => {
       expect(h.includes(`data-findmate="${id}"`), id).toBe(canBreed(s.sheep[id]!, s.season));
     }
     expect(hudHtml(s, view({ panel: null }))).toContain('data-open="flock"');
+  });
+
+  it("inside the woolshed, the wool buyer has no button that reopens the woolshed; before the workbench, it says when it opens", () => {
+    const s = structuredClone(fx("act2").state) as GameState;
+    s.unlocks = s.unlocks.filter((u) => u !== "craft");
+    const h = renderPanel(s, view({ panel: "woolshed" }));
+    expect(h).not.toContain('data-open="woolshed"');
+    expect(h).toMatch(/data-bench-opens[^>]*>.*The workbench opens in Year \d+, (Spring|Summer|Autumn|Winter)/s);
+    // the market's wool buyer still links to the woolshed
+    expect(renderPanel(s, view({ panel: "market" }))).toContain('data-open="woolshed"');
   });
 
   it("the forecast shows the planned star and the planned count", () => {

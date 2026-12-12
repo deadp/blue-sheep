@@ -74,7 +74,7 @@ export {
 } from "./personality.js";
 export { EWE_NAMES, RAM_NAMES, VILLAGERS } from "./names.js";
 export {
-  PACING, CALENDAR, ORDERS_BY, paceStep, unlockedAt, latestUnlock, nextUnlock, nextDated, grantUnlock, checkPacing, tutorialOver, type PaceStep,
+  PACING, CALENDAR, ORDERS_BY, paceStep, unlockedAt, latestUnlock, nextUnlock, nextDated, arrivesIn, grantUnlock, checkPacing, tutorialOver, type PaceStep,
 } from "./pacing.js";
 export {
   LESSONS, lessonDef, lessonInfo, lessonActive, startLesson, lessonStepMet, advanceLesson, ackLesson, skipLesson, lessonSpeech,

@@ -115,6 +115,24 @@ export const panels = {
       g.assertNoErrors("in the flock list");
       await g.close();
     }
+    // Rule: before the calendar opens the workbench, the woolshed says when it opens, and has no button that reopens itself.
+    {
+      const g = await ctx.newPage();
+      await g.boot("?seed=7&fresh=1&nomotion=1&act=2");
+      await g.page.evaluate(() => { const s = /** @type {any} */ (window).__game.state(); s.unlocks = s.unlocks.filter((/** @type {string} */ u) => u !== "craft"); });
+      await g.act({ type: "open", panel: "woolshed" });
+      await g.waitPanel("woolshed");
+      const seen = await g.page.evaluate(() => ({
+        bench: document.querySelector("#overlay [data-bench-opens]")?.textContent?.trim() ?? null,
+        self: !!document.querySelector('#overlay [data-open="woolshed"]'),
+      }));
+      if (!seen.bench || !/The workbench opens in Year \d+, (Spring|Summer|Autumn|Winter)/.test(seen.bench)) failures.push(`woolshed-precraft: the woolshed should say when the workbench opens, got ${JSON.stringify(seen.bench)}`);
+      else ctx.note(`woolshed before the workbench: "${seen.bench}"`);
+      if (seen.self) failures.push("woolshed-precraft: the woolshed should not have a button that opens the woolshed");
+      ctx.artifact(await g.screenshot("panel-woolshed-precraft"));
+      g.assertNoErrors("in the woolshed before the workbench");
+      await g.close();
+    }
     if (failures.length) throw new ProbeError(`${failures.length}/${PANELS.length} panels failed:\n    ${failures.join("\n    ")}`);
   },
 };
