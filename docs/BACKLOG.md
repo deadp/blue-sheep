@@ -25,6 +25,15 @@ Retune on held-out seeds (11-12-2026, in progress):
   chapter (a bought rainbow); (c) let the run go to 80 seasons or accept a lower blind rate for the "long goal" (a real player plans
   better than the blind farmer); (d) more farmer work, measured with 30 held-out seeds per arm (about 1.5 h a run on this host).
 
+Sim speed (12-12-2026): the blind sim spent 86 % of its time remaking posteriors. Now each trait is cached on its own (a vet test
+remakes only that gene; the key is the sheep on the records, not `nextId`), lamb outcomes are memoised per posterior, and the exact
+sampler's tables run over each sheep's own candidates (a plain sheep can't hold two recessive copies; a screened one has one), not
+3^k. Seeds 31-36 over 60 seasons: 2 357 -> 1 279 CPU-seconds (the slowest seed 658 -> 265). Seeds 32, 35, 36 play out identically;
+31, 33, 34 match until seasons 28-39, then float rounding in the rescaled messages flips a draw and the late game goes its own way
+(seed 31's Golden Fleece moves from season 43 to 59, seed 33's from 55 to none). Same exact distribution, different draws: re-measure
+the held-out baseline on this code, and treat a 30-seed difference of 2-3 wins as noise.
+- ? Further speed: a min-fill elimination order, and the farmer's up-to-four screens a season each remake the six rare traits.
+
 Balance after Phase 9 (09-12-2026; decisions the owner may want a say in are marked ?):
 - ? Step C's 83 % was overfitted: the sim farmer was tuned on seeds 1-30. On fresh seeds 31-42 it wins the Golden Fleece 6 of 12
   (birds and flystrike on; 4 of 12 with flystrike off), so the true blind rate is nearer 40-50 % against DESIGN's 80 %. Any change
@@ -422,7 +431,14 @@ existing saves), then implementation in phases, each probe-verified.
 
 - v3 Phase 4 balance pass (separate commit): `RAW_STEP` 0.005 to 0.002; sim policy keeps a feed reserve in non-shearing seasons (wool now pays only in spring and autumn). Oracle 30 seeds: ending 97% (before Phase 4: 93%), median end money 1399 (462). Blind 30 seeds: ending 70% (90%), first true blue 26/30 median season 14 (27/30, 13), median end money 1130 (413), money after season 8 / year 5 78 / 85 (90 / 143). Blind ending dips are act-4 fineness and inbreeding stalls, not money; breed prices untouched. Open: tune blind-brain keep rules for the new market.
 
-## Dependency audit (still to do)
+## Dependency audit
+
+- 12-12-2026 (branch deps-audit): patch and minor updates (vite 6.4.6, playwright 1.66, source-map-js 1.3 via `npm audit fix`);
+  460 tests, typecheck and probes pass. Still flagged: vitest 2.1.9 and what it pulls in (its own vite 5, vite-node, esbuild,
+  tinypool; two critical, one high), all dev-only test tooling, not shipped. The fix is vitest 5, a major bump that may also
+  retire `vite-node` (the sims run on it). ? Owner's call. Three.js 0.187 and TypeScript 7 also left for later.
+
+Older notes:
 
 - 2026-10-30: `npm audit`, `npm outdated` and `npm run probe` could not run in the queue worker (refused as needing approval), so no audit results exist, no probe screenshots were checked, and no dependencies were updated. `package.json` and the lockfile are unchanged.
 - To do: run `npm audit` and `npm outdated`, apply safe patch and minor updates in small separate commits (no Vite or Three.js major bump, no added or removed dependencies), then run `npm test`, `npm run typecheck` and `npm run probe` and check the probe screenshots.

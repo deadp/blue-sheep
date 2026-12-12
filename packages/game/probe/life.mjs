@@ -460,7 +460,9 @@ export const life = {
         };
         const S = await thello(shy), B = await thello(bold);
         if (!(S.loudness < B.loudness && S.roughness < B.roughness)) throw new ProbeError(`a shy sheep should bleat softer and smoother than a bold one: ${JSON.stringify({ shy: [S.loudness, S.roughness], bold: [B.loudness, B.roughness] })}`);
-        if (!(S.length < B.length)) throw new ProbeError(`a shy bleat should be shorter than a bold one: ${S.length} vs ${B.length}`);
+        // The voice's own bleat (temperament): the whole series can run longer, since a fond sheep sometimes adds a happy bleat
+        // (cosmetic Math.random), so a series' length can't be compared.
+        if (!(S.duration < B.duration)) throw new ProbeError(`a shy bleat should be shorter than a bold one: ${S.duration} vs ${B.duration}`);
         ctx.note(`voices (seed ${tseed - 1}): shy ${shy} loudness ${S.loudness} rough ${S.roughness} (${S.steps.length} bleat) vs bold ${bold} loudness ${B.loudness} rough ${B.roughness} (${B.steps.length} bleats)`);
         t.assertNoErrors("comparing temperaments");
         await t.close();

@@ -53,13 +53,17 @@ export function geneTrait(g: GeneId): string {
 }
 
 export interface Posteriors {
-  byTrait: Map<string, DiscretePosterior>;
+  /** One trait's posterior, made on first read (each trait is cached apart, keyed by only what it depends on). */
+  byTrait: { get(traitId: string): DiscretePosterior | undefined };
   key: string;
-  /** Sports the records' contradictions revealed while these were made (sheep id -> rare loci), not yet on `state.knownSports`; `updateDiscoveries` records them. */
-  sports: Record<string, string[]>;
+  /** Sports the records' contradictions revealed while these were made (sheep id -> rare loci), not yet on `state.knownSports`; `updateDiscoveries` records them. Reading it makes every rare trait's posterior. */
+  readonly sports: Record<string, string[]>;
 }
 
-const cache = new WeakMap<GameState, Posteriors>();
+interface TraitEntry { key: string; post: DiscretePosterior; sports: Record<string, string[]> }
+/** Per game state, each trait's last posterior and the key it was made under. */
+const cache = new WeakMap<GameState, Map<string, TraitEntry>>();
+const TRAIT_BY_ID = new Map(DISCRETE_TRAITS.map((t) => [t.id, t]));
 
 /** The prior for a visiting ram "from down south": one fantasy gene he may carry (1 in 4 of the unseen ones do). */
 export const SOUTHERN_CARRIER_FREQ = 1 / 7; // 2q/(1+q) = 0.25: a carrier chance of one in four, given he shows nothing
@@ -80,10 +84,32 @@ function individuals(state: GameState, rare?: DiscreteTrait, found?: Record<stri
   });
 }
 
-function knowledgeKey(state: GameState): string {
-  let tests = 0;
-  for (const s of Object.values(state.sheep)) tests += Object.keys(s.tested).length;
-  return `${state.seed}:${state.season}:${state.nextId}:${Object.keys(state.sheep).length}:${tests}:${Object.keys(state.knownSports ?? {}).length}`;
+/**
+ * What every trait's posterior depends on (the pedigree: seed, season, which sheep are on the records), and the vet tests per locus.
+ * One pass, no allocation per sheep: this runs on every marginal read. (Not `nextId`: market stock takes ids without joining the records.)
+ */
+function knowledgeBase(state: GameState): { base: string; tests: Record<string, number> } {
+  let n = 0, h = 2166136261;
+  const tests: Record<string, number> = {};
+  for (const id in state.sheep) {
+    n++;
+    for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ 44, 16777619);
+    const t = state.sheep[id]!.tested;
+    for (const l in t) tests[l] = (tests[l] ?? 0) + 1;
+  }
+  return { base: `${state.seed}:${state.season}:${n}:${h >>> 0}`, tests };
+}
+
+/** A trait's key: the pedigree, its own loci's tests, and for a rare gene the sheep known to be sports for it. */
+function traitKey(state: GameState, t: DiscreteTrait, kb: { base: string; tests: Record<string, number> }): string {
+  let k = kb.base;
+  for (const l of t.loci) k += `:${kb.tests[l] ?? 0}`;
+  if (RARE_TRAITS.includes(t)) {
+    const l = t.loci[0]!;
+    for (const id in state.knownSports ?? {}) if (state.knownSports![id]!.includes(l)) k += `:${id}`;
+  }
+  return k;
 }
 
 /**
@@ -116,48 +142,69 @@ function findSports(state: GameState, trait: DiscreteTrait): Record<string, stri
 /** Is this the inference engine's "the records can't all be true" error (as opposed to a bug)? */
 const isContradiction = (e: unknown): boolean => e instanceof Error && /no consistent genotype assignment/.test(e.message);
 
-/** Posteriors for every discrete trait, recomputed only when the pedigree or tests change. Pure: sports found on the way are reported in `.sports`. */
-export function posteriors(state: GameState, force = false): Posteriors {
-  const key = knowledgeKey(state);
-  const hit = cache.get(state);
-  if (!force && hit && hit.key === key) return hit;
-  const byTrait = new Map<string, DiscretePosterior>();
+const SAMPLE_OPTS = { samples: 300, burnIn: 50 };
+
+/** One trait's posterior from the records. Pure: sports found on the way (rare genes) come back in `sports`. */
+function makeTrait(state: GameState, t: DiscreteTrait): { post: DiscretePosterior; sports: Record<string, string[]> } {
+  const opts = { ...SAMPLE_OPTS, seed: state.seed * 31 + state.season };
   const sports: Record<string, string[]> = {};
-  const opts = { samples: 300, burnIn: 50, seed: state.seed * 31 + state.season };
+  if (!RARE_TRAITS.includes(t)) return { post: posteriorDiscrete(species.map, t, individuals(state), opts), sports };
   // A rare allele can't be sampled by the Gibbs chain (a carrier parent with many plain lambs traps it): draw exact samples
   // (`exact`; more of them, since the forecast reads small chances from them), and where the pedigree is too wide for that, start
   // the chain at the typical state (`initByPrior`).
   const rareOpts = { ...opts, samples: 1000, initByPrior: true, exact: true };
-  const base = individuals(state);
-  for (const t of DISCRETE_TRAITS) {
-    if (!RARE_TRAITS.includes(t)) { byTrait.set(t.id, posteriorDiscrete(species.map, t, base, opts)); continue; }
-    // A rare gene can contradict the records (a sport): never throw on that, find the sports and treat them as founders.
-    // (Any other error is a bug and is not swallowed.)
+  // A rare gene can contradict the records (a sport): never throw on that, find the sports and treat them as founders.
+  // (Any other error is a bug and is not swallowed.)
+  try {
+    return { post: posteriorDiscrete(species.map, t, individuals(state, t), rareOpts), sports };
+  } catch (e) {
+    if (!isContradiction(e)) throw e;
+    const found = findSports(state, t);
+    for (const [id, loci] of Object.entries(found)) sports[id] = [...new Set([...(sports[id] ?? []), ...loci])];
     try {
-      byTrait.set(t.id, posteriorDiscrete(species.map, t, individuals(state, t), rareOpts));
-    } catch (e) {
-      if (!isContradiction(e)) throw e;
-      const found = findSports(state, t);
-      for (const [id, loci] of Object.entries(found)) sports[id] = [...new Set([...(sports[id] ?? []), ...loci])];
-      try {
-        if (!Object.keys(found).length) throw e; // nothing found to change: go straight to the fallback
-        byTrait.set(t.id, posteriorDiscrete(species.map, t, individuals(state, t, found), rareOpts));
-      } catch (e2) {
-        if (!isContradiction(e2)) throw e2;
-        // Last resort: the pedigree can't be trusted for this gene at all, so every sheep stands alone (and if even that
-        // contradicts a sheep's own tests, only what it looks like is kept).
-        const lone = individuals(state, t, found).map((i) => ({ ...i, dam: null, sire: null }));
-        try { byTrait.set(t.id, posteriorDiscrete(species.map, t, lone, rareOpts)); }
-        catch (e3) {
-          if (!isContradiction(e3)) throw e3;
-          byTrait.set(t.id, posteriorDiscrete(species.map, t, lone.map((i) => ({ ...i, tested: {} })), rareOpts));
-        }
+      if (!Object.keys(found).length) throw e; // nothing found to change: go straight to the fallback
+      return { post: posteriorDiscrete(species.map, t, individuals(state, t, found), rareOpts), sports };
+    } catch (e2) {
+      if (!isContradiction(e2)) throw e2;
+      // Last resort: the pedigree can't be trusted for this gene at all, so every sheep stands alone (and if even that
+      // contradicts a sheep's own tests, only what it looks like is kept).
+      const lone = individuals(state, t, found).map((i) => ({ ...i, dam: null, sire: null }));
+      try { return { post: posteriorDiscrete(species.map, t, lone, rareOpts), sports }; }
+      catch (e3) {
+        if (!isContradiction(e3)) throw e3;
+        return { post: posteriorDiscrete(species.map, t, lone.map((i) => ({ ...i, tested: {} })), rareOpts), sports };
       }
     }
   }
-  const out = { byTrait, key, sports };
-  cache.set(state, out);
-  return out;
+}
+
+/**
+ * Posteriors for the discrete traits. Each trait is made when first read and kept until the pedigree, its own loci's tests or (a
+ * rare gene) its known sports change, so a vet test of one gene leaves the others alone. Every trait's sampler is seeded from the
+ * season, so a trait made later reads the same as one made with the rest. `force` remakes every trait.
+ */
+export function posteriors(state: GameState, force = false): Posteriors {
+  const kb = knowledgeBase(state);
+  let traits = cache.get(state);
+  if (!traits) cache.set(state, (traits = new Map()));
+  const entry = (t: DiscreteTrait): TraitEntry => {
+    const key = traitKey(state, t, kb);
+    const hit = traits!.get(t.id);
+    if (hit && hit.key === key) return hit;
+    const made = { key, ...makeTrait(state, t) };
+    traits!.set(t.id, made);
+    return made;
+  };
+  if (force) for (const t of DISCRETE_TRAITS) { traits.delete(t.id); entry(t); }
+  return {
+    key: kb.base,
+    byTrait: { get: (id) => { const t = TRAIT_BY_ID.get(id); return t ? entry(t).post : undefined; } },
+    get sports() {
+      const out: Record<string, string[]> = {};
+      for (const t of RARE_TRAITS) for (const [id, loci] of Object.entries(entry(t).sports)) out[id] = [...new Set([...(out[id] ?? []), ...loci])];
+      return out;
+    },
+  };
 }
 
 /** Marginal genotype distribution at one locus (genotype string -> p). Internal: never display the keys. */
@@ -202,6 +249,21 @@ export function entropyBits(ps: Iterable<number>): number {
  */
 export function lambOutcomesBySample(state: GameState, traitId: string, damId: string, sireId: string): Record<string, Float64Array> {
   const post = posteriors(state).byTrait.get(traitId)!;
+  // A pure function of the posterior and the pair: kept per posterior (the farmer weighs the same pairs many times a season).
+  // Callers only read the arrays.
+  let memo = bySampleMemo.get(post);
+  if (!memo) bySampleMemo.set(post, (memo = new Map()));
+  const mk = `${damId}|${sireId}`;
+  const hit = memo.get(mk);
+  if (hit) return hit;
+  const res = outcomesBySample(post, damId, sireId);
+  memo.set(mk, res);
+  return res;
+}
+
+const bySampleMemo = new WeakMap<DiscretePosterior, Map<string, Record<string, Float64Array>>>();
+
+function outcomesBySample(post: DiscretePosterior, damId: string, sireId: string): Record<string, Float64Array> {
   const { all, loci } = post.support;
   const di = post.ids.indexOf(damId), si = post.ids.indexOf(sireId);
   const n = post.samples.length;

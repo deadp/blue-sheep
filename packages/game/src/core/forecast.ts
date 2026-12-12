@@ -8,7 +8,7 @@
  */
 import { MASK_WHITE, sheep3, woolColour } from "@blue-sheep/genetics";
 import {
-  forecastQuantitative, informationGain, lambOutcomes, type QuantForecast, type Record_,
+  forecastQuantitative, informationGain, lambOutcomes as lambOutcomesOf, type DiscretePosterior, type QuantForecast, type Record_,
 } from "@blue-sheep/inference";
 import { bandRank, dressWool, type Band } from "./colour.js";
 import { lambOutcomesBySample, posteriors } from "./knowledge.js";
@@ -244,6 +244,17 @@ export function forecastRare(state: GameState, eweId: string, ramId: string): Ra
     if (p >= RARE_SHOWN_P || hi >= RARE_SHOWN_HI) out.push({ id: def.id, name: def.name, p, lo, hi });
   }
   return out.sort((a, b) => b.hi - a.hi || b.p - a.p);
+}
+
+/** A pair's lamb outcomes for one trait: a pure function of the posterior, kept per posterior (callers get their own copy). */
+const outcomeMemo = new WeakMap<DiscretePosterior, Map<string, Record<string, number>>>();
+function lambOutcomes(post: DiscretePosterior, damId: string, sireId: string): Record<string, number> {
+  let m = outcomeMemo.get(post);
+  if (!m) outcomeMemo.set(post, (m = new Map()));
+  const k = `${damId}|${sireId}`;
+  let r = m.get(k);
+  if (!r) m.set(k, (r = lambOutcomesOf(post, damId, sireId)));
+  return { ...r };
 }
 
 export function forecastCross(state: GameState, eweId: string, ramId: string): CrossForecast {
