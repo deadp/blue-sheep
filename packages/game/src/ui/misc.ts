@@ -1,6 +1,6 @@
 /** Title, help, settings, ending and the HUD. */
 import {
-  TUTORIAL_STEPS, canBreed, chapterLabel, currentAct, growingLambs, lambRoom, seasonLabel, seasonOfYear, tutorialInfo, tutorialStep, type GameState,
+  TUTORIAL_STEPS, canBreed, chapterLabel, currentAct, feedDue, growingLambs, lambRoom, seasonLabel, seasonOfYear, tutorialInfo, tutorialStep, type GameState,
 } from "../core/index.js";
 import { esc, has } from "./util.js";
 import type { PanelName, View } from "./view.js";
@@ -122,7 +122,7 @@ function hint(state: GameState, view: View): { text: string; icon: IconName; mar
   // The open bag tray covers the hint's corner: one thing at a time.
   if (view.panel === "forecast" || view.tray) return null;
   if (state.season === 0 && n === 0) return { icon: "sheep", text: "Click a sheep to meet it." };
-  if (n > 0) return { icon: "moon", text: `${n} mating${n === 1 ? "" : "s"} planned. Press Next season when you're ready.` };
+  if (n > 0) return { icon: "moon", text: `${n} mating${n === 1 ? "" : "s"} planned. Press Next season when you're ready: feed this season costs ${feedDue(state)} coins.` };
   if (lambRoom(state) < 1) {
     const g = growingText(state);
     return { icon: "fence", text: `Your fields are full, so no lambs can be planned.${g ? ` ${g}` : ""}`, market: "Sell a sheep to make room" };

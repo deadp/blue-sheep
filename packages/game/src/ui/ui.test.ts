@@ -56,6 +56,8 @@ const VOCAB = new Set([
   "bench-opens",
   // the goal card when chapter 2's goals are met but the workbench (and chapter 3) hasn't come yet
   "chapter-wait",
+  // the board's feed bill for this season, before Next season
+  "feed-due",
 ]);
 /** A pigment genotype (never shown): "-/+", "+/+". */
 const PIGMENT_GENOTYPE = /[-+]\/[-+]/;
@@ -183,6 +185,16 @@ describe("panel content", () => {
       expect(h.includes(`data-findmate="${id}"`), id).toBe(canBreed(s.sheep[id]!, s.season));
     }
     expect(hudHtml(s, view({ panel: null }))).toContain('data-open="flock"');
+  });
+
+  it("the board shows this season's feed bill before Next season, and what happens when the coins fall short", () => {
+    const s = structuredClone(fx("midAct1").state) as GameState;
+    s.money = 1000;
+    const h = renderPanel(s, view({ panel: "board" }));
+    expect(h).toMatch(/data-feed-due[^>]*>.*Feed this season: \d+ coins\./s);
+    expect(h).not.toContain("will be sold to cover it");
+    s.money = 0;
+    expect(renderPanel(s, view({ panel: "board" }))).toContain("You have 0: stored fleeces, then a sheep, will be sold to cover it.");
   });
 
   it("the board's goal card says when chapter 2 is done but waits for the workbench, and not otherwise", () => {

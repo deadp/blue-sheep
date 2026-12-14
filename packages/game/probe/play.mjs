@@ -121,6 +121,17 @@ export const play = {
       }
       if (!usedForecast && !fallbackNoted) { ctx.note("no __game.forecast hook: naive ram choice, no orders accepted"); fallbackNoted = true; }
 
+      // Rule: the feed the board shows before Next season is the feed the season report charges (when no sheep leaves and no
+      // mice come). Checked once, in the fourth season.
+      let feedShown = null;
+      if (i === 3) {
+        await g.act({ type: "open", panel: "board" });
+        await g.waitPanel("board");
+        feedShown = await g.page.evaluate(() => { const m = /Feed this season: (\d+) coins/.exec(document.querySelector("#overlay [data-feed-due]")?.textContent ?? ""); return m ? Number(m[1]) : null; });
+        await g.act({ type: "close" });
+        if (feedShown === null) throw new ProbeError(`S${season}: the board should show this season's feed before Next season`);
+      }
+
       // Sleep.
       const before = await g.state();
       const plannedEwes = Object.keys(before.plans ?? {});
@@ -129,6 +140,17 @@ export const play = {
       if (!slept.ok) throw new ProbeError(`S${season}: act sleep failed: ${slept.error}`);
       st = await g.waitState((s) => s.season === season + 1, `season ${season} -> ${season + 1}`);
       await g.waitPanel("report", 10_000);
+      if (feedShown !== null) {
+        const seen = await g.page.evaluate(() => ({
+          charged: Number(/−\s*(\d+)\s*feed/.exec(/** @type {HTMLElement} */ (document.querySelector("#overlay .money-row"))?.innerText ?? "")?.[1] ?? NaN),
+          mice: !!document.querySelector("#overlay .ev-mice"),
+        }));
+        const after = await g.state();
+        const left = before.flock.filter((/** @type {string} */ id) => !after.flock.includes(id)).length;
+        if (left || seen.mice) ctx.note(`feed forecast ${feedShown}, charged ${seen.charged} (${left} sheep left, mice ${seen.mice}: not compared)`);
+        else if (seen.charged !== feedShown) throw new ProbeError(`S${season}: the board said feed would cost ${feedShown}, the report charged ${seen.charged}`);
+        else ctx.note(`feed: the board said ${feedShown} before Next season, the report charged ${seen.charged}`);
+      }
       await g.act({ type: "close" });
       st = await g.state();
 
