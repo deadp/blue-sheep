@@ -21,6 +21,9 @@
 .w3d-chrome kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 7px; font: 900 12px/1 var(--f-ui); color: var(--btn-sage-ink); background: var(--felt-sage); box-shadow: 0 1px 0 rgba(80, 110, 70, .3); }
 .w3d-chrome[data-mode="pan"] .w3d-hint { display: none; }
 body:not([data-panel=""]) .w3d-hint, body.tut-on .w3d-hint { display: none; }
+/* the HUD's notice (bottom left) is up: the hint moves into the gap beside it, or above it on a narrower window */
+body:has(.hud-hint) .w3d-hint { left: auto; right: 300px; transform: none; }
+@media (max-width: 1259px) { body:has(.hud-hint) .w3d-hint { left: 50%; right: auto; bottom: 134px; transform: translateX(-50%); } }
 @media (max-width: 900px) { .w3d-hint { display: none; } }
 
 /* placards on the places: a pom-pom disc with an icon and a short label */
@@ -63,6 +66,7 @@ body:not([data-panel=""]) .w3d-hint, body.tut-on .w3d-hint { display: none; }
 .w3d-signs .sign small .ic { width: 14px; height: 14px; }
 .w3d-signs .sign.locked { opacity: .82; }
 .w3d-mm { position: absolute; left: 16px; bottom: 74px; padding: 7px; border-radius: 16px; box-shadow: var(--lift-sm); outline: 1.5px dashed rgba(183, 110, 95, .45); outline-offset: -4px; pointer-events: auto; }
+body:has(.hud-hint) .w3d-mm { bottom: 134px; }
 .w3d-mm .mm-stack { position: relative; width: 220px; height: 98px; border-radius: 10px; overflow: hidden; cursor: crosshair; }
 .w3d-mm canvas { position: absolute; left: 0; top: 0; display: block; }
 .w3d-chrome[data-mode="walk"] .w3d-mm { display: none; }

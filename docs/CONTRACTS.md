@@ -399,7 +399,8 @@ export interface WorldHandlers {
   onAutoLite?(info: { median: number; samples: number }): void; // auto detail went lite (at most once per view)
 }
 export type Detail = "auto" | "full" | "lite";
-export interface WorldOptions { seed?: number; reducedMotion?: boolean; move?: MoveMode; lite?: boolean; detail?: Detail }
+export interface WorldOptions { seed?: number; reducedMotion?: boolean; move?: MoveMode; lite?: boolean; detail?: Detail; look?: LookLight }
+export type LookLight = "morning" | "afternoon"; // set = look 2 (world3d/look.ts); absent = the current look
 export class WorldView {
   constructor(container: HTMLElement, handlers: WorldHandlers, opts?: WorldOptions);
   setSnapshot(s: WorldSnapshot): void;
@@ -488,6 +489,7 @@ chickens pecking by the homestead, softer chimney smoke; autumn leaves and snow 
 **Detail: auto / full / lite.** `opts.detail` (default "full"; the controller passes the player's setting, default
 "auto"). "auto" starts full and measures frame times for 5 s after boot (skipping the first 0.6 s) and again for
 5 s after a window resize; if the median frame is over 40 ms it switches itself to lite once (`onAutoLite`).
+One frame uses up at most 1 s of that window, so a long pause can't spend it and a very slow machine still gets five frames.
 Lite at run time (`setDetail("lite")`, auto-lite): shadows off, pixel ratio 1, the dense third of the grass tufts
 and the ambient life dropped (flowers stay). Lite built from the start (`?lite=1`, `detail: "lite"`): also no
 antialias, fewer tufts and wool locks, fewer flowers, a single coarser terrain mesh and coarser tiles. Reduced
@@ -684,6 +686,14 @@ discovery/concept cards.
   ratio 1; same as `?detail=lite`), `?detail=auto|full|lite` pin the world's detail for this page (overrides the
   setting), `?move=walk|pan` override the saved walk/pan setting (`localStorage["blue-sheep-move-mode"]`).
   `?fleece=e|0|old|a|b|c|d` (debug, world3d/fleece.ts) picks the base fleece look: the default is `e` (soft lumpy felted shell with a per-pixel curl / staple-lock shader); `0` or `old` is the previous lock-bubble fleece; `a`-`d` are the comparison experiments; `&steelv=0..3` picks the steel coil pattern (default 2).
+  `?look=2` (opt-in, world3d/look.ts and buildings.ts) draws the second look: low warm sun, textured pasture, clumped grass,
+  leafy plants and hedges, iron-roofed weatherboard buildings, a flowing creek with foam at its banks, a breeze through the
+  leaves and grass, and patchy winter snow; `&light=afternoon|morning` places its sun (default afternoon). It never changes
+  the game, the walk grid or where sheep stand. The garden's front hedge replaces its fence, with two gate posts. With
+  motion reduced the breeze and the creek stand still (`debug.world().wind` is their clock).
+  `?wool=0|1|2|3` (opt-in, world3d/fleece.ts) picks the fleece: 0 the current one (default), 1 velvet (the default with
+  `?look=2`), 2 fluffy, 3 curly. Like the look, it changes only the drawing.
+  `__game.debug.dye(hexes)` (not contract) lays those wool colours over the flock in turn, for colour sheets.
   `__game.debug.camera(x, z, halfW)` (not contract) points the world camera for probe sheets;
   `__game.debug.breakdown()` (not contract) is the world's draw breakdown.
 - **Detail setting** (DESIGN-v3 §15 item 27): Settings → "Detail: Auto / Full / Lite" (`data-detail`, saved in

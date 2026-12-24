@@ -212,28 +212,45 @@ export const life = {
       const b = await g.page.locator("#overlay canvas[data-live-portrait]").boundingBox();
       if (!b) throw new ProbeError("no live portrait to brush");
       const cx = b.x + b.width * 0.5, cy = b.y + b.height * 0.56;
-      // A short press: the ring shows, then goes away on release; nothing else happens.
+      // A short press: the ring shows, filled by as much as the press has lasted, then goes away on release; nothing
+      // else happens. The page times it itself: a probe round trip can outlast the whole hold on a slow box.
       await g.page.mouse.move(cx, cy);
-      await g.page.mouse.down();
-      await g.page.waitForTimeout(350);
-      const shortMid = await pstats();
-      await g.page.mouse.up();
+      const shortMid = await g.page.evaluate(async ({ x, y }) => {
+        const c = /** @type {HTMLCanvasElement} */ (document.querySelector("#overlay canvas[data-live-portrait]"));
+        const ev = (/** @type {string} */ type) => c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 6, bubbles: true, button: 0, buttons: type === "pointerdown" ? 1 : 0, pointerType: "mouse" }));
+        const t0 = performance.now();
+        ev("pointerdown");
+        await new Promise((res) => setTimeout(res, 200));
+        const p = /** @type {any} */ (window).__game.debug.world().portrait;
+        const ms = performance.now() - t0;
+        ev("pointerup");
+        return { ring: p.ring, hold: p.hold, ms };
+      }, { x: cx, y: cy });
       await g.page.waitForTimeout(400);
       const shortAfter = await pstats();
       const fShort = await fond();
-      if (!shortMid.ring || !(shortMid.hold > 0.1 && shortMid.hold < 0.6)) throw new ProbeError(`holding should show a filling ring: ${JSON.stringify(shortMid)}`);
+      if (shortMid.ms >= 1100) throw new ProbeError(`the box is too slow to time a short press: 200 ms took ${Math.round(shortMid.ms)} ms`);
+      if (!shortMid.ring || !(shortMid.hold > 0.1) || Math.abs(shortMid.hold - shortMid.ms / 1200) > 0.1) throw new ProbeError(`holding should show a ring filling over 1.2 s: ${JSON.stringify(shortMid)}`);
       if (shortAfter.ring || shortAfter.holding) throw new ProbeError(`letting go early should take the ring away: ${JSON.stringify(shortAfter)}`);
       if (fShort !== f0) throw new ProbeError(`a short press should not brush: fondness ${f0} -> ${fShort}`);
       // A full hold: the ring fills (screenshots on the way), tufts and hearts, then +6 once.
+      // (The page keeps a log of the hold, so a slow reply can't miss the part-filled ring.)
+      await g.page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__hold = [];
+        w.__holdTimer = setInterval(() => w.__hold.push(w.__game.debug.world().portrait), 40);
+      });
       await g.page.mouse.down();
       const t0 = Date.now();
       await g.page.waitForTimeout(450);
-      const mid = await pstats();
       ctx.artifact(await g.screenshot("brush-hold-1"));
       await g.page.waitForTimeout(Math.max(0, 1600 - (Date.now() - t0)));
       const full = await pstats();
       await g.page.mouse.up();
       await g.page.waitForTimeout(200);
+      /** @type {any[]} */
+      const log = await g.page.evaluate(() => { const w = /** @type {any} */ (window); clearInterval(w.__holdTimer); return w.__hold; });
+      const mid = log.find((p) => p.holding && p.hold > 0.2 && p.hold < 0.9) ?? log[0];
       const f1 = await fond();
       if (f1 - f0 !== 6) throw new ProbeError(`a full hold should raise fondness by 6 once: ${f0} -> ${f1} (${JSON.stringify(full)})`);
       if (!(mid.hold > 0.2 && mid.hold < 0.9) || !mid.ring) throw new ProbeError(`mid-hold the ring should be part-filled: ${JSON.stringify(mid)}`);

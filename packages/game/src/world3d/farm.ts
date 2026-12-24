@@ -14,6 +14,8 @@ import {
   smoothstep as ss, softRect, toRect, ZONES, HOTSPOT_DEF, type AreaId, type Rect, type TreeKind, type URect, type UV,
 } from "./valley.js";
 export { ZONES, HOTSPOT_DEF };
+import { GRASS, LEAVES, PASTURE, WATER, LeafBatch, bladeTuft, flowerFace, leafyBush, leafyCabbage, leafyFlax, leafyHedge, leafyKowhai, leafyPohutukawa, leafyPonga, leafyShelter, leafyShrub, leafyToetoe, type Patch } from "./look.js";
+import { barn, homestead, vetHut, woolshed } from "./buildings.js";
 import { clothesline, contactShadow, hayScatter, hedge, quadBike, ribbon, rocks, softPatch, stoneWall, tankStand, thistle, toetoe, tractor, wheelbarrow, woodpile, woolpack } from "./dress.js";
 
 export { HOTSPOT_LABEL, type Rect } from "./valley.js";
@@ -36,9 +38,9 @@ const TILE = 24;
 /** Uniforms shared by every seasonal surface: snow settles on what faces up. */
 export const SEASON_U = { uSnow: { value: 0 }, uSnowColor: { value: new THREE.Color("#f7f9fb") } };
 
-function seasonal<T extends THREE.MeshStandardMaterial>(m: T, snowy = true): T {
-  if (!snowy) return m;
+function seasonal<T extends THREE.MeshStandardMaterial>(m: T, patch?: Patch): T {
   m.onBeforeCompile = (sh) => {
+    patch?.apply(sh);
     sh.uniforms.uSnow = SEASON_U.uSnow;
     sh.uniforms.uSnowColor = SEASON_U.uSnowColor;
     sh.vertexShader = sh.vertexShader
@@ -46,9 +48,10 @@ function seasonal<T extends THREE.MeshStandardMaterial>(m: T, snowy = true): T {
       .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvUp = normalize(mat3(modelMatrix) * objectNormal).y;");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vUp;\nuniform float uSnow;\nuniform vec3 uSnowColor;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uSnowColor, uSnow * smoothstep(0.45, 0.8, vUp));");
+      // (snow goes over whatever a patch paints)
+      .replace("#include <alphamap_fragment>", `#include <alphamap_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, ${patch?.snow?.colour ?? "uSnowColor"}, ${patch?.snow?.amount ?? "uSnow * smoothstep(0.45, 0.8, vUp)"});`);
   };
-  m.customProgramCacheKey = () => "seasonal";
+  m.customProgramCacheKey = () => (patch ? `seasonal-${patch.key}` : "seasonal");
   return m;
 }
 
@@ -76,7 +79,7 @@ export interface Land {
 export interface FarmBuild {
   group: THREE.Group;
   terrainAttr: THREE.BufferAttribute;
-  mats: { terrain: THREE.MeshStandardMaterial; props: THREE.MeshStandardMaterial; foliage: THREE.MeshStandardMaterial; grass: THREE.MeshStandardMaterial; water: THREE.MeshStandardMaterial };
+  mats: { terrain: THREE.MeshStandardMaterial; props: THREE.MeshStandardMaterial; foliage: THREE.MeshStandardMaterial; grass: THREE.MeshStandardMaterial; water: THREE.MeshStandardMaterial; /** Look 2's leaves (tinted like the foliage). */ leaves?: THREE.MeshStandardMaterial };
   /** Tree crowns and posts for the ambient birds (world points). */
   perches: THREE.Vector3[];
   /** What lite detail hides at run time: small dense dressing and a third of the grass tufts. */
@@ -100,7 +103,7 @@ export interface FarmBuild {
   dispose(): void;
 }
 
-export interface FarmOpts { shadows: boolean; lite: boolean }
+export interface FarmOpts { shadows: boolean; lite: boolean; /** Look 2 (look.ts). */ look2?: boolean }
 
 // ---------------------------------------------------------------- small builders
 
@@ -410,11 +413,17 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   const group = new THREE.Group();
   const disposables: { dispose(): void }[] = [];
   const shadows = opts.shadows;
-  const terrainMat = seasonal(std());
+  const look2 = !!opts.look2;
+  const terrainMat = seasonal(std(), look2 ? PASTURE : undefined);
   const propMat = seasonal(std());
   const foliageMat = seasonal(std());
-  const grassMat = seasonal(std({ roughness: 1 }));
-  const waterMat = std({ roughness: 0.2 });
+  const grassMat = look2 ? seasonal(std({ roughness: 1, side: THREE.DoubleSide }), GRASS) : seasonal(std({ roughness: 1 }));
+  const leafMat = look2 ? seasonal(std({ side: THREE.DoubleSide }), LEAVES) : undefined;
+  if (leafMat) disposables.push(leafMat);
+  // look 2's planting has its own stream
+  const leaves = new LeafBatch(), leafBloom = new LeafBatch(), leafRed = new LeafBatch(), leafI = new LeafBatch(), leafII = new LeafBatch(), lrng = mulberry32(0x1eaf ^ seed);
+  const waterMat = std({ roughness: look2 ? 0.35 : 0.2 });
+  if (look2) { waterMat.onBeforeCompile = (sh) => WATER.apply(sh); waterMat.customProgramCacheKey = () => WATER.key; }
   const plainMat = std();
   const windowMat = std({ color: "#a9cbe0", emissive: "#ffc766", emissiveIntensity: 0, vertexColors: true });
   // soft contact shadows, wheel ruts and clover: multiplied onto whatever is under them, white = no change
@@ -579,7 +588,25 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     const wpos: number[] = [], wcol: number[] = [];
     const shallow = new THREE.Color("#a6d2df"), deep = new THREE.Color("#6fa9c4");
     const Y = -0.3, w = 2.1;
-    for (let u = U0; u < U1; u += 1) {
+    // look 2: finer across, with how far downstream, how far across and how deep, for the moving water
+    const flow: number[] = [];
+    if (look2) {
+      const N = 12, c = new THREE.Color();
+      let run = 0;
+      for (let u = U0; u < U1; u += 0.5) {
+        const v0 = creekV(u), v1 = creekV(u + 0.5), next = run + Math.hypot(0.5, v1 - v0);
+        const vert = (x: number, mid: number, s: number, k: number): void => {
+          const t = (k / N) * 2 - 1, v = mid + t * w, depth = Y - groundY(x, v);
+          wpos.push(x, Y, -v); flow.push(s, t * w, depth);
+          c.copy(shallow).lerp(deep, ss(0.05, 0.55, depth)); wcol.push(c.r, c.g, c.b);
+        };
+        for (let k = 0; k < N; k++) {
+          vert(u, v0, run, k); vert(u + 0.5, v1, next, k); vert(u, v0, run, k + 1);
+          vert(u + 0.5, v1, next, k); vert(u + 0.5, v1, next, k + 1); vert(u, v0, run, k + 1);
+        }
+        run = next;
+      }
+    } else for (let u = U0; u < U1; u += 1) {
       const a0 = creekV(u), a1 = creekV(u + 1);
       const quad = (p: V3[], c: THREE.Color[]) => { for (let k = 0; k < 3; k++) { wpos.push(...p[k]!); wcol.push(c[k]!.r, c[k]!.g, c[k]!.b); } };
       const L0: V3 = [u, Y, -(a0 - w)], L1: V3 = [u + 1, Y, -(a1 - w)], M0: V3 = [u, Y, -a0], M1: V3 = [u + 1, Y, -a1], R0: V3 = [u, Y, -(a0 + w)], R1: V3 = [u + 1, Y, -(a1 + w)];
@@ -589,6 +616,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     const wg = new THREE.BufferGeometry();
     wg.setAttribute("position", new THREE.Float32BufferAttribute(wpos, 3));
     wg.setAttribute("color", new THREE.Float32BufferAttribute(wcol, 3));
+    if (look2) wg.setAttribute("flow", new THREE.Float32BufferAttribute(flow, 3));
     wg.computeVertexNormals();
     disposables.push(wg);
     const wm = new THREE.Mesh(wg, waterMat);
@@ -600,37 +628,53 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   // ---------------------------------------------------------------- homestead (hotspot "house")
   const house = new GeoBatch(0, rng);
   {
-    const hb = new GeoBatch(0, rng);
-    hb.box(P.wall, [5, 2.2, 3.6], [0, 1.3, 0]);
-    hb.box(P.soil, [5.2, 0.3, 3.8], [0, 0.15, 0]);
-    hb.add(new THREE.ConeGeometry(3.6, 1.8, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.78), P.roofIron, mat([0, 3.2, 0]));
-    hb.box(P.wall, [2.2, 2.0, 1.6], [1.4, 1.2, 2.3]);
-    hb.gable(P.roofIron, 2.4, 1.9, 1.1, [1.4, 2.2, 2.3], Math.PI / 2);
-    hb.box(P.roofIron, [3.1, 0.12, 1.4], [-1.0, 2.25, 2.3], [0.18, 0, 0]);
-    for (const x of [-2.4, -1.0, 0.3]) hb.cyl(P.trim, 0.06, 0.06, 2.0, 4, [x, 1.2, 2.9]);
-    hb.box(P.fence, [3.1, 0.12, 1.3], [-1.0, 0.3, 2.3]);
-    hb.box(P.roofRed, [0.6, 1.2, 0.06], [-0.1, 1.0, 1.83]);
-    hb.box(P.roofRed, [0.5, 1.6, 0.5], [-1.6, 3.6, -0.6]);
-    hb.cyl(P.roofIron, 0.8, 0.8, 1.7, 12, [3.4, 0.95, -0.8]);
-    hb.cone(P.roofIron, 0.85, 0.35, 12, [3.4, 1.98, -0.8]);
-    hb.cyl("#2f3a2f", 0.1, 0.1, 0.4, 5, [-0.3, 0.5, 2.7]);
-    hb.cyl("#2f3a2f", 0.1, 0.1, 0.4, 5, [-0.05, 0.5, 2.75]);
-    for (let i = 0; i < 6; i++) blob(hb, rng, i % 2 ? P.kowhai : P.pohutukawa, 0.28, [-2.6 + i * 0.5, 0.35, 3.6], [1, 0.8, 1]);
-    rot(house, hb.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
-    const wb = new GeoBatch(0, rng);
-    for (const x of [-1.8, -0.4]) wb.box("#ffffff", [0.7, 0.9, 0.06], [x, 1.5, 1.84]);
-    wb.box("#ffffff", [0.7, 0.9, 0.06], [1.4, 1.4, 3.14]);
-    rot(win, wb.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
-    const sb = new GeoBatch(0, rng);
-    sb.add(new THREE.ConeGeometry(3.7, 1.85, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.78), P.snow, mat([0, 3.25, 0]));
-    rot(snow, sb.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
+    if (look2) {
+      const hb = new GeoBatch(), wb = new GeoBatch(), sb = new GeoBatch();
+      homestead(hb, wb, sb);
+      for (const [to, from] of [[house, hb], [win, wb], [snow, sb]] as const) rot(to, from.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
+      // the flower bed under the front room and along the verandah
+      const at = new THREE.Matrix4().makeRotationY(-0.1).scale(new THREE.Vector3(1.7, 1.7, 1.7)).setPosition(SPOTS.homestead[0], 0, -SPOTS.homestead[1]);
+      for (const [i, [x, z]] of ([[-2.45, 3.45], [-1.85, 3.5], [-1.3, 3.42], [0.45, 3.5], [1.0, 3.58], [1.6, 3.5], [2.25, 3.5]] as const).entries()) {
+        const q = new THREE.Vector3(x, 0, z).applyMatrix4(at);
+        leafyShrub(leaves, lrng, q.x, groundY(q.x, -q.z), q.z, 0.8 + lrng() * 0.3, i);
+      }
+    }
+    else {
+      const hb = new GeoBatch(0, rng);
+      hb.box(P.wall, [5, 2.2, 3.6], [0, 1.3, 0]);
+      hb.box(P.soil, [5.2, 0.3, 3.8], [0, 0.15, 0]);
+      hb.add(new THREE.ConeGeometry(3.6, 1.8, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.78), P.roofIron, mat([0, 3.2, 0]));
+      hb.box(P.wall, [2.2, 2.0, 1.6], [1.4, 1.2, 2.3]);
+      hb.gable(P.roofIron, 2.4, 1.9, 1.1, [1.4, 2.2, 2.3], Math.PI / 2);
+      hb.box(P.roofIron, [3.1, 0.12, 1.4], [-1.0, 2.25, 2.3], [0.18, 0, 0]);
+      for (const x of [-2.4, -1.0, 0.3]) hb.cyl(P.trim, 0.06, 0.06, 2.0, 4, [x, 1.2, 2.9]);
+      hb.box(P.fence, [3.1, 0.12, 1.3], [-1.0, 0.3, 2.3]);
+      hb.box(P.roofRed, [0.6, 1.2, 0.06], [-0.1, 1.0, 1.83]);
+      hb.box(P.roofRed, [0.5, 1.6, 0.5], [-1.6, 3.6, -0.6]);
+      hb.cyl(P.roofIron, 0.8, 0.8, 1.7, 12, [3.4, 0.95, -0.8]);
+      hb.cone(P.roofIron, 0.85, 0.35, 12, [3.4, 1.98, -0.8]);
+      hb.cyl("#2f3a2f", 0.1, 0.1, 0.4, 5, [-0.3, 0.5, 2.7]);
+      hb.cyl("#2f3a2f", 0.1, 0.1, 0.4, 5, [-0.05, 0.5, 2.75]);
+      for (let i = 0; i < 6; i++) blob(hb, rng, i % 2 ? P.kowhai : P.pohutukawa, 0.28, [-2.6 + i * 0.5, 0.35, 3.6], [1, 0.8, 1]);
+      rot(house, hb.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
+      const wb = new GeoBatch(0, rng);
+      for (const x of [-1.8, -0.4]) wb.box("#ffffff", [0.7, 0.9, 0.06], [x, 1.5, 1.84]);
+      wb.box("#ffffff", [0.7, 0.9, 0.06], [1.4, 1.4, 3.14]);
+      rot(win, wb.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
+      const sb = new GeoBatch(0, rng);
+      sb.add(new THREE.ConeGeometry(3.7, 1.85, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.78), P.snow, mat([0, 3.25, 0]));
+      rot(snow, sb.build(), SPOTS.homestead[0], SPOTS.homestead[1], -0.1, 1.7);
+    }
   }
   // garden fence, the shelter belt behind
-  for (const [a, c] of FENCES.slice(0, 2)) fenceWood(st, a, c, 0.9);
+  // (look 2: the hedge along the same line is the fence, with a post each side of the way in)
+  if (look2) for (const u of [-56.75, -53.25]) { st.box(P.trim, [0.24, 1.5, 0.24], [u, groundY(u, -8.6) + 0.7, 8.6]); st.box(P.trim, [0.34, 0.1, 0.34], [u, groundY(u, -8.6) + 1.5, 8.6]); }
+  else for (const [a, c] of FENCES.slice(0, 2)) fenceWood(st, a, c, 0.9);
   for (let u = -76; u < -40; u += 2.6) {
     const v = 10.5 + (Math.abs(u) % 2);
     st.cyl(P.trunk, 0.25, 0.35, 2, 6, [u, 1, -v]);
-    for (let i = 0; i < 3; i++) blob(fo, rng, i % 2 ? "#4e7a5a" : "#5c8a64", 1.7 - i * 0.3, [u + (rng() - 0.5) * 0.5, 2.6 + i * 1.3, -v - 0.5 + (rng() - 0.5)], [1, 0.8, 1]);
+    if (look2) leafyShelter(leaves, lrng, u, groundY(u, v), -v - 0.5, opts.lite);
+    else for (let i = 0; i < 3; i++) blob(fo, rng, i % 2 ? "#4e7a5a" : "#5c8a64", 1.7 - i * 0.3, [u + (rng() - 0.5) * 0.5, 2.6 + i * 1.3, -v - 0.5 + (rng() - 0.5)], [1, 0.8, 1]);
   }
 
   // ---------------------------------------------------------------- the barn (lean-to, zone "barn"), ported from the diorama and moved
@@ -639,10 +683,14 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   {
     const b = new GeoBatch(0.02, rng);
     b.box("#e8d596", [10.6, 0.05, 7.2], [-17.5, 0.03, -1.55]);
-    b.box("#b5835a", [11.2, 2.9, 0.3], [-17.5, 1.45, -5.2]);
-    b.box("#a9774f", [0.3, 2.9, 2.8], [-23, 1.45, -3.85]);
-    for (const x of [-22.8, -17.5, -12.2]) b.cyl("#9c6b4a", 0.13, 0.15, 2.5, 6, [x, 1.25, -2.6]);
-    b.box("#cf7560", [11.8, 0.18, 3.4], [-17.5, 2.75, -3.95], [0.2, 0, 0]);
+    const bs = new GeoBatch();
+    if (look2) barn(b, bs);
+    else {
+      b.box("#b5835a", [11.2, 2.9, 0.3], [-17.5, 1.45, -5.2]);
+      b.box("#a9774f", [0.3, 2.9, 2.8], [-23, 1.45, -3.85]);
+      for (const x of [-22.8, -17.5, -12.2]) b.cyl("#9c6b4a", 0.13, 0.15, 2.5, 6, [x, 1.25, -2.6]);
+      b.box("#cf7560", [11.8, 0.18, 3.4], [-17.5, 2.75, -3.95], [0.2, 0, 0]);
+    }
     for (const [x, z] of [[-22.2, -4.4], [-21.1, -4.4], [-22.2, -3.4]] as const) b.box("#e8cc72", [1, 0.7, 0.9], [x, 0.35, z]);
     b.box("#e8cc72", [1, 0.7, 0.9], [-21.65, 1.05, -4.4]);
     b.box("#c89668", [2.2, 0.5, 0.6], [-15, 0.3, -4.6]);
@@ -652,9 +700,8 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     const g = b.build()!;
     g.translate(BX, 0, 0);
     st.addColored(g);
-    const s = new GeoBatch(0, rng);
-    s.box(P.snow, [11.9, 0.08, 3.45], [-17.5 + BX, 2.87, -3.95], [0.2, 0, 0]);
-    snow.addColored(s.build()!);
+    if (!look2) bs.box(P.snow, [11.9, 0.08, 3.45], [-17.5, 2.87, -3.95], [0.2, 0, 0]);
+    snow.addColored(bs.build()!.translate(BX, 0, 0));
     win.box("#ffffff", [0.25, 0.35, 0.25], [-17.5 + BX, 2.2, -2.45]);
     // the snug barn upgrade: a second wall, kick boards, a red door, hay and a weathervane
     const u = new GeoBatch(0.03, rng);
@@ -689,16 +736,23 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     const [u, v] = SPOTS.woolshed;
     const S = 1.75, W = 7.4 * S, D = 3.8 * S;
     const b = new GeoBatch(0, rng);
-    for (let i = -4; i <= 4; i++) for (const z of [-D / 2 + 0.2, D / 2 - 0.2]) b.box(P.trunk, [0.3, 0.8, 0.3], [i * (W / 9), 0.4, z]);
-    b.box(P.shedWall, [W, 4.2, D], [0, 2.9, 0]);
-    b.gable(P.roofRed, W + 0.8, D + 1.2, 2.6, [0, 5.0, 0]);
-    b.box(P.shedWall, [4.2, 3.0, 4.2], [-W / 2 - 2.1, 2.3, -0.6]);
-    b.box(P.roofRed, [4.8, 0.14, 4.8], [-W / 2 - 2.1, 4.35, -0.6], [0, 0, 0.18]);
-    b.box(P.wall, [2.4, 2.8, 0.06], [W * 0.3, 2.2, D / 2 + 0.02]);
-    b.box(P.fence, [0.1, 2.8, 0.08], [W * 0.3, 2.2, D / 2 + 0.05]);
-    for (let i = -6; i <= 6; i++) b.box("#c9786b", [0.08, 4.2, 0.05], [i * (W / 13), 2.9, D / 2 + 0.01]);
-    b.box(P.roofRed, [W * 0.72, 0.14, 1.6], [-W * 0.13, 4.3, D / 2 + 0.75], [0.3, 0, 0]);
-    b.box(P.fence, [W * 0.74, 0.16, 4.4], [-W * 0.13, 0.55, D / 2 + 2.1]);
+    if (look2) {
+      const wb = new GeoBatch(), sb = new GeoBatch();
+      woolshed(b, wb, sb, W, D);
+      rot(win, wb.build(), u, v); rot(snow, sb.build(), u, v);
+    }
+    else {
+      for (let i = -4; i <= 4; i++) for (const z of [-D / 2 + 0.2, D / 2 - 0.2]) b.box(P.trunk, [0.3, 0.8, 0.3], [i * (W / 9), 0.4, z]);
+      b.box(P.shedWall, [W, 4.2, D], [0, 2.9, 0]);
+      b.gable(P.roofRed, W + 0.8, D + 1.2, 2.6, [0, 5.0, 0]);
+      b.box(P.shedWall, [4.2, 3.0, 4.2], [-W / 2 - 2.1, 2.3, -0.6]);
+      b.box(P.roofRed, [4.8, 0.14, 4.8], [-W / 2 - 2.1, 4.35, -0.6], [0, 0, 0.18]);
+      b.box(P.wall, [2.4, 2.8, 0.06], [W * 0.3, 2.2, D / 2 + 0.02]);
+      b.box(P.fence, [0.1, 2.8, 0.08], [W * 0.3, 2.2, D / 2 + 0.05]);
+      for (let i = -6; i <= 6; i++) b.box("#c9786b", [0.08, 4.2, 0.05], [i * (W / 13), 2.9, D / 2 + 0.01]);
+      b.box(P.roofRed, [W * 0.72, 0.14, 1.6], [-W * 0.13, 4.3, D / 2 + 0.75], [0.3, 0, 0]);
+      b.box(P.fence, [W * 0.74, 0.16, 4.4], [-W * 0.13, 0.55, D / 2 + 2.1]);
+    }
     // three station bays: benches with a little wool and an empty perch (birds come in a later phase)
     const bays = [{ bench: "#e7d3a8", x: -W * 0.37 }, { bench: "#d9c6e0", x: -W * 0.13 }, { bench: "#bcd8c0", x: W * 0.11 }];
     for (const [k, bay] of bays.entries()) {
@@ -718,9 +772,11 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     b.box("#b78655", [1.4, 1.0, 0.12], [-W * 0.52, 1.9, D / 2 + 3.95]);
     for (const [x, y, c] of [[-0.35, 2.0, "#fffdf5"], [0.1, 1.85, "#fff1a8"], [0.4, 2.05, "#ffd3e0"]] as const) b.box(c, [0.35, 0.4, 0.03], [-W * 0.52 + x, y, D / 2 + 4.03]);
     rot(shed, b.build(), u, v);
-    const s = new GeoBatch(0, rng);
-    s.gable(P.snow, W + 0.9, D + 1.3, 2.62, [0, 5.05, 0]);
-    rot(snow, s.build(), u, v);
+    if (!look2) {
+      const s = new GeoBatch(0, rng);
+      s.gable(P.snow, W + 0.9, D + 1.3, 2.62, [0, 5.05, 0]);
+      rot(snow, s.build(), u, v);
+    }
     // yards on the east end (the visiting ram's pen)
     const Y: URect = [u + W / 2 + 1, u + W / 2 + 9, v - 3, v + 3];
     for (const [a, c] of [[[Y[0], Y[3]], [Y[1], Y[3]]], [[Y[1], Y[3]], [Y[1], Y[2]]], [[Y[1], Y[2]], [Y[0], Y[2]]], [[Y[0], Y[2]], [Y[0], Y[3]]], [[Y[0] + 4, Y[2]], [Y[0] + 4, Y[3]]]] as [UV, UV][]) fenceWood(st, a, c, 1.1);
@@ -803,20 +859,27 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   const vet = new GeoBatch(0, rng);
   {
     const [u, v] = SPOTS.vet;
-    const b = new GeoBatch(0.02, rng);
-    b.box("#f7f4ee", [3.4, 2.3, 3], [0, 1.15, 0]);
-    b.gable("#7cc4b8", 3.9, 3.6, 1.3, [0, 2.3, 0]);
-    b.box("#7aa7c7", [0.95, 1.7, 0.08], [0.6, 0.85, 1.52]);
-    b.box("#f7f4ee", [1.1, 1.1, 0.1], [-0.7, 1.9, 1.6]);
-    b.box("#e4574f", [0.8, 0.24, 0.06], [-0.7, 1.9, 1.67]);
-    b.box("#e4574f", [0.24, 0.8, 0.06], [-0.7, 1.9, 1.67]);
-    rot(vet, b.build(), u, v, 0, 1.15);
-    const s = new GeoBatch(0, rng);
-    s.gable(P.snow, 4.0, 3.75, 1.35, [0, 2.35, 0]);
-    rot(snow, s.build(), u, v, 0, 1.15);
-    const w = new GeoBatch(0, rng);
-    w.box("#ffffff", [0.08, 0.7, 0.9], [1.73, 1.4, 0]);
-    rot(win, w.build(), u, v, 0, 1.15);
+    if (look2) {
+      const b = new GeoBatch(), wb = new GeoBatch(), sb = new GeoBatch();
+      vetHut(b, wb, sb);
+      for (const [to, from] of [[vet, b], [win, wb], [snow, sb]] as const) rot(to, from.build(), u, v, 0, 1.15);
+    }
+    else {
+      const b = new GeoBatch(0.02, rng);
+      b.box("#f7f4ee", [3.4, 2.3, 3], [0, 1.15, 0]);
+      b.gable("#7cc4b8", 3.9, 3.6, 1.3, [0, 2.3, 0]);
+      b.box("#7aa7c7", [0.95, 1.7, 0.08], [0.6, 0.85, 1.52]);
+      b.box("#f7f4ee", [1.1, 1.1, 0.1], [-0.7, 1.9, 1.6]);
+      b.box("#e4574f", [0.8, 0.24, 0.06], [-0.7, 1.9, 1.67]);
+      b.box("#e4574f", [0.24, 0.8, 0.06], [-0.7, 1.9, 1.67]);
+      rot(vet, b.build(), u, v, 0, 1.15);
+      const s = new GeoBatch(0, rng);
+      s.gable(P.snow, 4.0, 3.75, 1.35, [0, 2.35, 0]);
+      rot(snow, s.build(), u, v, 0, 1.15);
+      const w = new GeoBatch(0, rng);
+      w.box("#ffffff", [0.08, 0.7, 0.9], [1.73, 1.4, 0]);
+      rot(win, w.build(), u, v, 0, 1.15);
+    }
     // the vet's white ute: cab, a tray with a dog box and a spare, lights, a stripe and a roof rack
     const ute = new GeoBatch(0, rng);
     ute.box("#eeeadf", [1.44, 0.55, 2.9], [0, 0.62, 0]);
@@ -924,7 +987,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   const railGeo = new GeoBatch().box(P.fence, [1, 0.08, 0.06], [0.5, 0.45, 0]).box(P.fence, [1, 0.08, 0.06], [0.5, 0.85, 0]).build()!;
   const postMat = std({ vertexColors: false, color: P.fence });
   disposables.push(...scrubGeos, postGeo, railGeo, postMat);
-  const tuftGeo = (() => {
+  const tuftGeo = look2 ? bladeTuft() : (() => {
     const blade = new THREE.ConeGeometry(0.05, 0.42, 3, 1, true);
     const t = new GeoBatch(0);
     for (let i = 0; i < 3; i++) {
@@ -1024,6 +1087,25 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   /** Birds perch on tree crowns (the ambient life), gathered as the trees go in. */
   const perches: THREE.Vector3[] = [];
   const placeTree = (kind: TreeKind, u: number, v: number, s: number, y = groundY(u, v)): void => {
+    const grounded = (): void => {
+      // a soft contact shadow under every tree and clump
+      const cr = kind === "flax" || kind === "toetoe" ? 1.1 * s : kind === "cabbage" ? 0.9 * s : kind === "ponga" ? 1.2 * s : 2.1 * s;
+      contactShadow(shade, u + 0.2, v - 0.15, cr, kind === "flax" || kind === "toetoe" ? 0.22 : 0.3);
+    };
+    if (look2) {
+      grounded();
+      if (kind === "kowhai") leafyKowhai(leaves, leafBloom, st, lrng, u, y, -v, s, opts.lite);
+      else if (kind === "cabbage") leafyCabbage(leaves, st, lrng, u, y, -v, s, opts.lite);
+      else if (kind === "pohutukawa") leafyPohutukawa(leaves, leafRed, st, lrng, u, y, -v, s, opts.lite);
+      else if (kind === "toetoe") leafyToetoe(leaves, lrng, u, y, -v, s);
+      else if (kind === "ponga") leafyPonga(leaves, st, lrng, u, y, -v, s, opts.lite);
+      else leafyFlax(leaves, st, lrng, u, y, -v, s);
+      if (kind === "cabbage") perches.push(new THREE.Vector3(u, y + 3.5 * s, -v));
+      else if (kind === "pohutukawa") perches.push(new THREE.Vector3(u, y + 3.2 * s, -v));
+      else if (kind === "ponga") perches.push(new THREE.Vector3(u, y + 2.3 * s, -v));
+      else if (kind === "kowhai") perches.push(new THREE.Vector3(u, y + 3.1 * s, -v));
+      return;
+    }
     const tf = new GeoBatch(0, rng), ts = new GeoBatch(0, rng), tsp = new GeoBatch(0, rng), tsu = new GeoBatch(0, rng);
     if (kind === "kowhai") { kowhai(tf, ts, rng, 0, 0, s, tsp); perches.push(new THREE.Vector3(u, y + 3.1 * s, -v)); }
     else if (kind === "cabbage") { cabbage(tf, ts, rng, 0, 0, s); perches.push(new THREE.Vector3(u + 0.5 * s, y + 3.3 * s, -v)); }
@@ -1033,9 +1115,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     else flax(tf, 0, 0, s);
     const put = (src: GeoBatch, dst: GeoBatch) => { const g = src.build(); if (g) { g.translate(u, y, -v); dst.addColored(g); } };
     put(tf, fo); put(ts, st); put(tsp, spring); put(tsu, summer);
-    // a soft contact shadow under every tree and clump
-    const cr = kind === "flax" || kind === "toetoe" ? 1.1 * s : kind === "cabbage" ? 0.9 * s : kind === "ponga" ? 1.2 * s : 2.1 * s;
-    contactShadow(shade, u + 0.2, v - 0.15, cr, kind === "flax" || kind === "toetoe" ? 0.22 : 0.3);
+    grounded();
   };
   for (const [kind, u, v, s] of TREES) placeTree(kind, u, v, s);
   // birds also sit on the home paddock's fence posts (every few posts)
@@ -1071,7 +1151,14 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
       const y = Math.max(0, height(pu, pv));
       const r = rng();
       const far = pv > 22 || pu > 95;
-      if (r < (far ? 0.7 : 0.46)) bushClump(fo, rng, pu, pv, 1.3 + rng() * 0.6, y, far || opts.lite ? 0 : 1);
+      if (look2) {
+        const few = far || opts.lite;
+        if (r < (far ? 0.7 : 0.46)) leafyBush(leaves, lrng, pu, y, -pv, 1.3 + lrng() * 0.6, far, opts.lite);
+        else if (r < 0.74) leafyPonga(leaves, st, lrng, pu, y, -pv, 1.2 + lrng() * 0.4, few);
+        else if (r < 0.88) leafyKowhai(leaves, leafBloom, st, lrng, pu, y, -pv, 1.3, true);
+        else leafyCabbage(leaves, st, lrng, pu, y, -pv, 1.3, few);
+      }
+      else if (r < (far ? 0.7 : 0.46)) bushClump(fo, rng, pu, pv, 1.3 + rng() * 0.6, y, far || opts.lite ? 0 : 1);
       else if (r < 0.74) ponga(fo, st, rng, pu, pv, 1.2 + rng() * 0.4, y);
       else if (r < 0.88) { const b = new GeoBatch(0, rng), sp = new GeoBatch(0, rng); kowhai(b, b, rng, 0, 0, 1.3, sp, 6); rot(fo, b.build(), pu, pv, 0, 1, y); rot(spring, sp.build(), pu, pv, 0, 1, y); }
       else { const b = new GeoBatch(0, rng); cabbage(b, b, rng, 0, 0, 1.3); rot(fo, b.build(), pu, pv, 0, 1, y); }
@@ -1089,7 +1176,14 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
         if (Math.abs(pv - creekV(pu)) < 2.8 || Math.abs(pv - roadV(pu)) < 3) continue;
         if (AREA_IDS.some((id) => softRect(pu, pv, AREAS[id].rect, 0.5) > 0.01)) continue;
         const y = Math.max(0, height(pu, pv)), into = band === 1 ? bushIB : bushIIB;
-        if (r < 0.6) bushClump(into, prng, pu, pv, 0.75 + sz * 0.35, y, 0);
+        if (look2) {
+          const lv = band === 1 ? leafI : leafII;
+          if (r < 0.6) leafyBush(lv, lrng, pu, y, -pv, 0.75 + sz * 0.35, true, opts.lite);
+          else if (r < 0.85) leafyCabbage(lv, into, lrng, pu, y, -pv, 0.9 + sz * 0.3, true);
+          // (no flowers, as in look 1: the spring layer would show them before this bush has grown)
+          else leafyKowhai(lv, new LeafBatch(), into, lrng, pu, y, -pv, 0.9, true);
+        }
+        else if (r < 0.6) bushClump(into, prng, pu, pv, 0.75 + sz * 0.35, y, 0);
         else if (r < 0.85) { const b = new GeoBatch(0, prng); cabbage(b, b, prng, 0, 0, 0.9 + sz * 0.3); rot(into, b.build(), pu, pv, 0, 1, y); }
         else { const b = new GeoBatch(0, prng), sp = new GeoBatch(0, prng); kowhai(b, b, prng, 0, 0, 0.9, sp, 4); rot(into, b.build(), pu, pv, 0, 1, y); }
       }
@@ -1136,7 +1230,10 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     }
     // dry-stone walls by the road, hedgerows across it and round the garden
     for (const w of STONE_WALLS) stoneWall(fo, rng, w);
-    for (const h of HEDGES) hedge(fo, rng, h);
+    for (const h of HEDGES) {
+      if (!look2) hedge(fo, rng, h);
+      else leafyHedge(leaves, lrng, h.map(([u, v]) => [u, -v] as const), (x, z) => groundY(x, -z) - 0.05, opts.lite);
+    }
     for (const w of [...STONE_WALLS, ...HEDGES]) for (let i = 0; i < w.length - 1; i++) {
       const a = w[i]!, c = w[i + 1]!, n = Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 1.6);
       for (let k = 0; k <= n; k++) contactShadow(shade, lerp(a[0], c[0], k / n) + 0.3, lerp(a[1], c[1], k / n) - 0.35, 1.3, 0.2);
@@ -1195,6 +1292,25 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
       cols.push(c.set(P.grass2).lerp(new THREE.Color(k > 0.6 ? "#6fae5e" : "#8fc26f"), r2()).lerp(new THREE.Color("#c9cf86"), edge ? 0.25 * r2() : 0).multiplyScalar(0.9 + r2() * 0.14).clone());
       denseIdx.push(list.length % 3 === 0);
     }
+    if (look2) {
+      // pasture grows in clumps with grazed turf between: a few tall tufts in the heart, short ones round the edge
+      const near = list.map((mm) => [mm.elements[12]!, -mm.elements[14]!, mm.elements[0]! ** 2 + mm.elements[2]! ** 2] as const);
+      const fenceSide = (u: number, v: number) => softRect(u, v, AREAS.home.rect, 0.2) > 0.5 && Math.min(...homeFence.map(([a, b]) => lineDist(u, v, [a, b]))) < 0.9;
+      list.length = cols.length = denseIdx.length = 0;
+      for (let i = 0; i < near.length && list.length < N; i++) {
+        const [cu, cv] = near[Math.floor(lrng() * near.length)]!;
+        const edge = fenceSide(cu, cv), n = edge ? 5 : 5 + Math.floor(lrng() * 9), spread = edge ? 0.45 : 0.22 + lrng() * 0.42;
+        const tone = lrng(), size = edge ? 1.15 + lrng() * 0.4 : 0.6 + lrng() * 0.5;
+        for (let k = 0; k < n && list.length < N; k++) {
+          const a = lrng() * 6.28, r = Math.sqrt(lrng()) * spread, u = cu + Math.cos(a) * r, v = cv + Math.sin(a) * r;
+          const s = size * (1.05 - (r / spread) * 0.45) * (0.85 + lrng() * 0.3);
+          e.set(0, (lrng() - 0.5) * 1.1, 0); q.setFromEuler(e);
+          list.push(new THREE.Matrix4().compose(p3.set(u, groundY(u, v) - 0.02, -v), q, s3.set(s, s * (0.8 + lrng() * 0.45), s)));
+          cols.push(new THREE.Color("#8fbf70").lerp(c.set(tone > 0.72 ? "#c3cd7c" : tone > 0.35 ? "#84b862" : "#78ad66"), 0.35 + lrng() * 0.5));
+          denseIdx.push(list.length % 3 === 0);
+        }
+      }
+    }
     const tiles = new Map<string, number[]>();
     const GT = 36; // grass tiles: a little bigger than the scenery's (fewer draws, still culled)
     list.forEach((mm, i) => { const k = `${Math.floor(mm.elements[12]! / GT)},${Math.floor(mm.elements[14]! / GT)}`; const a = tiles.get(k) ?? []; a.push(i); tiles.set(k, a); });
@@ -1212,7 +1328,22 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     const fl = new GeoBatch(0, rng);
     const flowerGeo = () => new THREE.OctahedronGeometry(1, 0);
     const drift = (u: number, v: number) => Math.sin(u * 0.33 + Math.cos(v * 0.29) * 2.4) * Math.sin(v * 0.41 - u * 0.13 + 0.6);
-    const n = opts.lite ? 700 : 1900;
+    const n = look2 ? 0 : opts.lite ? 700 : 1900;
+    if (look2) {
+      // small families of daisies and buttercups, each of one kind, in the places look 1's drifts grow
+      const families = opts.lite ? 60 : 150;
+      for (let i = 0, placed = 0; i < families * 20 && placed < families; i++) {
+        const cu = -66 + lrng() * 110, cv = -16 + lrng() * 30;
+        const ok = softRect(cu, cv, AREAS.home.rect, 0.2) > 0.5 || Math.hypot(cu + 55, cv + 1) < 9 || (cv > 9.4 && cv < creekV(cu) - 3 && cu > -40 && cu < 32);
+        if (!ok || drift(cu, cv) < 0.1 || TRACKS.some((tr) => lineDist(cu, cv, tr) < 1.4)) continue;
+        placed++;
+        const daisy = lrng() < 0.68, spread = 0.35 + lrng() * 0.8;
+        for (let k = 4 + Math.floor(lrng() * 9); k > 0; k--) {
+          const a = lrng() * 6.28, r = lrng() * spread, u = cu + Math.cos(a) * r, v = cv + Math.sin(a) * r;
+          flowerFace(fl, u, groundY(u, v) + 0.09 + lrng() * 0.08, -v, daisy ? 0.062 + lrng() * 0.02 : 0.05 + lrng() * 0.015, daisy ? "#fffaf0" : "#f6cf3c", daisy ? "#eebb35" : "#e0a526", lrng);
+        }
+      }
+    }
     for (let i = 0, placed = 0; i < n * 8 && placed < n; i++) {
       const u = -66 + r2() * 110, v = -16 + r2() * 30;
       const home = softRect(u, v, AREAS.home.rect, 0.2) > 0.5, garden = Math.hypot(u + 55, v + 1) < 9, verge = v > 9.4 && v < creekV(u) - 3 && u > -40 && u < 32;
@@ -1240,9 +1371,22 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   // ---------------------------------------------------------------- build meshes
   mk(flat, plainMat, false, true);
   tiled(st, propMat, true, true, false, group, TILE, "props");
-  tiled(fo, foliageMat, true, true, true, group, TILE, "foliage");
-  const bushIL = layer("bushI"); tiled(bushIB, foliageMat, true, true, true, bushIL, TILE * 2, "foliage");
-  const bushIIL = layer("bushII"); tiled(bushIIB, foliageMat, true, true, true, bushIIL, TILE * 2, "foliage");
+  if (look2) { const g = fo.build(); if (g) leaves.take(smoothGeo(g)); }
+  else tiled(fo, foliageMat, true, true, true, group, TILE, "foliage");
+  const leafMesh = (b: LeafBatch, tile: number, cast: boolean, parent: THREE.Object3D): void => {
+    if (leafMat) for (const g of b.build(tile)) {
+      disposables.push(g);
+      const m = new THREE.Mesh(g, leafMat);
+      m.castShadow = shadows && cast; m.receiveShadow = shadows; m.userData.kind = "foliage";
+      // (the shadow pass and the view each draw their own run of it: LeafBatch.build)
+      m.onBeforeShadow = () => g.setDrawRange(0, g.userData.casters as number);
+      m.onAfterShadow = () => g.setDrawRange(g.userData.seen as number, Infinity);
+      parent.add(m);
+    }
+  };
+  leafMesh(leaves, TILE, true, group);
+  const bushIL = layer("bushI"); tiled(bushIB, foliageMat, true, true, true, bushIL, TILE * 2, "foliage"); leafMesh(leafI, TILE * 2, true, bushIL);
+  const bushIIL = layer("bushII"); tiled(bushIIB, foliageMat, true, true, true, bushIIL, TILE * 2, "foliage"); leafMesh(leafII, TILE * 2, true, bushIIL);
   tiled(shade, shadeMat, false, false, false, group, THIN, "shade");
   // the wear layer (ruts, tracks, wet mud) — hidden in winter, when snow covers it (FarmBuild.layers.clover)
   const cloverL = layer("wear");
@@ -1252,7 +1396,8 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   if (wm) wm.userData.windows = true;
   for (const L of Object.values(lands)) for (const o of [...L.scrub, L.tall, L.short, L.broken, L.posts, L.rails, L.open]) if (o) o.userData.kind = "land";
   const springL = layer("spring"); tiled(spring, foliageMat, false, false, false, springL, THIN);
-  const summerL = layer("summer"); tiled(summer, foliageMat, false, false, false, summerL, THIN);
+  leafMesh(leafBloom, THIN, false, springL);
+  const summerL = layer("summer"); tiled(summer, foliageMat, false, false, false, summerL, THIN); leafMesh(leafRed, THIN, false, summerL);
   // thistles and hay scraps ride with the flowers (spring and summer; one set of tiles)
   { const g = dense.build(); if (g) flowers.addColored(g); }
   const flowersL = layer("flowers"); tiled(flowers, plainMat, false, false, false, flowersL, THIN);
@@ -1292,7 +1437,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   return {
     group, terrainAttr: terrainAttr!, windowMat, smoke, smokeAt, perches,
     dense: { layer: denseL, grass: denseGrass },
-    mats: { terrain: terrainMat, props: propMat, foliage: foliageMat, grass: grassMat, water: waterMat },
+    mats: { terrain: terrainMat, props: propMat, foliage: foliageMat, grass: grassMat, water: waterMat, ...(leafMat ? { leaves: leafMat } : {}) },
     layers: { spring: springL, summer: summerL, flowers: flowersL, clover: cloverL, autumn: autumnL, snow: snowL, bunting: buntL, visitor: visitorL, snugBarn: snugL, shearing: shearL, bridge: bridgeL, bridgeStumps: stumpsL, bushI: bushIL, bushII: bushIIL },
     lands, grass: grassTiles, hotspotMeshes, hotspotPicks,
     dispose() { for (const d of disposables) d.dispose(); },

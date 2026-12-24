@@ -12,7 +12,8 @@ import { Bubble, Hearts, Puffs } from "./fx.js";
 import { Dog, type DogKind } from "./dog.js";
 import { Cat } from "./cat.js";
 import { BLEATS, LivePortrait, type PortraitStats } from "./portrait.js";
-import { NIGHT, PORTRAIT_BG, SEASONS, woolHex } from "./palette.js";
+import { NIGHT, PORTRAIT_BG, SEASONS, woolHex, type SeasonLook } from "./palette.js";
+import { WIND_U, LOOK_SUN, lookSeasons } from "./look.js";
 import { hashString, mulberry32 } from "./rng.js";
 import { Grid } from "./grid.js";
 import { buildWalker, type Walker } from "./farmer.js";
@@ -20,9 +21,9 @@ import { WorldChrome, type PromptSpec } from "./chrome.js";
 import { AREAS, AREA_IDS, HOTSPOT_STAND, OBSTACLES, SPOTS, groundY, smoothstep as ss, type UV } from "./valley.js";
 import { NativeBirds } from "./bird.js";
 import { Ambient, type AmbientStats } from "./ambient.js";
-import type { BirdKind, AreaId, Detail, Hotspot, HoverTarget, LandInfo, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, Zone } from "./types.js";
+import type { BirdKind, AreaId, Detail, Hotspot, HoverTarget, LandInfo, LookLight, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, Zone } from "./types.js";
 
-export type { AreaId, Detail, Hotspot, HoverTarget, LandInfo, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, WorldUpgrade, Zone } from "./types.js";
+export type { AreaId, Detail, Hotspot, HoverTarget, LandInfo, LookLight, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, WorldUpgrade, Zone } from "./types.js";
 
 const DOG_KINDS: readonly DogKind[] = ["terrier", "collie", "maremma"];
 const PET_KINDS: readonly PetKind[] = ["terrier", "collie", "maremma", "cat"];
@@ -101,7 +102,7 @@ export class WorldView {
   private shadows: boolean;
   /** "auto" measures frame times and may switch to lite once; "full"/"lite" are pinned. */
   private detail: Detail;
-  private autoLite: { t0: number; samples: number[]; done: boolean; switched: boolean; median: number } = { t0: -1, samples: [], done: false, switched: false, median: 0 };
+  private autoLite: { ms: number; samples: number[]; done: boolean; switched: boolean; median: number } = { ms: 0, samples: [], done: false, switched: false, median: 0 };
   private readonly ambient: Ambient;
   private nativeBirds!: NativeBirds;
   private readonly blobs: THREE.InstancedMesh;
@@ -191,6 +192,9 @@ export class WorldView {
   /** settled() callers: waiting for a frame that shows the current state, then for the next frame (it's on screen by then). */
   private settleWait: (() => void)[] = [];
   private settleNext: (() => void)[] = [];
+  /** Look 2's light (null = the current look) and the season table in use. */
+  private look: LookLight | null = null;
+  private seasons: readonly SeasonLook[] = SEASONS;
   /** The main view's last draw (portraits render with the same renderer, so renderer.info can be theirs). */
   private lastInfo = { calls: 0, triangles: 0 };
   /** Main-view frames drawn (for probes and the dev harness). */
@@ -208,6 +212,13 @@ export class WorldView {
     this.lite = this.detail === "lite";
     this.shadows = !this.lite;
     this.seed = opts.seed ?? 7;
+    if (opts.look) {
+      this.look = opts.look;
+      this.seasons = lookSeasons(opts.look);
+      this.lightDir = new THREE.Vector3(...LOOK_SUN[opts.look]).normalize();
+      this.lightBasis = new THREE.Matrix4().lookAt(new THREE.Vector3(), this.lightDir.clone().negate(), new THREE.Vector3(0, 1, 0));
+      this.lightInv = this.lightBasis.clone().invert();
+    }
     this.mode = opts.move === "pan" ? "pan" : "walk";
     setSheepDetail(this.lite ? "lite" : "full");
 
@@ -266,7 +277,7 @@ export class WorldView {
     for (let i = 0; i < 160; i++) this.stars.push([srng() * 1024, srng() * 330, 0.6 + srng() * 0.9]);
 
     // the valley
-    this.farm = buildFarm(this.seed, { shadows: this.shadows, lite: this.lite });
+    this.farm = buildFarm(this.seed, { shadows: this.shadows, lite: this.lite, look2: !!opts.look });
     this.scene.add(this.farm.group);
     // ambient life (birds, butterflies, creek sparkle, chickens) — off in lite and with calm motion
     this.ambient = new Ambient(this.seed, this.farm.perches);
@@ -469,7 +480,7 @@ export class WorldView {
   setDetail(d: Detail): void {
     if (this.disposed) return;
     this.detail = d;
-    if (d === "auto") { this.autoLite = { t0: -1, samples: [], done: false, switched: false, median: 0 }; return; }
+    if (d === "auto") { this.autoLite = { ms: 0, samples: [], done: false, switched: false, median: 0 }; return; }
     this.applyLite(d === "lite");
   }
 
@@ -871,18 +882,41 @@ export class WorldView {
     // the sun's shadow box just covers the view's footprint (tighter = fewer shadow draws, crisper texels)
     const sh = Math.min(70, half * 1.45 + 3);
     const sc = this.sun.shadow.camera;
-    if (sc.right !== sh) { sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh; sc.updateProjectionMatrix(); }
-    const texel = (2 * sh) / 2048;
+    const box = this.look ? this.viewInLight(half, half / aspect) : { x0: -sh, x1: sh, y0: -sh, y1: sh };
+    if (sc.left !== box.x0 || sc.right !== box.x1 || sc.bottom !== box.y0 || sc.top !== box.y1) { sc.left = box.x0; sc.right = box.x1; sc.bottom = box.y0; sc.top = box.y1; sc.updateProjectionMatrix(); }
+    const tx = (box.x1 - box.x0) / 2048, ty = (box.y1 - box.y0) / 2048;
     const ls = this.target.clone().applyMatrix4(this.lightInv);
-    ls.x = Math.round(ls.x / texel) * texel; ls.y = Math.round(ls.y / texel) * texel;
+    ls.x = Math.round(ls.x / tx) * tx; ls.y = Math.round(ls.y / ty) * ty;
     const snapped = ls.applyMatrix4(this.lightBasis);
     this.sun.target.position.copy(snapped);
     this.sun.position.copy(snapped).addScaledVector(this.lightDir, 140);
     this.sun.target.updateMatrixWorld();
   }
-  private readonly lightDir = new THREE.Vector3(-0.5, 0.9, 0.7).normalize();
-  private readonly lightBasis = new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(0.5, -0.9, -0.7).normalize(), new THREE.Vector3(0, 1, 0));
-  private readonly lightInv = this.lightBasis.clone().invert();
+  /**
+   * What the view shows, as the sun sees it, about the target: the four corner rays between the creek bed and the
+   * treetops. Look 2's low sun sees the ground edge-on, so this is about half the square box. The treetops go up in
+   * steps with the hills in view, so the box keeps its size (and shadow edges keep still) on the flat.
+   */
+  private viewInLight(w: number, h: number): { x0: number; x1: number; y0: number; y1: number } {
+    const p = new THREE.Vector3(), right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    /** Where the ray through this spot of the view is `y` above the target. */
+    const at = (sx: number, sy: number, y: number): THREE.Vector3 => {
+      p.set(0, 0, 0).addScaledVector(right, sx * w).addScaledVector(up, sy * h);
+      return p.addScaledVector(CAM_DIR, (y - p.y) / CAM_DIR.y);
+    };
+    let hill = 0;
+    for (const sx of [-1, 0, 1]) for (const sy of [-1, 0, 1]) { at(sx, sy, 0); hill = Math.max(hill, groundY(this.target.x + p.x, -(this.target.z + p.z))); }
+    const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const y of [-2, 10 + Math.ceil(hill / 6 - 0.1) * 6]) {
+      at(sx, sy, y).applyMatrix4(this.lightInv);
+      box.x0 = Math.min(box.x0, p.x - 1); box.x1 = Math.max(box.x1, p.x + 1);
+      box.y0 = Math.min(box.y0, p.y - 1); box.y1 = Math.max(box.y1, p.y + 1);
+    }
+    return box;
+  }
+  private lightDir = new THREE.Vector3(-0.5, 0.9, 0.7).normalize();
+  private lightBasis = new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(0.5, -0.9, -0.7).normalize(), new THREE.Vector3(0, 1, 0));
+  private lightInv = this.lightBasis.clone().invert();
 
   private clampTarget(t: THREE.Vector3): void {
     t.x = clamp(t.x, -64, 88);
@@ -905,7 +939,7 @@ export class WorldView {
     this.renderer.setSize(w, h, false);
     this.applyCamera();
     // a new window size can make frames slower: measure again (auto detail, still full)
-    if (this.detail === "auto" && !this.lite && this.autoLite.done && (w !== this.lastSize[0] || h !== this.lastSize[1])) this.autoLite = { t0: -1, samples: [], done: false, switched: false, median: this.autoLite.median };
+    if (this.detail === "auto" && !this.lite && this.autoLite.done && (w !== this.lastSize[0] || h !== this.lastSize[1])) this.autoLite = { ms: 0, samples: [], done: false, switched: false, median: this.autoLite.median };
     this.lastSize = [w, h];
   }
   private lastSize: [number, number] = [0, 0];
@@ -1357,8 +1391,8 @@ export class WorldView {
    * Not part of the contract: what the camera (and the sun's shadow camera) would draw, by kind — meshes and
    * triangles per `userData.kind` (or material/geometry type) for the perf budget.
    */
-  debugBreakdown(): Record<string, { calls: number; tris: number; shadowCalls: number }> {
-    const out: Record<string, { calls: number; tris: number; shadowCalls: number }> = {};
+  debugBreakdown(): Record<string, { calls: number; tris: number; shadowCalls: number; shadowTris: number }> {
+    const out: Record<string, { calls: number; tris: number; shadowCalls: number; shadowTris: number }> = {};
     const fr = new THREE.Frustum(), sfr = new THREE.Frustum();
     this.camera.updateMatrixWorld();
     fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
@@ -1386,9 +1420,9 @@ export class WorldView {
       let k = (m.userData.kind as string | undefined) ?? "";
       for (let p: THREE.Object3D | null = m.parent; !k && p; p = p.parent) k = (p.userData.kind as string | undefined) ?? "";
       if (!k) k = m.name || `${mat.type}`;
-      const r = (out[k] ??= { calls: 0, tris: 0, shadowCalls: 0 });
-      if (inMain) { r.calls++; r.tris += tri * inst; }
-      if (inShadow) r.shadowCalls++;
+      const r = (out[k] ??= { calls: 0, tris: 0, shadowCalls: 0, shadowTris: 0 });
+      if (inMain) { r.calls++; r.tris += (tri - ((g.userData.seen as number | undefined) ?? 0) / 3) * inst; }
+      if (inShadow) { r.shadowCalls++; r.shadowTris += ((g.userData.casters as number | undefined) ?? tri * 3) / 3 * inst; }
     });
     return out;
   }
@@ -1408,6 +1442,10 @@ export class WorldView {
     bushLevel: number;
     /** Native birds drawn (Phase 9). */
     birds: string[];
+    /** Look 2's light, or null for the current look. */
+    look: LookLight | null;
+    /** The clock that moves look 2's leaves, grass and creek (stands still when motion is reduced). */
+    wind: number;
     /** Sheep showing a rare wool: how each is drawn (material kind, metalness, glow, iridescence, lift off the grass, fleece colour). */
     fantasy: { id: string; wool: string; material: string; metalness: number; emissive: number; iridescence: number; lift: number; hex: string }[];
   } {
@@ -1416,7 +1454,7 @@ export class WorldView {
     const sheepAt: Record<string, { x: number; z: number; zone: Zone }> = {};
     for (const [id, e] of this.ents) sheepAt[id] = { x: +e.x.toFixed(2), z: +e.z.toFixed(2), zone: e.zone };
     return {
-      calls: this.lastInfo.calls, triangles: this.lastInfo.triangles, frames: this.drawn, sheep: this.ents.size, geometries: i.memory.geometries,
+      look: this.look, wind: WIND_U.uTime.value, calls: this.lastInfo.calls, triangles: this.lastInfo.triangles, frames: this.drawn, sheep: this.ents.size, geometries: i.memory.geometries,
       dog: DOG_KINDS.some((k) => this.dogs[k].visible), dogs: DOG_KINDS.filter((k) => this.dogs[k].visible), cat: this.cat.visible,
       hearts: this.hearts.active, attended: this.attended, bubble: this.bubble.id ? this.bubble.el.textContent : null,
       portrait: this.live?.stats() ?? { mounted: false, id: null, calls: 0, frames: 0, brush: 0, hold: 0, ring: false, holding: false, fluff: 0, hearts: 0, brushDone: false },
@@ -1445,11 +1483,12 @@ export class WorldView {
   private applySeason(season: number): void {
     const s = clamp(Math.round(season), 0, 3);
     this.season = s;
-    const L = SEASONS[s]!;
+    const L = this.seasons[s]!;
     const M = this.farm.mats;
     M.terrain.color.set(L.groundTint);
     M.grass.color.set(L.groundTint);
     M.foliage.color.set(L.foliageTint);
+    M.leaves?.color.set(L.foliageTint);
     M.props.color.set("#ffffff");
     SEASON_U.uSnow.value = L.snow;
     const lay = this.farm.layers;
@@ -1468,7 +1507,7 @@ export class WorldView {
 
   private updateLighting(): void {
     this.dirty = true;
-    const L = SEASONS[this.season] ?? SEASONS[0]!;
+    const L = this.seasons[this.season] ?? this.seasons[0]!;
     const n = this.night;
     const lerpC = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), n);
     this.sun.color.copy(lerpC(L.sun, NIGHT.sun));
@@ -2006,7 +2045,7 @@ export class WorldView {
     const now = performance.now();
     const dt = this.lastT < 0 ? 0 : Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
-    if (this.detail === "auto" && !this.lite && !this.autoLite.done) this.measure(now, this.lastRaw < 0 ? -1 : now - this.lastRaw);
+    if (this.detail === "auto" && !this.lite && !this.autoLite.done) this.measure(this.lastRaw < 0 ? 0 : now - this.lastRaw);
 
     if (this.nightAnim) {
       const a = this.nightAnim;
@@ -2053,6 +2092,7 @@ export class WorldView {
 
     if (!this.reduced) {
       this.time += dt;
+      WIND_U.uTime.value = this.time;
       const live = [...this.ents.values()];
       this.flockCtx.time = this.time;
       this.flockCtx.ents = live;
@@ -2161,19 +2201,19 @@ export class WorldView {
     const F = this.farmer, c = this.camera.position;
     return `${c.x.toFixed(4)} ${c.z.toFixed(4)} ${this.halfW.toFixed(4)} ${F.x.toFixed(4)} ${F.z.toFixed(4)} ${F.heading.toFixed(4)} ${+this.walker.root.visible} ${this.night} ${this.ents.size} ${s.toFixed(3)}`;
   }
-  /** Auto detail: collect frame times after the warm-up; after AUTO_MEASURE_MS (longer while under five frames) decide once. */
-  private measure(now: number, frameMs: number): void {
+  /** Auto detail: collect frame times after the warm-up; decide once, after AUTO_MEASURE_MS. */
+  private measure(frameMs: number): void {
     const a = this.autoLite;
-    if (a.t0 < 0) a.t0 = now;
-    const el = now - a.t0;
-    if (el > AUTO_WARMUP_MS && frameMs > 0 && frameMs < 1000 && !document.hidden) a.samples.push(frameMs);
-    // A machine slow enough to fit fewer than five frames in the window is the one that most needs lite: keep measuring (up to
-    // four windows) until there are five, rather than deciding on too few and never switching.
-    if (el < AUTO_MEASURE_MS || (a.samples.length < 5 && el < AUTO_MEASURE_MS * 4)) return;
+    if (frameMs <= 0 || document.hidden) return;
+    // A frame uses up at most a second of the window. One long pause (a tab opened in the background) can't spend it all, and
+    // a machine slower than a frame a second, the one that most needs lite, still gets its five frames.
+    a.ms += Math.min(frameMs, 1000);
+    if (a.ms > AUTO_WARMUP_MS) a.samples.push(frameMs);
+    if (a.ms < AUTO_MEASURE_MS || a.samples.length < 5) return;
     a.done = true;
     const sorted = [...a.samples].sort((x, y) => x - y);
-    a.median = sorted.length ? +sorted[Math.floor(sorted.length / 2)]!.toFixed(1) : 0;
-    if (sorted.length >= 5 && a.median > AUTO_SLOW_MS) {
+    a.median = +sorted[Math.floor(sorted.length / 2)]!.toFixed(1);
+    if (a.median > AUTO_SLOW_MS) {
       a.switched = true;
       this.applyLite(true);
       this.handlers.onAutoLite?.({ median: a.median, samples: sorted.length });

@@ -36,7 +36,8 @@ any `g.page.screenshot(...)` you take yourself.
 Software GL (SwiftShader) splits each draw over one thread per CPU and waits for all of them, so a
 busy box stalls it badly (a frame took 4-5x longer with 6 threads than with 4 here). The harness
 therefore starts Chrome through `taskset` on at most 4 CPUs (two fewer than the box has);
-`PROBE_CPUS=all` or `PROBE_CPUS=<n>` overrides.
+`PROBE_CPUS=all` or `PROBE_CPUS=<n>` overrides. `PROBE_SLOW=<n>` waits n times longer before a
+step gives up, for a box that other work keeps busy; it never relaxes a rule.
 
 ## Steps
 
