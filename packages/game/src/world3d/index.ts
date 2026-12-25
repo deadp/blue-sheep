@@ -13,7 +13,7 @@ import { Dog, type DogKind } from "./dog.js";
 import { Cat } from "./cat.js";
 import { BLEATS, LivePortrait, type PortraitStats } from "./portrait.js";
 import { NIGHT, PORTRAIT_BG, SEASONS, woolHex, type SeasonLook } from "./palette.js";
-import { WIND_U, LOOK_SUN, lookSeasons } from "./look.js";
+import { DRAWN_BACK, WIND_U, LOOK_NIGHT, LOOK_SUN, lookSeasons, type LeafRuns } from "./look.js";
 import { hashString, mulberry32 } from "./rng.js";
 import { Grid } from "./grid.js";
 import { buildWalker, type Walker } from "./farmer.js";
@@ -127,6 +127,7 @@ export class WorldView {
   private snap: WorldSnapshot | null = null;
   private season = -1;
   private night = 0;
+  private nightLook = NIGHT;
   private nightAnim: { from: number; to: number; t0: number; resolve: () => void } | null = null;
   /** Camera target on the ground (world), and half the view's width in world units. */
   private target = new THREE.Vector3(-17, 0, 1);
@@ -215,6 +216,7 @@ export class WorldView {
     if (opts.look) {
       this.look = opts.look;
       this.seasons = lookSeasons(opts.look);
+      this.nightLook = LOOK_NIGHT;
       this.lightDir = new THREE.Vector3(...LOOK_SUN[opts.look]).normalize();
       this.lightBasis = new THREE.Matrix4().lookAt(new THREE.Vector3(), this.lightDir.clone().negate(), new THREE.Vector3(0, 1, 0));
       this.lightInv = this.lightBasis.clone().invert();
@@ -871,6 +873,7 @@ export class WorldView {
   private applyCamera(): void {
     const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
     const half = this.halfW, aspect = w / h;
+    DRAWN_BACK.on = half >= DRAWN_BACK.from;
     const c = this.camera;
     c.left = -half; c.right = half; c.top = half / aspect; c.bottom = -half / aspect;
     c.zoom = 1;
@@ -1421,8 +1424,8 @@ export class WorldView {
       for (let p: THREE.Object3D | null = m.parent; !k && p; p = p.parent) k = (p.userData.kind as string | undefined) ?? "";
       if (!k) k = m.name || `${mat.type}`;
       const r = (out[k] ??= { calls: 0, tris: 0, shadowCalls: 0, shadowTris: 0 });
-      if (inMain) { r.calls++; r.tris += (tri - ((g.userData.seen as number | undefined) ?? 0) / 3) * inst; }
-      if (inShadow) { r.shadowCalls++; r.shadowTris += ((g.userData.casters as number | undefined) ?? tri * 3) / 3 * inst; }
+      if (inMain) { r.calls++; const s = g.userData as Partial<LeafRuns>; r.tris += ((DRAWN_BACK.on ? s.far : undefined) ?? tri * 3) / 3 * inst - (s.seen ?? 0) / 3 * inst; }
+      if (inShadow) { r.shadowCalls++; r.shadowTris += ((g.userData as Partial<LeafRuns>)[DRAWN_BACK.on ? "farCasters" : "casters"] ?? tri * 3) / 3 * inst; }
     });
     return out;
   }
@@ -1508,16 +1511,16 @@ export class WorldView {
   private updateLighting(): void {
     this.dirty = true;
     const L = this.seasons[this.season] ?? this.seasons[0]!;
-    const n = this.night;
+    const n = this.night, N = this.nightLook;
     const lerpC = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), n);
-    this.sun.color.copy(lerpC(L.sun, NIGHT.sun));
-    this.sun.intensity = L.sunI + (NIGHT.sunI - L.sunI) * n;
-    this.hemi.color.copy(lerpC(L.hemiSky, NIGHT.hemiSky));
-    this.hemi.groundColor.copy(lerpC(L.hemiGround, NIGHT.hemiGround));
-    this.hemi.intensity = L.hemiI + (NIGHT.hemiI - L.hemiI) * n;
+    this.sun.color.copy(lerpC(L.sun, N.sun));
+    this.sun.intensity = L.sunI + (N.sunI - L.sunI) * n;
+    this.hemi.color.copy(lerpC(L.hemiSky, N.hemiSky));
+    this.hemi.groundColor.copy(lerpC(L.hemiGround, N.hemiGround));
+    this.hemi.intensity = L.hemiI + (N.hemiI - L.hemiI) * n;
     this.farm.windowMat.emissiveIntensity = n * 1.6;
     this.ambient.setNight(n);
-    this.drawSky(lerpC(L.skyTop, NIGHT.skyTop), lerpC(L.skyBottom, NIGHT.skyBottom), n);
+    this.drawSky(lerpC(L.skyTop, N.skyTop), lerpC(L.skyBottom, N.skyBottom), n);
   }
 
   private drawSky(top: THREE.Color, bottom: THREE.Color, n: number): void {

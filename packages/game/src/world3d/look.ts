@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { GeoBatch } from "./builder.js";
 import type { Rng } from "./rng.js";
 import type { LookLight } from "./types.js";
-import { SEASONS, type SeasonLook } from "./palette.js";
+import { NIGHT, SEASONS, type SeasonLook } from "./palette.js";
 
 type Light = Pick<SeasonLook, "sun" | "sunI" | "hemiSky" | "hemiGround" | "hemiI">;
 
@@ -35,6 +35,9 @@ export const lookSeasons = (light: LookLight): readonly SeasonLook[] => SEASONS.
   // spring's petals fall from the kōwhai
   ...(i === 0 ? { particles: ["#f7ca3e", "#ffdc62", "#fff3c4"] } : {}),
 }));
+
+/** Look 2's night: a bright moon, so the darkest fleece still shows against the grass. */
+export const LOOK_NIGHT: typeof NIGHT = { ...NIGHT, sun: "#b4c4f0", sunI: 1.15, hemiSky: "#93a6dc", hemiGround: "#5c6a94", hemiI: 1.15 };
 
 /** An extra shader patch for a seasonal material (farm.ts `seasonal`), with its own program cache key. */
 export interface Patch {
@@ -117,7 +120,15 @@ export const LEAVES: Patch = {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\nattribute float sway;${WIND}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  // (scrub: the lean is in world axes, and the clumps are turned)
+  mat3 im = mat3(instanceMatrix);
+  transformed += sway * (breeze(instanceMatrix[3].xz) * im) / max(dot(im[0], im[0]), 1e-6);
+}
+#else
 transformed += sway * breeze(position.xz);
+#endif
 transformed.y += min(sway, 0.08) * 0.35 * sin(uTime * 3.7 + dot(position, vec3(5.0, 3.0, 4.0)));`);
   },
 };
@@ -172,6 +183,19 @@ float ripple(vec2 p) { return gNoise(vec2(p.x * 0.9 - uTime * 0.55, p.y * 2.6)) 
 // ---------------------------------------------------------------- leaves
 
 /** Triangles with their own normals (GeoBatch recomputes them), split into square tiles for culling. */
+/** Set while the camera is drawn back (Pan): crowns then drop the leaves nobody can pick out, and cast plainer shadows. */
+export const DRAWN_BACK = { on: false, from: 21 };
+/** How much of itself a part of a plant draws: everywhere; a crown leaf that casts (up close only); seen but casting nothing; the same, up close only. */
+type Part = "solid" | "caster" | "seen" | "fine";
+/** The runs of a LeafBatch geometry, in vertices: only casts, always drawn and casting, casts up close only, casts nothing, seen up close only (and casts nothing). */
+export interface LeafRuns { seen: number; far: number; farCasters: number; casters: number }
+/** Have the shadow pass and the view each draw their own run of a LeafBatch geometry. */
+export function drawRuns(m: THREE.Mesh, g: THREE.BufferGeometry): void {
+  const r = g.userData as LeafRuns;
+  m.onBeforeShadow = () => g.setDrawRange(0, DRAWN_BACK.on ? r.farCasters : r.casters);
+  m.onBeforeRender = () => g.setDrawRange(r.seen, DRAWN_BACK.on ? r.far - r.seen : Infinity);
+}
+
 export class LeafBatch {
   private pos: number[] = [];
   private nor: number[] = [];
@@ -179,6 +203,9 @@ export class LeafBatch {
   private sway: number[] = [];
   /** Triangles (by index) that cast no shadow. */
   private light = new Set<number>();
+  /** Crown leaves that cast up close, and those seen only up close. */
+  private caster = new Set<number>();
+  private fine = new Set<number>();
   /** Triangles that only cast: a coarse stand-in for a crown's core. */
   private hull = new Set<number>();
   private foot = 0;
@@ -188,9 +215,9 @@ export class LeafBatch {
   root(y: number, flex: number): void { this.foot = y; this.flex = flex; }
   private lean(y: number): number { return Math.max(0, y - this.foot) * this.flex; }
 
-  /** A pointed leaf: base `p`, along `dir` for `len`, `wide` across `side`. `cast` false: too small a part of the crown to be worth a shadow. */
-  leaf(p: THREE.Vector3, dir: THREE.Vector3, side: THREE.Vector3, len: number, wide: number, n: THREE.Vector3, base: THREE.Color, tip: THREE.Color, cast = true): void {
-    if (!cast) { const t = this.pos.length / 9; this.light.add(t).add(t + 1); }
+  /** A pointed leaf: base `p`, along `dir` for `len`, `wide` across `side`. `part`: how much of it is drawn (most crown leaves are too small to be worth a shadow). */
+  leaf(p: THREE.Vector3, dir: THREE.Vector3, side: THREE.Vector3, len: number, wide: number, n: THREE.Vector3, base: THREE.Color, tip: THREE.Color, part: Part = "solid"): void {
+    if (part !== "solid") { const t = this.pos.length / 9; (part === "caster" ? this.caster : part === "fine" ? this.fine : this.light).add(t).add(t + 1); }
     const at = (l: number, w: number, c: THREE.Color): void => {
       this.pos.push(p.x + dir.x * l + side.x * w, p.y + dir.y * l + side.y * w, p.z + dir.z * l + side.z * w);
       this.nor.push(n.x, n.y, n.z);
@@ -212,13 +239,15 @@ export class LeafBatch {
   }
 
   /** A ribbon through `pts`, `widths` across `side`, narrowing to a point where the last width is 0. */
-  strip(pts: THREE.Vector3[], side: THREE.Vector3, widths: number[], n: THREE.Vector3, cols: THREE.Color[]): void {
+  strip(pts: THREE.Vector3[], side: THREE.Vector3, widths: number[], n: THREE.Vector3, cols: THREE.Color[], part: "solid" | "caster" = "solid"): void {
+    const from = this.pos.length / 9;
     const e = (i: number, k: number): THREE.Vector3 => pts[i]!.clone().addScaledVector(side, (widths[i]! / 2) * k);
     for (let i = 0; i < pts.length - 1; i++) {
       const c0 = cols[i]!, c1 = cols[i + 1]!, r1 = e(i + 1, 1);
       this.vert(e(i, -1), n, c0); this.vert(e(i, 1), n, c0); this.vert(r1, n, c1);
       if (widths[i + 1]) { this.vert(e(i, -1), n, c0); this.vert(r1, n, c1); this.vert(e(i + 1, -1), n, c1); }
     }
+    if (part === "caster") for (let t = from; t < this.pos.length / 9; t++) this.caster.add(t);
   }
 
   /** Take in a shaded geometry (rocks and walls ride with the leaves, to save draw calls). Disposes it. */
@@ -263,10 +292,7 @@ export class LeafBatch {
     q.dispose();
   }
 
-  /**
-   * One geometry a tile, in three runs: what only casts a shadow, what is seen and casts, what is only seen.
-   * `userData.seen` is the first vertex seen, `userData.casters` how many vertices cast.
-   */
+  /** One geometry a tile, its triangles in runs (`userData`: LeafRuns) so each pass draws only what it needs (`drawRuns`). */
   build(tile: number): THREE.BufferGeometry[] {
     const buckets = new Map<string, number[]>();
     for (let o = 0; o < this.pos.length; o += 9) {
@@ -275,8 +301,9 @@ export class LeafBatch {
       if (list) list.push(o); else buckets.set(k, [o]);
     }
     return [...buckets.values()].map((all) => {
-      const hull = all.filter((o) => this.hull.has(o / 9)), light = all.filter((o) => this.light.has(o / 9));
-      const both = all.filter((o) => !this.hull.has(o / 9) && !this.light.has(o / 9)), list = [...hull, ...both, ...light];
+      const runs: number[][] = [[], [], [], [], []];
+      for (const o of all) { const t = o / 9; runs[this.hull.has(t) ? 0 : this.caster.has(t) ? 2 : this.light.has(t) ? 3 : this.fine.has(t) ? 4 : 1]!.push(o); }
+      const list = runs.flat(), [hull, solid, caster, seen] = runs.map((r) => r.length * 3) as [number, number, number, number];
       const g = new THREE.BufferGeometry();
       for (const [name, src] of [["position", this.pos], ["normal", this.nor], ["color", this.col]] as const) {
         const out = new Float32Array(list.length * 9);
@@ -286,9 +313,8 @@ export class LeafBatch {
       const lean = new Float32Array(list.length * 3);
       list.forEach((o, i) => { for (let k = 0; k < 3; k++) lean[i * 3 + k] = this.sway[o / 3 + k]!; });
       g.setAttribute("sway", new THREE.BufferAttribute(lean, 1));
-      g.userData.seen = hull.length * 3;
-      g.userData.casters = (hull.length + both.length) * 3;
-      g.setDrawRange(g.userData.seen as number, Infinity);
+      Object.assign(g.userData, { seen: hull, farCasters: hull + solid, casters: hull + solid + caster, far: hull + solid + caster + seen } satisfies LeafRuns);
+      g.setDrawRange(hull, Infinity);
       g.computeBoundingSphere();
       return g;
     });
@@ -362,7 +388,7 @@ function crown(leaves: LeafBatch, rng: Rng, boughs: Bough[], heart: THREE.Vector
       const up = THREE.MathUtils.clamp(0.5 + h * 0.4 + (p.y - b.c.y) / (b.r * 4) + (rng() - 0.5) * 0.35, 0, 1);
       base.copy(g.dark).lerp(g.mid, up);
       tip.copy(g.mid).lerp(g.light, up);
-      leaves.leaf(p, dir, side, o.len * (0.8 + rng() * 0.4), o.wide * (0.85 + rng() * 0.3), n, base, tip, o.detail !== 1 && i % 3 === 0);
+      leaves.leaf(p, dir, side, o.len * (0.8 + rng() * 0.4), o.wide * (0.85 + rng() * 0.3), n, base, tip, i % 3 === 1 ? "fine" : i % 3 === 0 && o.detail !== 1 ? "caster" : "seen");
       o.each?.(p, d, n, h);
     }
   }
@@ -449,7 +475,7 @@ export function leafyPohutukawa(leaves: LeafBatch, bloom: LeafBatch, st: GeoBatc
 }
 
 /** An arching blade from `p` towards heading `a`, starting at `pitch` and falling by `droop` along its length. */
-function blade(leaves: LeafBatch, p: THREE.Vector3, a: number, pitch: number, droop: number, len: number, wide: number, segs: number, g: Greens, light: number): void {
+function blade(leaves: LeafBatch, p: THREE.Vector3, a: number, pitch: number, droop: number, len: number, wide: number, segs: number, g: Greens, light: number, part: "solid" | "caster" = "solid"): void {
   const pts = [p.clone()], widths = [wide * 0.55], cols = [g.dark], n = new THREE.Vector3(Math.cos(a) * 0.55, 1, Math.sin(a) * 0.55).normalize();
   const tip = g.mid.clone().lerp(g.light, light);
   for (let i = 1; i <= segs; i++) {
@@ -461,7 +487,7 @@ function blade(leaves: LeafBatch, p: THREE.Vector3, a: number, pitch: number, dr
   }
   // flat side to the camera, so no blade vanishes edge-on
   const side = pts[segs]!.clone().sub(pts[0]!).cross(VIEW).normalize();
-  leaves.strip(pts, side, widths, n, cols);
+  leaves.strip(pts, side, widths, n, cols, part);
 }
 
 /** A cabbage tree (tī kōuka): a bare forking trunk, each fork ending in a round head of sword leaves with a drooping skirt. */
@@ -476,7 +502,7 @@ export function leafyCabbage(leaves: LeafBatch, st: GeoBatch, rng: Rng, x: numbe
     const N = far ? 20 : 44;
     for (let k = 0; k < N; k++) {
       const h = 1 - 1.55 * ((k + 0.5) / N), az = k * 2.39996 + rng() * 0.4;
-      blade(leaves, head, az, Math.asin(Math.max(-1, h)), 0.45 + rng() * 0.6, (0.72 + rng() * 0.2) * s, (far ? 0.12 : 0.075) * s, far ? 2 : 3, CABBAGE, 0.25 + 0.75 * Math.max(0, h) + (rng() - 0.5) * 0.3);
+      blade(leaves, head, az, Math.asin(Math.max(-1, h)), 0.45 + rng() * 0.6, (0.72 + rng() * 0.2) * s, (far ? 0.12 : 0.075) * s, far ? 2 : 3, CABBAGE, 0.25 + 0.75 * Math.max(0, h) + (rng() - 0.5) * 0.3, !far && k % 2 ? "caster" : "solid");
     }
   }
 }
@@ -507,7 +533,7 @@ export function leafyToetoe(leaves: LeafBatch, rng: Rng, x: number, y: number, z
   for (let k = 0; k < N; k++) {
     const t = k / N, a = k * 2.39996 + rng() * 0.5;
     p.set(x + Math.cos(a) * 0.12 * s, y - 0.03, z + Math.sin(a) * 0.12 * s);
-    blade(leaves, p, a, 1.4 - t * 0.5, 1.5 + t * 0.9 + rng() * 0.5, (1.35 + rng() * 0.35) * s, 0.055 * s, 4, TOETOE, rng());
+    blade(leaves, p, a, 1.4 - t * 0.5, 1.5 + t * 0.9 + rng() * 0.5, (1.35 + rng() * 0.35) * s, 0.055 * s, 4, TOETOE, rng(), k % 2 ? "caster" : "solid");
   }
   const stalk = greens("#a9a56c", "#c9bd84", "#ddd0a0", "#a9a56c"), n = new THREE.Vector3(0.1, 1, 0.3).normalize(), dir = new THREE.Vector3(), side = new THREE.Vector3(), base = new THREE.Color(), tip = new THREE.Color();
   for (let k = 0; k < 6; k++) {
@@ -521,7 +547,7 @@ export function leafyToetoe(leaves: LeafBatch, rng: Rng, x: number, y: number, z
       dir.set((rng() - 0.5) * 1.5 + 0.25 + t * 0.4, 0.75 - t * 0.5, (rng() - 0.5) * 1.5).normalize();
       side.crossVectors(dir, VIEW).normalize();
       base.copy(CREAM[0]!).lerp(CREAM[1]!, t); tip.copy(CREAM[1]!).lerp(CREAM[2]!, rng());
-      leaves.leaf(p, dir, side, w * 1.7, w * 0.62, n, base, tip);
+      leaves.leaf(p, dir, side, w * 1.7, w * 0.62, n, base, tip, i % 2 ? "caster" : "solid");
     }
   }
 }
@@ -580,6 +606,76 @@ export function leafyShelter(leaves: LeafBatch, rng: Rng, x: number, y: number, 
     boughs.push({ c: new THREE.Vector3(x + Math.cos(a) * out, y + 1.5 + t * 4.2, z + Math.sin(a) * out), r: (1.45 - t * 0.75) * (0.9 + rng() * 0.2) });
   }
   crown(leaves, rng, boughs, new THREE.Vector3(x, y + 2, z), { greens: BUSH[0]!, squash: 0.95, per: lite ? 40 : 130, len: lite ? 0.7 : 0.42, wide: lite ? 0.42 : 0.25, lift: 0.7, fill: 0.82 });
+}
+
+const GORSE = greens("#51683c", "#6d8748", "#9aac60", "#4f663b"), BRACKEN = greens("#7d5f3c", "#ab8450", "#d3b176", "#76603f"), NEW_FERN = greens("#6f7440", "#98994f", "#c4ba6c", "#76603f");
+const GORSE_FLOWER = ["#e0ac2c", "#f3c93f", "#ffe071"].map((c) => new THREE.Color(c));
+/**
+ * The two kinds of scrub on unopened land, about the origin: prickly gorse thick with flowers, and bracken. Gorse has
+ * no leaves behind, so its instances may turn only a little (`SCRUB_TURN`).
+ */
+export const SCRUB_TURN = 0.5;
+export function leafyScrub(rng: Rng, gorse: boolean, lite: boolean): THREE.BufferGeometry {
+  const b = new LeafBatch();
+  b.root(0, 0.03);
+  if (gorse) {
+    const boughs = [[-0.5, 0.42, 0.22, 0.5], [0.12, 0.62, -0.2, 0.62], [0.62, 0.38, 0.2, 0.46], [0.05, 0.3, 0.55, 0.4]].map(([x, y, z, r]) => ({ c: new THREE.Vector3(x, y, z), r: r! }));
+    const side = new THREE.Vector3(), up = new THREE.Vector3();
+    crown(b, rng, boughs, new THREE.Vector3(0, 0, 0), {
+      greens: GORSE, squash: 0.95, per: lite ? 34 : 78, len: lite ? 0.36 : 0.27, wide: lite ? 0.17 : 0.1, lift: 1.5, fill: 0.84, detail: 1,
+      each(p, d, n, h) {
+        // flowers crowd the tips on the sunny upper side
+        if (h < 0.05 || rng() > (lite ? 0.35 : 0.55)) return;
+        side.crossVectors(d, VIEW).normalize(); up.crossVectors(side, VIEW).normalize();
+        const r = (lite ? 0.15 : 0.1) * (0.8 + rng() * 0.5), c = GORSE_FLOWER[Math.floor(rng() * 2)]!;
+        b.leaf(p.clone().addScaledVector(d, 0.07).addScaledVector(up, -r / 2), up, side, r, r * 0.9, n, c, GORSE_FLOWER[2]!, "seen");
+      },
+    });
+  } else {
+    const N = lite ? 10 : 20, S = lite ? 4 : 6;
+    const p = new THREE.Vector3(), step = new THREE.Vector3(), out = new THREE.Vector3(), dir = new THREE.Vector3(), n = new THREE.Vector3(), base = new THREE.Color(), tip = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      const a = i * 2.39996 + rng() * 0.4, t0 = i / N, g = rng() < 0.22 ? NEW_FERN : BRACKEN, rise = 1.35 - t0 * 0.95, len = 1.05 + rng() * 0.35, tone = 0.3 + rng() * 0.6;
+      p.set(Math.cos(a) * 0.35 * t0, 0.05, Math.sin(a) * 0.35 * t0);
+      out.set(-Math.sin(a), 0, Math.cos(a));
+      n.set(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize();
+      for (let k = 0; k < S; k++) {
+        const t = (k + 0.5) / S, e = rise - 1.7 * t * t;
+        step.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+        p.addScaledVector(step, len / S);
+        const w = 0.42 * Math.min(1, 0.35 + t * 2) * (1.1 - t);
+        base.copy(g.dark).lerp(g.mid, 0.2 + t * 0.7);
+        tip.copy(g.mid).lerp(g.light, tone * (0.4 + t * 0.7));
+        for (const sd of [-1, 1]) {
+          dir.copy(out).multiplyScalar(sd).addScaledVector(step, 0.5); dir.y -= 0.2; dir.normalize();
+          b.leaf(p, dir, step, w, (len / S) * 1.05, n, base, tip, k % 2 ? "seen" : "solid");
+        }
+      }
+    }
+  }
+  return b.build(Infinity)[0]!;
+}
+
+const TUSSOCK = greens("#a08449", "#cba862", "#ecd79c", "#a08449"), RUSH = greens("#66733f", "#8b9654", "#bdb878", "#66733f");
+/** A snow-tussock: a fountain of fine straw blades. */
+export function leafyTussock(leaves: LeafBatch, rng: Rng, x: number, y: number, z: number, s: number, lite: boolean): void {
+  leaves.root(y, 0.08);
+  const N = lite ? 16 : 24, p = new THREE.Vector3();
+  for (let k = 0; k < N; k++) {
+    const t = k / N, a = k * 2.39996 + rng() * 0.5;
+    p.set(x + Math.cos(a) * 0.1 * s, y - 0.03, z + Math.sin(a) * 0.1 * s);
+    blade(leaves, p, a, 1.45 - t * 0.55, 0.7 + t * 1.1 + rng() * 0.4, (1.05 - t * 0.2 + rng() * 0.2) * s, (lite ? 0.085 : 0.07) * s, 2, TUSSOCK, 0.3 + rng() * 0.7);
+  }
+}
+/** A stand of rushes in wet ground: stiff and upright. */
+export function leafyRushes(leaves: LeafBatch, rng: Rng, x: number, y: number, z: number, lite: boolean): void {
+  leaves.root(y, 0.05);
+  const N = lite ? 12 : 22, p = new THREE.Vector3();
+  for (let k = 0; k < N; k++) {
+    const a = k * 2.39996 + rng() * 0.5, o = 0.28 * Math.sqrt(k / N);
+    p.set(x + Math.cos(a) * o, y - 0.03, z + Math.sin(a) * o);
+    blade(leaves, p, a, 1.5 - (k / N) * 0.3, 0.15 + rng() * 0.3, 0.95 + rng() * 0.45, lite ? 0.09 : 0.065, 2, RUSH, rng());
+  }
 }
 
 const BLOOMS = ["#e8697a", "#f6cf5a", "#b98fd6", "#fbf1e4", "#e98f5f"].map((c) => new THREE.Color(c));
@@ -647,7 +743,7 @@ export function leafyHedge(leaves: LeafBatch, rng: Rng, pts: readonly (readonly 
       side.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).multiplyScalar(0.7).add(d).cross(dir).normalize();
       const up = THREE.MathUtils.clamp((p.y - at.y) / h * 0.75 + (rng() - 0.35) * 0.45, 0, 1), k1 = lite ? 1.6 : 1;
       base.copy(HEDGE.dark).lerp(HEDGE.mid, up); tip.copy(HEDGE.mid).lerp(HEDGE.light, up);
-      leaves.leaf(p, dir, side, (0.19 + rng() * 0.08) * k1, (0.11 + rng() * 0.03) * k1, d, base, tip, k % 3 === 0);
+      leaves.leaf(p, dir, side, (0.19 + rng() * 0.08) * k1, (0.11 + rng() * 0.03) * k1, d, base, tip, k % 3 === 0 ? "caster" : "seen");
     }
   }
 }

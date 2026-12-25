@@ -814,6 +814,11 @@ headless Chrome (`/usr/bin/google-chrome`, `--use-gl=swiftshader`), and:
    (`dressing-settings-detail.png`); a reload goes lite again without a second toast; `detail=full` never
    switches or toasts. **Every probe pins the detail**: `GamePage.boot` (and `shot.mjs`) add `detail=full` unless
    the query already has `detail=` or `lite=`, so software GL never flips a screenshot to lite mid-run.
+6a4. The new look (`look2.mjs`, opt-in `?look=2`): four seasons over the home flock by day and night (at most 150
+   draw calls), four seasons in Pan at half-width 30 (at most `PAN_TRIS` triangles), and the four pieces of land
+   opened in turn from the act 2 fixture: each is locked before its improvement is bought and open after, its reveal
+   plays once and in order, and draw calls don't pile up. No console errors. From half-width 21 out, look 2's crowns
+   drop their finest leaves and cast plainer shadows (`DRAWN_BACK` in `look.ts`). Output `out/look2/`, `perf.json`.
 6b. Voices (`voices.mjs`): renders lamb/ewe/ram × shy/calm/curious/bold offline in the real build,
    measures length, peak/RMS level and pitch (YIN), asserts measured pitch lamb > ewe > ram per temperament
    and near the designed pitch, lambs shorter than rams, shy ≥ 3 dB quieter than bold, and writes

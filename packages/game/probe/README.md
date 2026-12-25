@@ -8,7 +8,7 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → birds → world → hotspots → dressing → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → birds → world → hotspots → dressing → look2 → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
 | `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
@@ -111,6 +111,10 @@ step gives up, for a box that other work keeps busy; it never relaxes a rule.
   drops shadows, ambient life and triangles; auto detail with every frame slowed to ~55 ms goes lite and toasts
   once (not again after a reload); `detail=full` never switches. Before/after sheets:
   `node probe/dressing-sheet.mjs <beforeDir>`.
+- **look2.mjs**: the opt-in new look (`?look=2`), into `out/look2/` with `perf.json`. Four seasons over the flock by
+  day and night (≤ 150 draw calls), four seasons in Pan (≤ `PAN_TRIS` triangles), and the four pieces of land bought
+  in turn: locked before, open after, revealed once and in order, draw calls not piling up, no console errors. Shots:
+  `<season>[-night]`, `<season>-pan`, `land-<area>-{before,during,after}`.
 - **voices.mjs**: we can't listen headless, so it renders lamb/ewe/ram × shy/calm/curious/bold bleats
   offline (`__game.debug.renderVoice`), measures length, peak/RMS and pitch (YIN), asserts the ordering,
   and writes `out/voices/*.wav` (plus `series-*.wav`, the 1–3 bleat series as played) and `stats.txt`.

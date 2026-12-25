@@ -264,7 +264,7 @@ export function goalLine(f: CrossForecast, goal: Goal): string {
 export function hintFor(state: GameState, f: CrossForecast, goal: Goal): string {
   const nums = numbersOn(state);
   const p = goalChance(f, goal);
-  if (p !== null) return nums ? percentText(p) : oddsHint(p);
+  if (p !== null) { const word = oddsHint(p); return nums && word !== "no" ? percentText(p) : word; }
   switch (goal) {
     case "learn": return learnBand(f.learnBits).hint;
     case "fine": return nums ? `${f.fineness.mean.toFixed(1)} µm` : "";

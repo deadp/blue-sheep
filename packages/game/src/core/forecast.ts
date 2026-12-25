@@ -14,7 +14,7 @@ import { bandRank, dressWool, type Band } from "./colour.js";
 import { lambOutcomesBySample, posteriors } from "./knowledge.js";
 import { RARE } from "./rare.js";
 import { canBreed, isAdult, pedigreeOf } from "./state.js";
-import { ALMOST, CERTAIN, fractionWords, learnBand, LONG_SHOT, MENTION_MIN, oddsLabel, shareWord } from "./words.js";
+import { ALMOST, CERTAIN, fractionWords, isFaint, learnBand, LONG_SHOT, MENTION_MIN, oddsLabel, shareWord } from "./words.js";
 import type { CrossForecast, GameState, LambSwatch, RareChance, Sheep } from "./types.js";
 
 /**
@@ -57,9 +57,10 @@ function knownDepth(state: GameState, s: Sheep, flockMean: number): number {
 
 /**
  * One sentence on the chance a lamb is `be` ("true blue", "a vivid colour"). Never surer than the odds: "every" only
- * from `CERTAIN`, "almost every" from `ALMOST`, nothing at all under `MENTION_MIN`.
+ * from `CERTAIN`, "almost every" from `ALMOST`, "a faint chance" under `MENTION_MIN`. `oddsHint` is the same chance in a word.
  */
 export function lambChanceText(p: number, be: string, possible: string, none: string): string {
+  if (isFaint(p)) return `A faint chance — ${possible}, but very rare.`;
   if (p < MENTION_MIN) return none;
   if (p < LONG_SHOT) return `${oddsLabel(p)} — ${possible}, but rare.`;
   if (p >= CERTAIN) return `Every lamb should be ${be}.`;
@@ -68,7 +69,6 @@ export function lambChanceText(p: number, be: string, possible: string, none: st
 }
 
 export function blueText(p: number): string {
-  if (p > 0 && p < MENTION_MIN) return "A faint chance — a true blue lamb is possible, but very rare.";
   return lambChanceText(p, "true blue", "a true blue lamb is possible", "No true blue lambs from this pair, as far as you know.");
 }
 

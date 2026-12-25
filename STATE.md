@@ -23,6 +23,8 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
   card, birds in the world, calls. Phase 10 (Blender refresh) is dropped for now (docs/PLAN-v3.md).
 - Balance: measured on held-out seeds 31-60 only (the farmer is tuned on 1-30). Baseline 33 %; with the rainbow judged over the
   year (11-12-2026) the blind farmer wins the Golden Fleece 44 % (target 80 %). BACKLOG "Retune on held-out seeds".
+- Look 2 (branch look2, opt-in with `?look=2`): new light, plants, buildings, water and fleece, unopened land and night. The
+  `look2` probe covers four seasons by day and night, Pan and each land opening. Smoothness is not measured (no GPU on this box).
 - Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
 - Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
 
@@ -48,8 +50,11 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026: Phase 7 done (Golden Fleece 83 % of 30 blind seeds, median season 43 vs 36 accepted). Phase 8: pan camera for all saves; high country built empty; money sink waits for Phase 9's plantings.
 - 11-12-2026: the Golden Fleece's rainbow is judged over the year (a colour counts if a sheep of it was on the farm since spring).
 - 09-12-2026: Phase 8 merged (#36). Phase 9: the kea ships with the other five birds; the kiwi berry dye is out (colour stays genetic).
+- 25-12-2026: look 2 defaults to afternoon light and velvet fleece; it stays opt-in until the user has seen it on their own machine.
 
 ## Next action
-`Retune continues on held-out seeds (44 % now, target 80 %): the last chapter starts late (chapter 5 takes ~14 seasons against 9) and 13 of 27 held-out farms never finish the Golden Fleece; diagnose on seeds 1-30, measure on 31-60.`
+`User plays ?look=2 on their own graphics card and decides whether it becomes the default (branch look2, pushed 25-12-2026).`
 
-Last updated: 11-12-2026
+Then: `Retune continues on held-out seeds (44 % now, target 80 %): the last chapter starts late (chapter 5 takes ~14 seasons against 9) and 13 of 27 held-out farms never finish the Golden Fleece; diagnose on seeds 1-30, measure on 31-60.`
+
+Last updated: 25-12-2026
