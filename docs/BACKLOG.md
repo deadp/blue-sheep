@@ -60,7 +60,7 @@ Phase 8 follow-ups (08-12-2026):
 - Balance: a blind farmer that also buys the terraces and the high country wins the Golden Fleece less often (18 of 29 seeds
   against 25 of 29 without them; median season 47 against 43; end money doubles to ~24 500). The land is optional, so the sim
   farmer leaves it for now (scripts/policy.ts); find out why a bigger flock breeds worse before Phase 9's money sinks.
-- An opened high country reads as lowland pasture; tussock gold would suit it. The rushy corner stays "Coming later".
+- An opened high country reads as lowland pasture; tussock gold would suit it (done in look 2 only, 25-12-2026). The rushy corner stays "Coming later".
 - With eight signposts the pan row wraps onto two lines (6 + 2) at 1280 px; a shorter set or a scroll might read better.
 
 Step C in progress (08-12-2026, overnight; decisions the owner may want a say in are marked ?):

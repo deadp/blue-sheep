@@ -328,6 +328,8 @@ function groundColour(u: number, v: number, h: number, slope: number, jit: numbe
       const lush = hex(P.grass2).lerp(hex(P.grass), 0.15 + 0.2 * blot);
       lush.multiplyScalar(1 + 0.03 * Math.sin((u + v * 0.3) * 0.9));
       lush.lerp(hex("#b8d98f"), Math.max(0, fine) * 0.25);
+      // look 2: the tops stay tussock country when opened, straw gold with greener hollows
+      if (look2 && id === "high") lush.lerp(hex(P.tussock), 0.5 + 0.18 * blot + 0.1 * Math.max(0, fine));
       c.lerp(lush, w);
     } else {
       const rank = hex(P.rank).lerp(hex("#9aa27a"), 0.5 + 0.4 * blot);
@@ -1024,6 +1026,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
   for (const id of AREA_IDS.filter((a) => a !== "home") as AreaId[]) {
     const a = AREAS[id], L = lands[id];
     const [u0, u1, v0, v1] = a.rect;
+    const gold = look2 && id === "high"; // the opened tops keep their tussock
     const pick = (m: number): UV => [lerp(u0 + m, u1 - m, rng()), lerp(v0 + m, v1 - m, rng())];
     // scrub (gorse and bracken), two instanced meshes
     const lists: THREE.Matrix4[][] = [[], []];
@@ -1053,7 +1056,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
       L.tallM.push(new THREE.Matrix4().compose(p3.set(u, gy, -v), q, s3.set(s, s * (0.8 + rng() * 0.5), s)));
       L.shortM.push(new THREE.Matrix4().compose(p3.set(u, gy, -v), q, s3.set(s2, s2 * (0.8 + rng() * 0.5), s2)));
       tallC.push(c.set(a.tussock ? "#c9b57e" : "#a9a57a").lerp(new THREE.Color("#8f9a6a"), rng()).multiplyScalar(0.92 + rng() * 0.12).clone());
-      shortC.push(c.set(P.grass2).lerp(new THREE.Color("#7fb86a"), rng()).multiplyScalar(0.92 + rng() * 0.12).clone());
+      shortC.push(c.set(gold ? "#cdb877" : P.grass2).lerp(new THREE.Color(gold ? "#a3b066" : "#7fb86a"), rng()).multiplyScalar(0.92 + rng() * 0.12).clone());
     }
     L.tall = inst(tuftGeo, grassMat, L.tallM, false, tallC);
     L.short = inst(tuftGeo, grassMat, L.shortM, false, shortC);
@@ -1093,6 +1096,18 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     bale(ob, u1 - 5, v0 + 3);
     // (the worn gateway arrives with the land's terrain colours: groundColour's mud spots for open land)
     L.open = mk(ob, propMat, true, true);
+    // tussocks left standing along the fences, clear of the gate, trough and bales; the middle is the flock's
+    if (gold && L.open) {
+      const keep = new LeafBatch(), clear: UV[] = [[g.at, v0], [u0 + 2.5, v1 - 2.2], [u1 - 3, v1 - 2.5], [u1 - 5, v0 + 3]];
+      for (let i = 0; i < 44; i++) {
+        const along = lrng2(), inset = 0.6 + lrng2() * lrng2() * 2.6, side = i % 5;
+        const u = side < 4 ? lerp(u0 + 0.6, u1 - 0.6, along) : (i % 2 ? u0 + inset : u1 - inset);
+        const v = side < 2 ? v0 + inset : side < 4 ? v1 - inset : lerp(v0 + 0.6, v1 - 0.6, along);
+        if (clear.some(([cu, cv]) => Math.hypot(u - cu, v - cv) < 2.6)) continue;
+        leafyTussock(keep, lrng2, u, groundY(u, v), -v, 0.75 + lrng2() * 0.4, true);
+      }
+      leafMesh(keep, Infinity, true, L.open, "land");
+    }
   }
 
   // ---------------------------------------------------------------- trees, the native bush edge, tussock on the slopes

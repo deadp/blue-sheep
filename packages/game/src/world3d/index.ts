@@ -983,6 +983,13 @@ export class WorldView {
     return [...this.land.values()].filter((l) => l.state === "open").map((l) => l.id);
   }
 
+  /** Grow a piece of land's fittings out of its own ground (their coordinates are the farm's, and the tops lie well above 0). */
+  private raise(o: THREE.Mesh, k: number): void {
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    o.scale.set(1, k, 1);
+    o.position.y = o.geometry.boundingBox!.min.y * (1 - k);
+  }
+
   /** Show a piece of land fully open or fully locked, at once. */
   private setLandVisual(id: AreaId, open: boolean): void {
     const L = this.farm.lands[id];
@@ -997,7 +1004,7 @@ export class WorldView {
       list.forEach((m, i) => im.setMatrixAt(i, m));
       im.instanceMatrix.needsUpdate = true;
     }
-    if (L.open) { L.open.visible = open; L.open.scale.set(1, 1, 1); }
+    if (L.open) { L.open.visible = open; this.raise(L.open, 1); }
     const arr = this.farm.terrainAttr.array as Float32Array;
     const src = open ? L.to : L.from;
     for (let i = 0; i < L.idx.length; i++) { const j = L.idx[i]!; arr[j] = src[i * 3]!; arr[j + 1] = src[i * 3 + 1]!; arr[j + 2] = src[i * 3 + 2]!; }
@@ -1079,7 +1086,7 @@ export class WorldView {
     if (L.rails) L.rails.instanceMatrix.needsUpdate = true;
     if (R.id === "farbank") this.farm.layers.bridge.scale.y = Math.max(0.001, grow((t - 0.5) / 0.8));
     if (R.id === "farbank" && t > 0.6) this.farm.layers.bridgeStumps.visible = false;
-    if (L.open) { const k = (t - 3.4) / 0.4; L.open.visible = k > 0; L.open.scale.setScalar(Math.max(0.0001, grow(k))); }
+    if (L.open) { const k = (t - 3.4) / 0.4; L.open.visible = k > 0; this.raise(L.open, Math.max(0.0001, grow(k))); }
     if (t0 < 3.9 && t >= 3.9) this.grid.setOpen(this.openLand());
     if (t >= 5.2) {
       this.setLandVisual(R.id, true);
