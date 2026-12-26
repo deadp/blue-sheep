@@ -1,4 +1,4 @@
-// The second look (`?look=2`, docs/DESIGN-v3.md §12 "golden hour"), a sample beside the current one: a lower, warmer
+// The default look (look 2, docs/DESIGN-v3.md §12 "golden hour"; `?look=1` draws the first one): a lower, warmer
 // sun with cool shadows, textured pasture, clumped grass and leafy plants. Look 1 is untouched by anything here.
 import * as THREE from "three";
 import type { GeoBatch } from "./builder.js";

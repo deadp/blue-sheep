@@ -5,7 +5,7 @@
 // Rules checked:
 //  - `?detail=lite` (and `?lite=1`) render with no shadows and fewer triangles than full, in every view;
 //  - full detail does not draw ambient life in lite; lite has no ambient life;
-//  - `?look=2` is opt-in and only changes the drawing: same state, same sheep positions, at most 150 draw calls;
+//  - look 2 is the default, `?look=1` keeps the first look, and the look only changes the drawing: same state, same sheep positions, at most 150 draw calls;
 //    so is each other `?wool=`; with `nomotion=1` the breeze and creek stand still, and with motion they run;
 //  - auto-lite: with every frame slowed to ~55 ms, `detail=auto` measures ~5 s (median > 40 ms), switches to lite and
 //    toasts once;
@@ -85,10 +85,10 @@ export const dressing = {
     ctx.note(`lite (calls/tris): ${sum("lite")}`);
     if (process.env.DRESS_BEFORE === "1") return; // the old build has no auto-lite
 
-    // look 2 (`?look=2`) changes how the farm is drawn, never the game: the same farm, the same places on screen, within the draw budget
+    // the look (`?look=1` against the default) changes how the farm is drawn, never the game: the same farm, the same places on screen, within the draw budget
     {
       const seen = [];
-      for (const [name, q] of [["now", ""], ["look2-morning", "&look=2&light=morning"], ["look2-afternoon", "&look=2"], ["wool0", "&look=2&wool=0"], ["wool2", "&look=2&wool=2"], ["wool3", "&look=2&wool=3"]]) {
+      for (const [name, q] of [["look1", "&look=1"], ["look2-morning", "&light=morning"], ["look2-afternoon", ""], ["wool0", "&wool=0"], ["wool2", "&wool=2"], ["wool3", "&wool=3"]]) {
         const g = await ctx.newPage();
         const w = await frameView(g, `?seed=7&fresh=1&nomotion=1&act=3&detail=full${q}`, [-19, 1.5, 11], false);
         const file = path.join(DIR, `${name}.png`);
@@ -100,16 +100,16 @@ export const dressing = {
         g.assertNoErrors(`on ${name}`);
         await g.close();
       }
-      const [now, am, pm, ...wools] = seen;
-      if (now.look !== null || am.look !== "morning" || pm.look !== "afternoon") throw new ProbeError(`?look=2 should be opt-in, with its sun from &light=: ${seen.map((s) => `${s.name} ${s.look}`).join(", ")}`);
+      const [first, am, pm, ...wools] = seen;
+      if (first.look !== null || am.look !== "morning" || pm.look !== "afternoon") throw new ProbeError(`look 2 should be the default, with its sun from &light=, and ?look=1 the first look: ${seen.map((s) => `${s.name} ${s.look}`).join(", ")}`);
       for (const s of [am, pm, ...wools]) {
-        if (s.state !== now.state) throw new ProbeError(`${s.name}: the look changed the game state`);
-        if (s.sheep !== now.sheep) throw new ProbeError(`${s.name}: the look moved the sheep`);
+        if (s.state !== first.state) throw new ProbeError(`${s.name}: the look changed the game state`);
+        if (s.sheep !== first.sheep) throw new ProbeError(`${s.name}: the look moved the sheep`);
         if (s.calls > 150) throw new ProbeError(`${s.name}: ${s.calls} draw calls in the flock view (budget 150)`);
         if (s.wind !== 0) throw new ProbeError(`${s.name}: the breeze should stand still with motion reduced, its clock reads ${s.wind}`);
       }
       const g = await ctx.newPage();
-      const before = (await frameView(g, "?seed=7&fresh=1&act=3&detail=full&look=2", [-19, 1.5, 11], false)).wind;
+      const before = (await frameView(g, "?seed=7&fresh=1&act=3&detail=full", [-19, 1.5, 11], false)).wind;
       await g.page.waitForFunction((t) => /** @type {any} */ (window).__game.debug.world().wind > t, before, { timeout: 60000 });
       g.assertNoErrors("on look 2 with motion");
       await g.close();

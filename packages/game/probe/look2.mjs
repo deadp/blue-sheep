@@ -1,4 +1,4 @@
-// Look 2 probe: the new look (`?look=2`) through a farm's whole year and life. Six pages at 1280×800, full detail.
+// Look 2 probe: the default look (look 2) through a farm's whole year and life. Six pages at 1280×800, full detail.
 //  - the four seasons, day and night, over the home flock and over the whole valley in Pan;
 //  - the four pieces of land opened in turn through their improvements, a shot halfway through each reveal and one after.
 // Rules checked:
@@ -50,7 +50,7 @@ export const look2 = {
     // ---- the year, over the flock (day and night) and in Pan
     for (const pan of [false, true]) {
       const g = await ctx.newPage();
-      await g.boot(`?seed=7&fresh=1&nomotion=1&act=5&golden=1&detail=full&look=2${pan ? "&move=pan" : ""}`);
+      await g.boot(`?seed=7&fresh=1&nomotion=1&act=5&golden=1&detail=full${pan ? "&move=pan" : ""}`);
       for (const [i, season] of SEASONS.entries()) {
         await g.page.evaluate((k) => { const s = /** @type {any} */ (window).__game.state(); s.season += (k - (s.season % 4) + 4) % 4; }, i);
         await g.act({ type: "close" });
@@ -71,7 +71,7 @@ export const look2 = {
 
     // ---- the land: act 2, where all four pieces are locked, opened in turn (the flats are always open from act 4)
     const g = await ctx.newPage();
-    await g.boot("?seed=7&fresh=1&act=1&detail=full&look=2&move=pan");
+    await g.boot("?seed=7&fresh=1&act=1&detail=full&move=pan");
     await g.page.evaluate(() => { /** @type {any} */ (window).__game.state().money = 5000; });
     await g.act({ type: "close" });
     for (const [area, upgrade, cam] of LANDS) {

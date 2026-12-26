@@ -1,7 +1,7 @@
 # How to build this game with coding agents
 
 Research notes, September 2026. Sources at the bottom. The point of this doc is
-to change how we work, so every section ends with what we actually do.
+to change how we work, so every section ends with what we actually do. Brought up to date with the repo on 26-12-2026.
 
 ## 1. Stack: text-first engines win, and we already have one
 
@@ -70,8 +70,9 @@ execution starts. The recurring recipe:
    multi-turn optimisation into single-dimension requests with regression checks
    between turns.
 
-**Gap in this repo:** there is no `CLAUDE.md`. `docs/DESIGN.md` covers design
-intent but not conventions, commands, or the invariants an agent must not break.
+**What we do:** `CLAUDE.md` is short and routes by path: what you are changing, the one contract section to read, and the
+command that runs the right checks. `docs/CONTRACTS.md` is an index over one file per section, so an agent loads 2 to 20 KB
+instead of 125. `STATE.md` carries the current position and decisions between sessions.
 
 ## 4. Verification: give the agent eyes, and make them automatic
 
@@ -91,21 +92,16 @@ What already works well here, and should be kept and formalised:
   (Haldane recombination rates, 3:1 ratios, F = 0.25 for full sibs, h² recovered
   by midparent regression). These are game invariants validated by execution —
   precisely what the research says agents skip.
-- **Oracle simulation for balance.** `packages/game/scripts/reach.ts` plays 30
-  seeds with a perfect-knowledge greedy breeder and reports median seasons to a
-  blue lamb. That caught the original "unreachable goal" tuning problem.
-- **Deterministic deep-links.** `?zoom=` and `?panel=forecast` boot the game
-  straight into a UI state for screenshotting, instead of driving input.
+- **Oracle simulation for balance.** `packages/game/scripts/oracle.ts` plays with perfect knowledge and `blind.ts` with only
+  what a player could know. The first version caught the original "unreachable goal" tuning problem.
+- **Deterministic deep-links.** `?seed=`, `?act=` and `?panel=` boot the game straight into a state for a screenshot.
+- **Probes that play the game** (`packages/game/probe/`): each builds fresh, serves on a new port, drives a real browser and
+  asserts game rules. `npm run probe:changed` picks the steps for the files changed.
+- **Agent playtests** (`probe/playtest/`): an agent plays from screenshots alone, which finds what confuses a person.
+- **Rules as tests** (`src/architecture.test.ts`): import directions, purity, file size, probe routes and doc links fail
+  `npm test` when broken, so no agent has to remember them.
 
-What is missing:
-
-- No probe **plays the game**. Nothing boots the app, plans a mating, sleeps, and
-  asserts a lamb appeared. That specific probe would have caught the bug the
-  human found.
-- Screenshots are taken ad hoc by hand, so a stale dev server silently produced
-  three rounds of screenshots of an *old build* during this session.
-- No regression gate between turns — `npm test` runs, but nothing checks the
-  built game still boots.
+Still missing: CI runs typecheck and unit tests, not a probe; and nothing here can judge smoothness, for lack of a GPU.
 
 ## 5. What humans should keep doing
 
@@ -118,23 +114,6 @@ The benchmark is explicit that these stay human, and our session bears it out:
 - **Cross-system integration testing.**
 - **Creative direction.** The forecast-panel idea came from the human; the agent
   built it well once the direction was set.
-
-## 6. Concrete changes for this repo
-
-1. **Write `CLAUDE.md`** — commands, package boundaries, the invariants
-   (all randomness through `createRng`; genetics/inference stay UI-free; no
-   genotype strings in player-facing UI), and the rule that a change is not done
-   until a probe has run the game.
-2. **Add a Playwright smoke probe** (`npm run probe`) that boots the built game
-   with a fixed seed, opens the forecast panel, plans a mating, sleeps, and
-   asserts a lamb exists — capturing screenshots and console errors as artifacts.
-   This directly targets the self-discovery deficit and the 5.32% runtime gap.
-3. **Formalise deterministic deep-links**: `?seed=&season=&panel=` so any UI
-   state is reachable and screenshottable without input simulation.
-4. **Always rebuild or restart the server inside the probe**, never screenshot a
-   long-lived dev server. Stale-server screenshots wasted real time this session.
-5. **Keep balance tuning in `scripts/`** as oracle sims, run as a separate pass,
-   never mixed into feature work.
 
 ## Sources
 

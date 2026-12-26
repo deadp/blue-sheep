@@ -76,7 +76,8 @@ export const CLOUD_N = { value: 0 };
 
 /** The breed look numbers the fleece reads (a subset of sheepMesh's BreedLook). */
 /**
- * `?wool=0..3`: softer takes on style e (0 = as it is; look 2 draws 1 unless told otherwise).
+ * `?wool=0..3`: softer takes on style e (1 is the default; `?look=1` draws 0 unless told otherwise).
+ *  0 plain   style e as first built
  *  1 velvet  the same curls drawn faintly under soft light and a wide pale rim
  *  2 fluffy  velvet's light, and small tufts all over that break the outline
  *  3 curly   fewer, bigger, deeper curls on a lumpier coat
@@ -84,7 +85,7 @@ export const CLOUD_N = { value: 0 };
 const WOOLV: number = (() => {
   try {
     const q = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? "");
-    const v = Number(q.get("wool") ?? (q.get("look") === "2" ? 1 : 0));
+    const v = Number(q.get("wool") ?? (q.get("look") === "1" ? 0 : 1));
     return Math.max(0, Math.min(3, Math.floor(v) || 0));
   } catch { return 0; }
 })();

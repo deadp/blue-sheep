@@ -144,7 +144,7 @@ export interface WorldOptions {
   lite?: boolean;
   /** Detail level (default "full"); "auto" starts full and may switch itself to lite (see onAutoLite). */
   detail?: Detail;
-  /** `?look=2`: the second look (look.ts), with its sun in late morning or late afternoon. Absent = the current look. */
+  /** The default look (look 2, look.ts), with its sun in late morning or late afternoon. Absent = the first look (`?look=1`). */
   look?: LookLight;
 }
 /** Where look 2's sun stands. */

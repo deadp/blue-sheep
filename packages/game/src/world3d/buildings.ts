@@ -1,4 +1,4 @@
-// Look 2's buildings (`?look=2`): corrugated-iron roofs, weatherboard walls, framed windows and deeper colours, on
+// Look 2's buildings (the default look; `?look=1` draws the first ones): corrugated-iron roofs, weatherboard walls, framed windows and deeper colours, on
 // look 1's footprints, so hotspots, the walk grid and everything standing round them still fit. The camera never turns,
 // so only the sides it sees (+x, +z and up) are dressed.
 import * as THREE from "three";

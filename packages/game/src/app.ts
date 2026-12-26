@@ -144,8 +144,8 @@ export class App {
     if (q.get("fresh") === "1") { try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode */ } }
     this.reduced = q.get("nomotion") === "1" || this.loadMotionPref();
     // ?lite=1 and ?detail=… pin the detail for this page (probes pin it so software GL never flips a screenshot)
-    // ?look=2 is the second look (a sample to compare), &light=morning|afternoon its sun
-    if (q.get("look") === "2") this.look = q.get("light") === "morning" ? "morning" : "afternoon";
+    // ?look=1 is the first look, kept to compare; &light=morning|afternoon is the sun of the default one
+    if (q.get("look") !== "1") this.look = q.get("light") === "morning" ? "morning" : "afternoon";
     const qd = q.get("detail");
     this.detail = q.get("lite") === "1" ? "lite" : qd === "auto" || qd === "full" || qd === "lite" ? qd : this.loadDetailPref();
     this.move = q.get("move") === "pan" || q.get("move") === "walk" ? (q.get("move") as MoveMode) : this.loadMovePref();

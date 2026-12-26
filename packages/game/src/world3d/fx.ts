@@ -1,5 +1,6 @@
-// Small world effects: dust puffs on hops and landings, and the speech bubble.
+// Small world effects: dust puffs on hops and landings, celebration sparkles, hearts and the speech bubble.
 import * as THREE from "three";
+import { mulberry32 } from "./rng.js";
 import { groundY } from "./valley.js";
 
 const N = 48;
@@ -230,3 +231,75 @@ export class Hearts {
     this.mesh.dispose();
   }
 }
+
+interface Burst { mesh: THREE.InstancedMesh; vel: Float32Array; origin: THREE.Vector3; t: number }
+
+/** Bursts of coloured sparkles over a sheep worth celebrating. With reduced motion a burst is one still picture for 1.2 s. */
+export class Sparkles {
+  private readonly bursts: Burst[] = [];
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly e = new THREE.Euler();
+  private readonly p = new THREE.Vector3();
+  private readonly s = new THREE.Vector3();
+
+  /** `onGone`: a burst was taken away (a still world has to draw that). */
+  constructor(private readonly scene: THREE.Scene, private readonly geo: THREE.BufferGeometry, private readonly mat: THREE.Material, private readonly reduced: boolean, private readonly onGone: () => void) {}
+
+  get active(): number { return this.bursts.length; }
+
+  burst(origin: THREE.Vector3, seed: number): void {
+    const n = 34;
+    const mesh = new THREE.InstancedMesh(this.geo, this.mat, n);
+    const cols = ["#ffd257", "#ff9cc2", "#ffffff", "#8fd0ff", "#b9f09a"];
+    const c = new THREE.Color();
+    const vel = new Float32Array(n * 3);
+    const rng = mulberry32(seed);
+    for (let i = 0; i < n; i++) {
+      c.set(cols[i % cols.length]!);
+      mesh.setColorAt(i, c);
+      const a = rng() * Math.PI * 2, sp = 0.8 + rng() * 1.6;
+      vel[i * 3] = Math.cos(a) * sp;
+      vel[i * 3 + 1] = 2.5 + rng() * 2.5;
+      vel[i * 3 + 2] = Math.sin(a) * sp;
+    }
+    const b: Burst = { mesh, vel, origin, t: this.reduced ? 0.45 : 0 };
+    this.place(b);
+    this.scene.add(mesh);
+    this.bursts.push(b);
+    if (this.reduced) window.setTimeout(() => this.remove(b), 1200);
+  }
+
+  step(dt: number): void {
+    for (const b of [...this.bursts]) {
+      b.t += dt;
+      if (b.t >= 1.2) this.remove(b);
+      else this.place(b);
+    }
+  }
+
+  private place(b: Burst): void {
+    const t = b.t;
+    const life = Math.min(1, t / 1.2);
+    const scale = life < 0.15 ? life / 0.15 : 1 - ease((life - 0.15) / 0.85);
+    for (let i = 0; i < b.mesh.count; i++) {
+      this.p.set(b.origin.x + b.vel[i * 3]! * t * 0.8, b.origin.y + b.vel[i * 3 + 1]! * t - 2.6 * t * t, b.origin.z + b.vel[i * 3 + 2]! * t * 0.8);
+      this.q.setFromEuler(this.e.set(t * 6 + i, t * 4, 0));
+      this.m.compose(this.p, this.q, this.s.setScalar(Math.max(0.001, scale * (0.7 + (i % 3) * 0.3))));
+      b.mesh.setMatrixAt(i, this.m);
+    }
+    b.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private remove(b: Burst): void {
+    const i = this.bursts.indexOf(b);
+    if (i >= 0) this.bursts.splice(i, 1);
+    this.scene.remove(b.mesh);
+    b.mesh.dispose();
+    this.onGone();
+  }
+
+  dispose(): void { for (const b of [...this.bursts]) this.remove(b); }
+}
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);

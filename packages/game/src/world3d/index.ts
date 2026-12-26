@@ -3,23 +3,29 @@
 // drag-pan, signposts and a felt minimap as the other mode; land that opens with a reveal. Pure presentation:
 // driven entirely by WorldSnapshot, no game logic imports.
 import * as THREE from "three";
-import { buildFarm, HOTSPOT_DEF, HOTSPOT_LABEL, SEASON_U, ZONES, type FarmBuild, type Land, type Rect } from "./farm.js";
-import { applyPose, buildFullRig, buildRig, buildSheepGeos, disposeGeos, makeEnvironment, restPose, setSheepDetail, sheepKey, SheepMaterials } from "./sheepMesh.js";
+import { buildFarm, HOTSPOT_DEF, HOTSPOT_LABEL, SEASON_U, ZONES, type FarmBuild, type Rect } from "./farm.js";
+import { applyPose, buildRig, buildSheepGeos, disposeGeos, makeEnvironment, setSheepDetail, sheepKey, SheepMaterials } from "./sheepMesh.js";
 import { Markers, type MarkerKind } from "./markers.js";
 import { CAM_YAW, computePose, FACE_CAMERA, FOND_SKITTISH, FOND_TRUSTING, flickEars, fondOf, newAnimState, startHop, stepSheep, type Ent, type FlockCtx } from "./behave.js";
 import { FlockParts } from "./parts.js";
-import { Bubble, Hearts, Puffs } from "./fx.js";
+import { Bubble, Hearts, Puffs, Sparkles } from "./fx.js";
 import { Dog, type DogKind } from "./dog.js";
 import { Cat } from "./cat.js";
 import { BLEATS, LivePortrait, type PortraitStats } from "./portrait.js";
-import { NIGHT, PORTRAIT_BG, SEASONS, woolHex, type SeasonLook } from "./palette.js";
-import { DRAWN_BACK, WIND_U, LOOK_NIGHT, LOOK_SUN, lookSeasons, type LeafRuns } from "./look.js";
+import { NIGHT, SEASONS, woolHex, type SeasonLook } from "./palette.js";
+import { DRAWN_BACK, WIND_U, LOOK_NIGHT, LOOK_SUN, lookSeasons } from "./look.js";
 import { hashString, mulberry32 } from "./rng.js";
 import { Grid } from "./grid.js";
 import { buildWalker, type Walker } from "./farmer.js";
 import { WorldChrome, type PromptSpec } from "./chrome.js";
-import { AREAS, AREA_IDS, HOTSPOT_STAND, OBSTACLES, SPOTS, groundY, smoothstep as ss, type UV } from "./valley.js";
+import { AREAS, AREA_IDS, HOTSPOT_STAND, groundY, type UV } from "./valley.js";
 import { NativeBirds } from "./bird.js";
+import { ContactShadows, TapMarker } from "./ground.js";
+import { findSpot, insetRect, separate } from "./placement.js";
+import { LandReveal } from "./land.js";
+import { Falling, Sky } from "./sky.js";
+import { StillPortraits } from "./stills.js";
+import { drawBreakdown, type Breakdown } from "./breakdown.js";
 import { Ambient, type AmbientStats } from "./ambient.js";
 import type { BirdKind, AreaId, Detail, Hotspot, HoverTarget, LandInfo, LookLight, MoveMode, Personality, PetKind, WorldHandlers, WorldOptions, WorldSheep, WorldSnapshot, Zone } from "./types.js";
 
@@ -68,21 +74,12 @@ export interface AttendOptions {
   say?: string;
 }
 
-interface Sparkle {
-  mesh: THREE.InstancedMesh;
-  vel: Float32Array;
-  origin: THREE.Vector3;
-  t: number;
-}
-
 interface Farmer {
   x: number; z: number; heading: number; vx: number; vz: number;
   path: THREE.Vector2[];
   chase: string | null; arrive: number; then: (() => void) | null;
   repath: number; idle: number; lookNext: number;
 }
-
-interface Reveal { id: AreaId; t: number; land: Land }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -105,7 +102,7 @@ export class WorldView {
   private autoLite: { ms: number; samples: number[]; done: boolean; switched: boolean; median: number } = { ms: 0, samples: [], done: false, switched: false, median: 0 };
   private readonly ambient: Ambient;
   private nativeBirds!: NativeBirds;
-  private readonly blobs: THREE.InstancedMesh;
+  private readonly contact: ContactShadows;
   private readonly seed: number;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -117,13 +114,10 @@ export class WorldView {
   private readonly markers = new Markers();
   private readonly ents = new Map<string, Ent>();
   private readonly dying: Ent[] = [];
-  private readonly sparkles: Sparkle[] = [];
+  private readonly sparkles: Sparkles;
   private readonly label: HTMLDivElement;
-  private readonly skyCanvas: HTMLCanvasElement;
-  private readonly skyTex: THREE.CanvasTexture;
-  private readonly stars: [number, number, number][] = [];
-  private particles: THREE.InstancedMesh | null = null;
-  private particleData: Float32Array = new Float32Array(0);
+  private readonly sky: Sky;
+  private readonly falling: Falling;
   private snap: WorldSnapshot | null = null;
   private season = -1;
   private night = 0;
@@ -145,13 +139,7 @@ export class WorldView {
   private disposed = false;
   private readonly resizeObs: ResizeObserver | null;
   private slotSeq = 0;
-  // portrait
-  private readonly pScene = new THREE.Scene();
-  private readonly pCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
-  private readonly pGround: THREE.Mesh;
-  private readonly pRTs = new Map<number, THREE.WebGLRenderTarget>();
-  private readonly pCache = new Map<string, string>();
-  private readonly pCanvas = document.createElement("canvas");
+  private readonly stills: StillPortraits;
   // life
   private readonly parts: FlockParts;
   private readonly puffs: Puffs;
@@ -174,15 +162,13 @@ export class WorldView {
   private keysOn = true;
   private brushing: { id: string; t: number; beat: number } | null = null;
   private readonly chrome: WorldChrome;
-  private readonly tapMarker: THREE.Mesh;
-  private tapT = -1;
+  private readonly tapMarker: TapMarker;
   private promptSpec: PromptSpec | null = null;
   private promptTarget: { kind: "sheep"; id: string } | { kind: "place"; id: Hotspot } | null = null;
   private mmNext = 0;
   // land
   private land = new Map<AreaId, LandInfo>();
-  private reveal: Reveal | null = null;
-  private revealsDone: AreaId[] = [];
+  private readonly reveal: LandReveal;
   // rendering on demand (reduced motion: the world is still, so a frame is drawn only when something changed)
   /** Something changed that the signature below can't see (a material, a visibility, the lighting): draw a frame. */
   private dirty = true;
@@ -193,7 +179,7 @@ export class WorldView {
   /** settled() callers: waiting for a frame that shows the current state, then for the next frame (it's on screen by then). */
   private settleWait: (() => void)[] = [];
   private settleNext: (() => void)[] = [];
-  /** Look 2's light (null = the current look) and the season table in use. */
+  /** Look 2's light (null = the first look, `?look=1`) and the season table in use. */
   private look: LookLight | null = null;
   private seasons: readonly SeasonLook[] = SEASONS;
   /** The main view's last draw (portraits render with the same renderer, so renderer.info can be theirs). */
@@ -269,14 +255,9 @@ export class WorldView {
     this.scene.add(this.sun, this.sun.target);
 
     // sky
-    this.skyCanvas = document.createElement("canvas");
-    this.skyCanvas.width = 1024;
-    this.skyCanvas.height = 512;
-    this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
-    this.skyTex.colorSpace = THREE.SRGBColorSpace;
-    this.scene.background = this.skyTex;
-    const srng = mulberry32(this.seed ^ 0x51a7);
-    for (let i = 0; i < 160; i++) this.stars.push([srng() * 1024, srng() * 330, 0.6 + srng() * 0.9]);
+    this.sky = new Sky(this.seed);
+    this.falling = new Falling(this.scene, this.seed);
+    this.scene.background = this.sky.texture;
 
     // the valley
     this.farm = buildFarm(this.seed, { shadows: this.shadows, lite: this.lite, look2: !!opts.look });
@@ -289,36 +270,15 @@ export class WorldView {
     this.scene.add(this.nativeBirds.group);
     this.ambient.setOn(!this.lite && !this.reduced);
     if (this.lite) { this.farm.dense.layer.visible = false; for (const g of this.farm.dense.grass) g.mesh.count = g.base; }
-    // soft contact shadows under the sheep, dogs and the farmer (one instanced draw; they ground everyone in lite too)
-    {
-      const g = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
-      const n = g.getAttribute("position").count;
-      const col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { const r = Math.hypot(g.getAttribute("position").getX(i), g.getAttribute("position").getZ(i)); const k = 1 - 0.3 * (1 - r) ** 0.8; col[i * 3] = k; col[i * 3 + 1] = k * 1.005; col[i * 3 + 2] = Math.min(1, k * 1.03); }
-      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      const m = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-      this.blobs = new THREE.InstancedMesh(g, m, 96);
-      this.blobs.count = 0;
-      this.blobs.frustumCulled = false;
-      this.blobs.renderOrder = 1;
-      this.blobs.userData.kind = "blobs";
-      this.scene.add(this.blobs);
-    }
-
-    // portrait scene
-    this.pScene.add(new THREE.HemisphereLight("#fffaf0", "#b8a890", 1.6));
-    const pl = new THREE.DirectionalLight("#fff4e4", 2.2);
-    pl.position.set(3, 6, 5);
-    this.pScene.add(pl);
-    this.pGround = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.08, depthWrite: false }));
-    this.pGround.position.y = 0.01;
-    this.pScene.add(this.pGround);
-
+    this.contact = new ContactShadows(this.scene);
+    this.stills = new StillPortraits(this.renderer, this.sheepMats);
     this.parts = new FlockParts(this.scene, this.sheepMats, this.shadows);
     this.puffs = new Puffs(this.scene);
+    this.reveal = new LandReveal(this.farm, this.puffs, container, () => this.grid.setOpen(this.openLand()));
     this.bubble = new Bubble(container);
     this.dogs = { terrier: new Dog(this.scene, this.shadows, "terrier"), collie: new Dog(this.scene, this.shadows, "collie"), maremma: new Dog(this.scene, this.shadows, "maremma") };
     this.cat = new Cat(this.scene, this.shadows, -19);
+    this.sparkles = new Sparkles(this.scene, this.markers.sparkGeo, this.markers.sparkMat, this.reduced, () => { this.dirty = true; });
     this.hearts = new Hearts(this.scene, this.markers.geos.planned, this.markers.mat, this.reduced);
 
     // the farmer, standing in the home paddock by the gate
@@ -331,25 +291,11 @@ export class WorldView {
 
     this.flockCtx = {
       time: 0, night: 0, attended: null, ents: this.ents.values(), farmer: null,
-      insetRect: (zone, r) => this.insetRect(zone, r),
+      insetRect: (zone, r) => insetRect(zone, r),
       puff: (x, z, n, size) => { if (!this.reduced) this.puffs.spawn(x, z, n, size); },
     };
 
-    // a felt ring where you tapped to walk
-    const tc = document.createElement("canvas");
-    tc.width = tc.height = 128;
-    const tg = tc.getContext("2d");
-    if (tg) {
-      tg.lineCap = "round";
-      tg.strokeStyle = "rgba(251,246,236,.95)"; tg.lineWidth = 12; tg.beginPath(); tg.arc(64, 64, 46, 0, Math.PI * 2); tg.stroke();
-      tg.strokeStyle = "rgba(200,110,95,1)"; tg.lineWidth = 4; tg.setLineDash([9, 7]); tg.beginPath(); tg.arc(64, 64, 46, 0, Math.PI * 2); tg.stroke();
-    }
-    const tt = new THREE.CanvasTexture(tc);
-    tt.colorSpace = THREE.SRGBColorSpace;
-    this.tapMarker = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tt, transparent: true, depthWrite: false }));
-    this.tapMarker.visible = false;
-    this.tapMarker.renderOrder = 3;
-    this.scene.add(this.tapMarker);
+    this.tapMarker = new TapMarker(this.scene);
 
     this.chrome = new WorldChrome(container, {
       mode: (m) => { this.setMoveMode(m); this.handlers.onMoveMode?.(m); },
@@ -416,7 +362,7 @@ export class WorldView {
         if (key !== e.key) this.rebuildEnt(e, ws);
         if (zone !== e.zone) {
           e.zone = zone;
-          const p = this.findSpot(zone, ws.id, e);
+          const p = findSpot(zone, ws.id, e, this.ents.values(), this.seed);
           e.x = e.tx = p[0];
           e.z = e.tz = p[1];
           e.mode = "idle";
@@ -472,7 +418,6 @@ export class WorldView {
 
   get moveMode(): MoveMode { return this.mode; }
 
-  /** Keyboard walking and prompts are on while no panel covers the farm (the controller says). */
   /**
    * Detail at run time: "lite" turns shadows off, drops the pixel ratio to 1, hides the dense dressing (thistles,
    * hay scraps, a third of the grass tufts) and the ambient life; "full" turns them back on; "auto" (re)starts
@@ -499,6 +444,7 @@ export class WorldView {
     this.resize();
   }
 
+  /** Keyboard walking and prompts are on while no panel covers the farm (the controller says). */
   setKeys(on: boolean): void {
     if (this.keysOn === on) return;
     this.keysOn = on;
@@ -520,100 +466,16 @@ export class WorldView {
     return new Promise((resolve) => this.settleWait.push(resolve));
   }
 
+  /** PNG data URL of a sheep, standing, on its colour family's pastel background (cached). */
   portrait(sheep: WorldSheep, px = 96): string {
-    if (this.disposed) return "";
-    px = Math.max(16, Math.min(512, Math.round(px)));
-    const key = `${sheepKey(sheep)}|${sheep.fineness < 21 ? 0 : sheep.fineness < 28 ? 1 : 2}|${px}`;
-    const hit = this.pCache.get(key);
-    if (hit) return hit;
-
-    const ent = this.ents.get(sheep.id);
-    const owned = !(ent && ent.key === sheepKey(sheep));
-    const geos = owned ? buildSheepGeos(sheep) : ent!.geos;
-    const faceMat = new THREE.MeshStandardMaterial({ color: geos.parts.face, vertexColors: true, roughness: 0.9, metalness: 0 });
-    const full = buildFullRig(geos, sheep, this.sheepMats, faceMat);
-    const rig = full.rig;
-    const pose = restPose();
-    pose.headYaw = -0.85;
-    pose.headPitch = 0.05;
-    pose.headRoll = 0.1;
-    full.pose(pose);
-    rig.root.rotation.y = 0.42;
-    this.pScene.add(rig.root);
-    rig.root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(rig.root);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const half = Math.max(size.x, size.y * 1.1, size.z) * 0.47;
-    const cam = this.pCam;
-    cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half;
-    cam.updateProjectionMatrix();
-    cam.position.copy(center).add(new THREE.Vector3(0.25, 0.42, 1).normalize().multiplyScalar(20));
-    cam.lookAt(center);
-    this.pGround.scale.set(size.x * 0.6, 1, size.z * 0.7);
-    this.pGround.position.x = center.x;
-    this.pGround.position.z = center.z;
-
-    let rt = this.pRTs.get(px);
-    if (!rt) {
-      rt = new THREE.WebGLRenderTarget(px, px, { samples: 4 });
-      rt.texture.colorSpace = THREE.SRGBColorSpace;
-      this.pRTs.set(px, rt);
-    }
-    const bg = PORTRAIT_BG[sheep.family] ?? "#dde8f0";
-    this.pScene.background = new THREE.Color(bg);
-    const prev = this.renderer.getRenderTarget();
-    const prevShadow = this.renderer.shadowMap.autoUpdate;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.setRenderTarget(rt);
-    this.renderer.render(this.pScene, cam);
-    const buf = new Uint8Array(px * px * 4);
-    this.renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf);
-    this.renderer.setRenderTarget(prev);
-    this.renderer.shadowMap.autoUpdate = prevShadow;
-    this.pScene.remove(rig.root);
-    faceMat.dispose();
-    if (owned) disposeGeos(geos);
-
-    const c = this.pCanvas;
-    if (c.width !== px || c.height !== px) { c.width = px; c.height = px; }
-    const ctx = c.getContext("2d")!;
-    const img = ctx.createImageData(px, px);
-    const row = px * 4;
-    for (let y = 0; y < px; y++) img.data.set(buf.subarray((px - 1 - y) * row, (px - y) * row), y * row);
-    ctx.putImageData(img, 0, 0);
-    const url = c.toDataURL("image/png");
-    if (this.pCache.size > 300) this.pCache.clear();
-    this.pCache.set(key, url);
-    return url;
+    return this.disposed ? "" : this.stills.sheep(sheep, px, this.ents.get(sheep.id));
   }
 
   celebrate(id: string): void {
     const e = this.ents.get(id);
     if (!e || this.disposed) return;
     this.dirty = true;
-    const n = 34;
-    const mesh = new THREE.InstancedMesh(this.markers.sparkGeo, this.markers.sparkMat, n);
-    const cols = ["#ffd257", "#ff9cc2", "#ffffff", "#8fd0ff", "#b9f09a"];
-    const c = new THREE.Color();
-    const vel = new Float32Array(n * 3);
-    const rng = mulberry32(hashString(id) + Math.floor(this.time * 1000));
-    for (let i = 0; i < n; i++) {
-      c.set(cols[i % cols.length]!);
-      mesh.setColorAt(i, c);
-      const a = rng() * Math.PI * 2, sp = 0.8 + rng() * 1.6;
-      vel[i * 3] = Math.cos(a) * sp;
-      vel[i * 3 + 1] = 2.5 + rng() * 2.5;
-      vel[i * 3 + 2] = Math.sin(a) * sp;
-    }
-    const origin = new THREE.Vector3(e.x, groundY(e.x, -e.z) + e.geos.dims.top * e.geos.dims.rootScale, e.z);
-    const sp: Sparkle = { mesh, vel, origin, t: this.reduced ? 0.45 : 0 };
-    this.updateSparkle(sp);
-    this.scene.add(mesh);
-    this.sparkles.push(sp);
-    if (this.reduced) {
-      window.setTimeout(() => this.removeSparkle(sp), 1200);
-    }
+    this.sparkles.burst(new THREE.Vector3(e.x, groundY(e.x, -e.z) + e.geos.dims.top * e.geos.dims.rootScale, e.z), hashString(id) + Math.floor(this.time * 1000));
   }
 
   /**
@@ -638,65 +500,8 @@ export class WorldView {
 
   /** PNG data URL of one of the farm's dogs or the cat, sitting, on a pastel background (cached). */
   petPortrait(id: PetKind, px = 160): string {
-    if (this.disposed) return "";
-    px = Math.max(16, Math.min(512, Math.round(px)));
-    const key = `pet:${id}|${px}`;
-    const hit = this.pCache.get(key);
-    if (hit) return hit;
-    const holder = new THREE.Group();
-    const pet = id === "cat" ? new Cat(holder, false) : new Dog(holder, false, id);
-    pet.posePortrait();
-    const bg = id === "cat" ? "#f2e1c8" : id === "maremma" ? "#d6e6d0" : "#cfe0ee";
-    const url = this.renderPortrait(holder, bg, px, 0.62);
-    pet.dispose();
-    this.pCache.set(key, url);
-    return url;
+    return this.disposed ? "" : this.stills.pet(id, px);
   }
-
-  /** Render an object into a square portrait PNG (shared by sheep and pet portraits). */
-  private renderPortrait(root: THREE.Object3D, bg: string, px: number, fit = 0.53): string {
-    this.pScene.add(root);
-    root.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    root.traverse((o) => { if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible !== false) box.expandByObject(o); });
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const half = Math.max(size.x, size.y * 1.1, size.z) * fit;
-    const cam = this.pCam;
-    cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half;
-    cam.updateProjectionMatrix();
-    cam.position.copy(center).add(new THREE.Vector3(0.25, 0.42, 1).normalize().multiplyScalar(20));
-    cam.lookAt(center);
-    this.pGround.scale.set(size.x * 0.6, 1, size.z * 0.7);
-    this.pGround.position.x = center.x;
-    this.pGround.position.z = center.z;
-    let rt = this.pRTs.get(px);
-    if (!rt) {
-      rt = new THREE.WebGLRenderTarget(px, px, { samples: 4 });
-      rt.texture.colorSpace = THREE.SRGBColorSpace;
-      this.pRTs.set(px, rt);
-    }
-    this.pScene.background = new THREE.Color(bg);
-    const prev = this.renderer.getRenderTarget();
-    const prevShadow = this.renderer.shadowMap.autoUpdate;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.setRenderTarget(rt);
-    this.renderer.render(this.pScene, cam);
-    const buf = new Uint8Array(px * px * 4);
-    this.renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf);
-    this.renderer.setRenderTarget(prev);
-    this.renderer.shadowMap.autoUpdate = prevShadow;
-    this.pScene.remove(root);
-    const c = this.pCanvas;
-    if (c.width !== px || c.height !== px) { c.width = px; c.height = px; }
-    const ctx = c.getContext("2d")!;
-    const img = ctx.createImageData(px, px);
-    const row = px * 4;
-    for (let y = 0; y < px; y++) img.data.set(buf.subarray((px - 1 - y) * row, (px - y) * row), y * row);
-    ctx.putImageData(img, 0, 0);
-    return c.toDataURL("image/png");
-  }
-
 
   focus(id: string | Hotspot): void {
     let to: THREE.Vector3 | null = null;
@@ -740,12 +545,6 @@ export class WorldView {
     const x = r.left + ((v.x + 1) / 2) * r.width, y = r.top + ((1 - v.y) / 2) * r.height;
     return { x, y, inView: Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1 };
   }
-
-  /**
-   * Visit a sheep (its card is open): the camera glides in beside it, it stops, turns to face you,
-   * flicks its ears, hops or tilts its head and says hello. `null` lets it go back to grazing and
-   * returns the camera to where it was.
-   */
 
   /**
    * Visit a sheep (its card is open): the camera glides in beside it, it stops, turns to face you,
@@ -969,13 +768,13 @@ export class WorldView {
       const prev = this.land.get(info.id)?.state;
       this.land.set(info.id, info);
       const open = info.state === "open";
-      if (prev === undefined) this.setLandVisual(info.id, open);
+      if (prev === undefined) this.reveal.show(info.id, open);
       else if (prev !== "open" && open) {
-        if (animate && !this.reveal) this.startReveal(info.id);
-        else if (this.reveal?.id !== info.id) this.setLandVisual(info.id, true);
-      } else if (prev === "open" && !open) this.setLandVisual(info.id, false);
+        if (animate && !this.reveal.running) this.startReveal(info.id);
+        else if (this.reveal.running?.id !== info.id) this.reveal.show(info.id, true);
+      } else if (prev === "open" && !open) this.reveal.show(info.id, false);
     }
-    if (!this.reveal) this.grid.setOpen(this.openLand());
+    if (!this.reveal.running) this.grid.setOpen(this.openLand());
     this.chrome.setLand([...this.land.values()]);
   }
 
@@ -983,52 +782,9 @@ export class WorldView {
     return [...this.land.values()].filter((l) => l.state === "open").map((l) => l.id);
   }
 
-  /** Grow a piece of land's fittings out of its own ground (their coordinates are the farm's, and the tops lie well above 0). */
-  private raise(o: THREE.Mesh, k: number): void {
-    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    o.scale.set(1, k, 1);
-    o.position.y = o.geometry.boundingBox!.min.y * (1 - k);
-  }
-
-  /** Show a piece of land fully open or fully locked, at once. */
-  private setLandVisual(id: AreaId, open: boolean): void {
-    const L = this.farm.lands[id];
-    if (!L) return;
-    L.scrub.forEach((im, k) => { im.visible = !open; L.scrubM[k]!.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; });
-    if (L.tall) { L.tall.visible = !open; L.tallM.forEach((m, i) => L.tall!.setMatrixAt(i, m)); L.tall.instanceMatrix.needsUpdate = true; }
-    if (L.short) { L.short.visible = open; L.shortM.forEach((m, i) => L.short!.setMatrixAt(i, m)); L.short.instanceMatrix.needsUpdate = true; }
-    if (L.broken) { L.broken.visible = !open; L.broken.scale.y = 1; }
-    for (const [im, list] of [[L.posts, L.postsM], [L.rails, L.railsM]] as const) {
-      if (!im) continue;
-      im.visible = open;
-      list.forEach((m, i) => im.setMatrixAt(i, m));
-      im.instanceMatrix.needsUpdate = true;
-    }
-    if (L.open) { L.open.visible = open; this.raise(L.open, 1); }
-    const arr = this.farm.terrainAttr.array as Float32Array;
-    const src = open ? L.to : L.from;
-    for (let i = 0; i < L.idx.length; i++) { const j = L.idx[i]!; arr[j] = src[i * 3]!; arr[j + 1] = src[i * 3 + 1]!; arr[j + 2] = src[i * 3 + 2]!; }
-    this.farm.terrainAttr.needsUpdate = true;
-    if (id === "farbank") {
-      this.farm.layers.bridge.visible = open;
-      this.farm.layers.bridge.scale.y = 1;
-      this.farm.layers.bridgeStumps.visible = !open;
-    }
-  }
-
-  private revealCache: { scrub: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; sw: number }[][]; tall: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; sw: number }[]; short: { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; sw: number }[] } | null = null;
-
-  /** Opening land: scrub clears in a sweep from the gate, rank grass gives way to lawn, the ground greens, the fence mends. */
+  /** Land opens: the farmer stops and the camera glides over to watch (land.ts plays the reveal itself). */
   private startReveal(id: AreaId): void {
-    const L = this.farm.lands[id];
-    this.setLandVisual(id, false);
-    const dec = (m: THREE.Matrix4) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s); return { p, q, s, sw: L.sweep(p.x, -p.z) }; };
-    this.revealCache = { scrub: L.scrubM.map((list) => list.map(dec)), tall: L.tallM.map(dec), short: L.shortM.map(dec) };
-    if (L.short) { L.short.visible = true; for (let i = 0; i < L.shortM.length; i++) L.short.setMatrixAt(i, this.zeroM); L.short.instanceMatrix.needsUpdate = true; }
-    for (const im of [L.posts, L.rails]) if (im) { im.visible = true; for (let i = 0; i < im.count; i++) im.setMatrixAt(i, this.zeroM); im.instanceMatrix.needsUpdate = true; }
-    if (id === "farbank") { this.farm.layers.bridge.visible = true; this.farm.layers.bridge.scale.y = 0.001; }
-    this.reveal = { id, t: 0, land: L };
-    this.container.dataset.reveal = "running";
+    this.reveal.start(id);
     this.keys.clear();
     this.brushing = null;
     this.farmer.path = []; this.farmer.chase = null; this.farmer.then = null;
@@ -1038,65 +794,10 @@ export class WorldView {
     this.camHold = true;
     this.glide(c, Math.max((u1 - u0) / 2 + 3, ((v1 - v0) / 2 + 4) * aspect * Math.sin(ISO_PITCH) * 1.6), 1.1);
   }
-  private readonly zeroM = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001);
 
   private stepReveal(dt: number): void {
-    const R = this.reveal;
-    if (!R || !this.revealCache) return;
-    const L = R.land, C = this.revealCache;
-    const t0 = R.t;
-    R.t += dt;
-    const t = R.t;
-    const m = new THREE.Matrix4(), v = new THREE.Vector3();
-    const grow = (x: number) => { const c = 1.9, k = clamp(x, 0, 1); return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
-    // scrub clears in a sweep away from the gate, with a puff of dust as each clump goes
-    L.scrub.forEach((im, k) => {
-      C.scrub[k]!.forEach((g, i) => {
-        const d = 0.9 + g.sw * 1.5, q = ss(d, d + 0.45, t);
-        im.setMatrixAt(i, m.compose(g.p, g.q, v.set(g.s.x * (1 - 0.5 * q), Math.max(0.0001, g.s.y * (1 - q)), g.s.z * (1 - 0.5 * q))));
-        if (t0 < d + 0.05 && t >= d + 0.05 && i % 2 === 0) this.puffs.spawn(g.p.x, g.p.z, 3, 1.2);
-      });
-      im.instanceMatrix.needsUpdate = true;
-      if (t > 3) im.visible = false;
-    });
-    // rank grass shrinks, lawn grows in, and the ground greens behind the sweep
-    if (t < 4.6) {
-      if (L.tall) { C.tall.forEach((g, i) => { const d = 1.0 + g.sw * 1.5, k = 1 - ss(d, d + 0.5, t); L.tall!.setMatrixAt(i, m.compose(g.p, g.q, v.copy(g.s).multiplyScalar(Math.max(0.0001, k)))); }); L.tall.instanceMatrix.needsUpdate = true; }
-      if (L.short) { C.short.forEach((g, i) => { const d = 1.3 + g.sw * 1.5, k = ss(d, d + 0.6, t); L.short!.setMatrixAt(i, m.compose(g.p, g.q, v.copy(g.s).multiplyScalar(Math.max(0.0001, k)))); }); L.short.instanceMatrix.needsUpdate = true; }
-      const arr = this.farm.terrainAttr.array as Float32Array;
-      for (let i = 0; i < L.idx.length; i++) {
-        const d = 1.0 + L.sweep(L.uv[i * 2]!, L.uv[i * 2 + 1]!) * 1.5, k = ss(d, d + 0.7, t), j = L.idx[i]!;
-        arr[j] = L.from[i * 3]! + (L.to[i * 3]! - L.from[i * 3]!) * k;
-        arr[j + 1] = L.from[i * 3 + 1]! + (L.to[i * 3 + 1]! - L.from[i * 3 + 1]!) * k;
-        arr[j + 2] = L.from[i * 3 + 2]! + (L.to[i * 3 + 2]! - L.from[i * 3 + 2]!) * k;
-      }
-      this.farm.terrainAttr.needsUpdate = true;
-    }
-    // the old sign and broken fence go; new posts stand up one after another round the paddock
-    if (L.broken) { const k = ss(1.1, 1.7, t); L.broken.scale.y = Math.max(0.0001, 1 - k); L.broken.visible = k < 1; }
-    const n = L.postsM.length;
-    L.postsM.forEach((pm, i) => {
-      const d = 1.6 + (i / Math.max(1, n)) * 1.8, k = (t - d) / 0.35;
-      const s = Math.max(0.0001, k <= 0 ? 0 : grow(k));
-      L.posts?.setMatrixAt(i, m.copy(pm).multiply(new THREE.Matrix4().makeScale(1, s, 1)));
-      if (i < L.railsM.length) L.rails?.setMatrixAt(i, m.copy(L.railsM[i]!).multiply(new THREE.Matrix4().makeScale(1, Math.max(0.0001, k <= 0.4 ? 0 : grow((k - 0.4) / 0.8)), 1)));
-      if (t0 < d && t >= d && i % 2 === 0) { const p = new THREE.Vector3().setFromMatrixPosition(pm); this.puffs.spawn(p.x, p.z, 2, 0.8); }
-    });
-    if (L.posts) L.posts.instanceMatrix.needsUpdate = true;
-    if (L.rails) L.rails.instanceMatrix.needsUpdate = true;
-    if (R.id === "farbank") this.farm.layers.bridge.scale.y = Math.max(0.001, grow((t - 0.5) / 0.8));
-    if (R.id === "farbank" && t > 0.6) this.farm.layers.bridgeStumps.visible = false;
-    if (L.open) { const k = (t - 3.4) / 0.4; L.open.visible = k > 0; this.raise(L.open, Math.max(0.0001, grow(k))); }
-    if (t0 < 3.9 && t >= 3.9) this.grid.setOpen(this.openLand());
-    if (t >= 5.2) {
-      this.setLandVisual(R.id, true);
-      this.revealsDone.push(R.id);
-      this.reveal = null;
-      this.revealCache = null;
-      this.container.dataset.reveal = "done";
-      this.grid.setOpen(this.openLand());
-      if (this.mode === "walk") { this.camHold = false; this.glide(this.followPoint(), Math.min(this.halfW, WALK_HALF + 1), 1.1); }
-    }
+    if (!this.reveal.step(dt)) return;
+    if (this.mode === "walk") { this.camHold = false; this.glide(this.followPoint(), Math.min(this.halfW, WALK_HALF + 1), 1.1); }
   }
 
   // ------------------------------------------------------------------ the farmer
@@ -1127,7 +828,7 @@ export class WorldView {
     if (!path) { F.chase = null; F.then = null; return false; }
     if (o.marker !== false) {
       const end = F.path[F.path.length - 1];
-      if (end) { this.tapMarker.position.set(end.x, groundY(end.x, -end.y) + 0.08, end.y); this.tapMarker.visible = true; this.tapT = 0; }
+      if (end) this.tapMarker.show(end.x, end.y);
     }
     return true;
   }
@@ -1169,7 +870,7 @@ export class WorldView {
 
   /** Signposts, placards, price tags and the minimap: go and have a look. */
   private goto(w: { area?: AreaId; spot?: Hotspot | "home"; u?: number; v?: number; open?: boolean }): void {
-    if (this.reveal) return;
+    if (this.reveal.running) return;
     if (this.mode === "walk") {
       if (w.area) { const s = AREAS[w.area].stand; this.walkTo(s[0], -s[1]); }
       else if (w.spot === "home") this.walkTo(-14, 4);
@@ -1262,7 +963,7 @@ export class WorldView {
   private updatePrompt(): void {
     this.promptSpec = null;
     this.promptTarget = null;
-    if (this.mode !== "walk" || !this.keysOn || this.reveal || this.night > 0.3) return;
+    if (this.mode !== "walk" || !this.keysOn || this.reveal.running || this.night > 0.3) return;
     const F = this.farmer;
     let best: Ent | null = null, bd = PROMPT_SHEEP;
     for (const e of this.ents.values()) {
@@ -1355,7 +1056,7 @@ export class WorldView {
     for (const e of this.dying) this.destroyEnt(e);
     this.ents.clear();
     this.dying.length = 0;
-    for (const s of [...this.sparkles]) this.removeSparkle(s);
+    this.sparkles.dispose();
     this.parts.dispose();
     this.puffs.dispose();
     this.bubble.dispose();
@@ -1364,23 +1065,18 @@ export class WorldView {
     this.hearts.dispose();
     this.ambient.dispose();
     this.nativeBirds.dispose();
-    this.blobs.geometry.dispose();
-    (this.blobs.material as THREE.Material).dispose();
+    this.contact.dispose();
     this.walker.dispose();
     this.chrome.dispose();
     this.live?.dispose();
     this.live = null;
-    if (this.particles) { this.particles.geometry.dispose(); (this.particles.material as THREE.Material).dispose(); }
-    this.tapMarker.geometry.dispose();
-    (this.tapMarker.material as THREE.MeshBasicMaterial).map?.dispose();
-    (this.tapMarker.material as THREE.Material).dispose();
+    this.falling.dispose();
+    this.tapMarker.dispose();
     this.farm.dispose();
     this.sheepMats.dispose();
     this.markers.dispose();
-    this.skyTex.dispose();
-    for (const rt of this.pRTs.values()) rt.dispose();
-    this.pGround.geometry.dispose();
-    (this.pGround.material as THREE.Material).dispose();
+    this.sky.dispose();
+    this.stills.dispose();
     this.renderer.dispose();
     cv.remove();
     this.label.remove();
@@ -1401,41 +1097,7 @@ export class WorldView {
    * Not part of the contract: what the camera (and the sun's shadow camera) would draw, by kind — meshes and
    * triangles per `userData.kind` (or material/geometry type) for the perf budget.
    */
-  debugBreakdown(): Record<string, { calls: number; tris: number; shadowCalls: number; shadowTris: number }> {
-    const out: Record<string, { calls: number; tris: number; shadowCalls: number; shadowTris: number }> = {};
-    const fr = new THREE.Frustum(), sfr = new THREE.Frustum();
-    this.camera.updateMatrixWorld();
-    fr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-    const sc = this.sun.shadow.camera;
-    sc.updateMatrixWorld();
-    sfr.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
-    const seen = (o: THREE.Object3D): boolean => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || !seen(m)) return;
-      const mat = m.material as THREE.Material;
-      if (!mat.visible) return;
-      const g = m.geometry;
-      const tri = (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-      const inst = (m as unknown as THREE.InstancedMesh).isInstancedMesh ? (m as unknown as THREE.InstancedMesh).count : 1;
-      if (!inst) return;
-      const im = m as unknown as THREE.InstancedMesh;
-      if (im.isInstancedMesh && !im.boundingSphere) im.computeBoundingSphere();
-      if (!g.boundingSphere) g.computeBoundingSphere();
-      const cull = m.frustumCulled;
-      const sph = (im.isInstancedMesh ? im.boundingSphere! : g.boundingSphere!).clone().applyMatrix4(m.matrixWorld);
-      const inMain = !cull || fr.intersectsSphere(sph);
-      const inShadow = this.shadows && m.castShadow && (!cull || sfr.intersectsSphere(sph));
-      if (!inMain && !inShadow) return;
-      let k = (m.userData.kind as string | undefined) ?? "";
-      for (let p: THREE.Object3D | null = m.parent; !k && p; p = p.parent) k = (p.userData.kind as string | undefined) ?? "";
-      if (!k) k = m.name || `${mat.type}`;
-      const r = (out[k] ??= { calls: 0, tris: 0, shadowCalls: 0, shadowTris: 0 });
-      if (inMain) { r.calls++; const s = g.userData as Partial<LeafRuns>; r.tris += ((DRAWN_BACK.on ? s.far : undefined) ?? tri * 3) / 3 * inst - (s.seen ?? 0) / 3 * inst; }
-      if (inShadow) { r.shadowCalls++; r.shadowTris += ((g.userData as Partial<LeafRuns>)[DRAWN_BACK.on ? "farCasters" : "casters"] ?? tri * 3) / 3 * inst; }
-    });
-    return out;
-  }
+  debugBreakdown(): Breakdown { return drawBreakdown(this.scene, this.camera, this.sun, this.shadows); }
 
   /** Not part of the contract: render stats and the farmer/camera/land for the dev harness and probes. */
   debugStats(): {
@@ -1452,7 +1114,7 @@ export class WorldView {
     bushLevel: number;
     /** Native birds drawn (Phase 9). */
     birds: string[];
-    /** Look 2's light, or null for the current look. */
+    /** Look 2's light, or null for the first look. */
     look: LookLight | null;
     /** The clock that moves look 2's leaves, grass and creek (stands still when motion is reduced). */
     wind: number;
@@ -1475,7 +1137,7 @@ export class WorldView {
       farmer: { x: +F.x.toFixed(2), z: +F.z.toFixed(2), moving: Math.hypot(F.vx, F.vz) > 0.3, path: F.path.length, visible: this.walker.root.visible },
       camera: { x: +this.target.x.toFixed(2), z: +this.target.z.toFixed(2), halfW: +this.halfW.toFixed(2), gliding: !!this.focusAnim, held: this.camHold },
       land: Object.fromEntries([...this.land.values()].map((l) => [l.id, l.state])),
-      reveal: { area: this.reveal?.id ?? null, t: this.reveal?.t ?? 0, done: [...this.revealsDone] },
+      reveal: { area: this.reveal.running?.id ?? null, t: this.reveal.running?.t ?? 0, done: [...this.reveal.done] },
       prompt: this.promptTarget ? `${this.promptTarget.kind}:${this.promptTarget.id}` : "", keys: this.keysOn, sheepAt, zones: ZONES,
       bushLevel: this.farm.layers.bushII.visible ? 2 : this.farm.layers.bushI.visible ? 1 : 0,
       fantasy: [...this.ents.values()].filter((e) => e.ws.fantasy).map((e) => {
@@ -1511,7 +1173,7 @@ export class WorldView {
     lay.clover.visible = s !== 3;
     this.farm.dense.layer.visible = s !== 3 && !this.lite;
     this.ambient.setSeason(s);
-    this.buildParticles(L.particles, s);
+    this.falling.set(L.particles, s, this.time, this.target.x, this.target.z);
     this.updateLighting();
   }
 
@@ -1527,23 +1189,10 @@ export class WorldView {
     this.hemi.intensity = L.hemiI + (N.hemiI - L.hemiI) * n;
     this.farm.windowMat.emissiveIntensity = n * 1.6;
     this.ambient.setNight(n);
-    this.drawSky(lerpC(L.skyTop, N.skyTop), lerpC(L.skyBottom, N.skyBottom), n);
+    this.sky.draw(lerpC(L.skyTop, N.skyTop), lerpC(L.skyBottom, N.skyBottom), n);
   }
 
-  private drawSky(top: THREE.Color, bottom: THREE.Color, n: number): void {
-    const ctx = this.skyCanvas.getContext("2d");
-    if (!ctx) return;
-    const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, `#${top.getHexString(THREE.SRGBColorSpace)}`);
-    g.addColorStop(1, `#${bottom.getHexString(THREE.SRGBColorSpace)}`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1024, 512);
-    if (n > 0.02) {
-      ctx.fillStyle = `rgba(255, 250, 225, ${(n * 0.9).toFixed(3)})`;
-      for (const [x, y, r] of this.stars) ctx.fillRect(x, y, r, r * 1.6);
-    }
-    this.skyTex.needsUpdate = true;
-  }
+
   private animateNight(to: number): Promise<void> {
     if (this.nightAnim) {
       this.nightAnim.resolve();
@@ -1558,92 +1207,6 @@ export class WorldView {
     return new Promise((resolve) => {
       this.nightAnim = { from: this.night, to, t0: performance.now(), resolve };
     });
-  }
-
-  private buildParticles(cols: string[], season: number): void {
-    if (this.particles) {
-      this.scene.remove(this.particles);
-      this.particles.geometry.dispose();
-      (this.particles.material as THREE.Material).dispose();
-      this.particles = null;
-    }
-    if (!cols.length) return;
-    const snow = season === 3;
-    const n = snow ? 160 : season === 2 ? 60 : 44;
-    const geo = snow ? new THREE.OctahedronGeometry(0.09, 0) : new THREE.PlaneGeometry(0.28, 0.19);
-    const mat = snow
-      ? new THREE.MeshBasicMaterial({ color: "#ffffff" })
-      : new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 });
-    const mesh = new THREE.InstancedMesh(geo, mat, n);
-    mesh.frustumCulled = false;
-    const rng = mulberry32(this.seed * 31 + season);
-    const c = new THREE.Color();
-    // per particle: x, y, z, fall speed, sway phase, spin
-    this.particleData = new Float32Array(n * 6);
-    for (let i = 0; i < n; i++) {
-      c.set(cols[i % cols.length]!);
-      mesh.setColorAt(i, c);
-      const o = i * 6;
-      this.particleData[o] = (rng() - 0.5) * 70;
-      this.particleData[o + 1] = rng() * 9;
-      this.particleData[o + 2] = (rng() - 0.5) * 60;
-      this.particleData[o + 3] = snow ? 0.7 + rng() * 0.5 : 0.35 + rng() * 0.35;
-      this.particleData[o + 4] = rng() * 10;
-      this.particleData[o + 5] = 0.5 + rng() * 2;
-    }
-    this.particles = mesh;
-    this.scene.add(mesh);
-    this.stepParticles(0);
-  }
-
-  private readonly _m = new THREE.Matrix4();
-  private readonly _q = new THREE.Quaternion();
-  private readonly _e = new THREE.Euler();
-  private readonly _p = new THREE.Vector3();
-  private readonly _s = new THREE.Vector3(1, 1, 1);
-
-  private stepParticles(dt: number): void {
-    const mesh = this.particles;
-    if (!mesh) return;
-    const D = this.particleData;
-    for (let i = 0; i < mesh.count; i++) {
-      const o = i * 6;
-      D[o + 1]! -= D[o + 3]! * dt;
-      if (D[o + 1]! < 0) D[o + 1] = 9;
-      const ph = D[o + 4]! + this.time * 0.9;
-      this._p.set(this.target.x + D[o]! + Math.sin(ph) * 0.6, D[o + 1]!, this.target.z + D[o + 2]! + Math.cos(ph * 0.7) * 0.4);
-      this._e.set(ph * D[o + 5]!, ph * 0.5, ph * 0.3);
-      this._q.setFromEuler(this._e);
-      this._m.compose(this._p, this._q, this._s);
-      mesh.setMatrixAt(i, this._m);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  // ------------------------------------------------------------------ sparkles
-
-  private updateSparkle(sp: Sparkle): void {
-    const t = sp.t;
-    const life = clamp(t / 1.2, 0, 1);
-    const scale = life < 0.15 ? life / 0.15 : 1 - ease((life - 0.15) / 0.85);
-    for (let i = 0; i < sp.mesh.count; i++) {
-      const vx = sp.vel[i * 3]!, vy = sp.vel[i * 3 + 1]!, vz = sp.vel[i * 3 + 2]!;
-      this._p.set(sp.origin.x + vx * t * 0.8, sp.origin.y + vy * t - 2.6 * t * t, sp.origin.z + vz * t * 0.8);
-      this._e.set(t * 6 + i, t * 4, 0);
-      this._q.setFromEuler(this._e);
-      const s = Math.max(0.001, scale * (0.7 + (i % 3) * 0.3));
-      this._m.compose(this._p, this._q, new THREE.Vector3(s, s, s));
-      sp.mesh.setMatrixAt(i, this._m);
-    }
-    sp.mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  private removeSparkle(sp: Sparkle): void {
-    this.dirty = true;
-    const i = this.sparkles.indexOf(sp);
-    if (i >= 0) this.sparkles.splice(i, 1);
-    this.scene.remove(sp.mesh);
-    sp.mesh.dispose();
   }
 
   // ------------------------------------------------------------------ sheep entities
@@ -1662,7 +1225,7 @@ export class WorldView {
       ...newAnimState(), faceColor: new THREE.Color(geos.parts.face),
     };
     e.slot = this.slotSeq++ % 4;
-    const p = this.findSpot(zone, ws.id, e);
+    const p = findSpot(zone, ws.id, e, this.ents.values(), this.seed);
     e.x = e.tx = p[0];
     e.z = e.tz = p[1];
     this.scene.add(rig.root);
@@ -1719,67 +1282,6 @@ export class WorldView {
     // the sheep you're visiting keeps its ring but loses the outline, so its face reads up close
     e.rig.outline.visible = (e.selected && this.attended !== e.ws.id) || hovered;
     e.rig.outline.material = e.selected ? this.sheepMats.outlineSel : this.sheepMats.outlineHover;
-  }
-
-  private insetRect(zone: Zone, r: number): Rect {
-    const z = ZONES[zone];
-    const cx = (z.x0 + z.x1) / 2, cz = (z.z0 + z.z1) / 2;
-    return {
-      x0: Math.min(cx, z.x0 + r), x1: Math.max(cx, z.x1 - r),
-      z0: Math.min(cz, z.z0 + r), z1: Math.max(cz, z.z1 - r),
-    };
-  }
-
-  /** Best-candidate spot in a zone: far from the sheep already there. Deterministic per id. */
-  private findSpot(zone: Zone, id: string, self: Ent): [number, number] {
-    const r = this.insetRect(zone, self.radius);
-    const rng = mulberry32(hashString(id) ^ (this.seed * 7919) ^ hashString(zone));
-    const others: Ent[] = [];
-    for (const e of this.ents.values()) if (e !== self && e.zone === zone && e.removing < 0) others.push(e);
-    let best: [number, number] = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
-    let bestD = -Infinity;
-    for (let i = 0; i < 24; i++) {
-      const x = r.x0 + (r.x1 - r.x0) * rng();
-      const z = r.z0 + (r.z1 - r.z0) * rng();
-      let d = Infinity;
-      for (const o of others) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - o.radius - self.radius);
-      if (zone === "paddock") for (const [ou, ov, orad] of OBSTACLES) d = Math.min(d, Math.hypot(ou - x, -ov - z) - orad - self.radius);
-      if (d > bestD) { bestD = d; best = [x, z]; }
-    }
-    return best;
-  }
-
-  private separate(list: Ent[]): void {
-    for (let i = 0; i < list.length; i++) {
-      const a = list[i]!;
-      for (let j = i + 1; j < list.length; j++) {
-        const b = list[j]!;
-        if (a.zone !== b.zone) continue;
-        const dx = b.x - a.x, dz = b.z - a.z;
-        const d = Math.hypot(dx, dz);
-        const min = (a.radius + b.radius) * (a.nuzzle === b ? 0.8 : 1);
-        if (d >= min) continue;
-        const push = (min - d) * 0.5 * 0.5;
-        const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
-        a.x -= nx * push; a.z -= nz * push;
-        b.x += nx * push; b.z += nz * push;
-      }
-    }
-    const F = this.walkerOn() ? this.farmer : null;
-    for (const e of list) {
-      if (F) {
-        const dx = e.x - F.x, dz = e.z - F.z, d = Math.hypot(dx, dz), min = e.radius + 0.55;
-        if (d < min && d > 1e-4) { e.x = F.x + (dx / d) * min; e.z = F.z + (dz / d) * min; }
-      }
-      // the flock walks round the shade tree, the trough, the rocks and the bale in the home paddock
-      if (e.zone === "paddock") for (const [ou, ov, orad] of OBSTACLES) {
-        const dx = e.x - ou, dz = e.z + ov, d = Math.hypot(dx, dz), min = orad + e.radius * 0.8;
-        if (d < min) { const k = d > 1e-4 ? min / d : 0; e.x = d > 1e-4 ? ou + dx * k : ou + min; e.z = d > 1e-4 ? -ov + dz * k : -ov; }
-      }
-      const r = this.insetRect(e.zone, e.radius);
-      e.x = clamp(e.x, r.x0, r.x1);
-      e.z = clamp(e.z, r.z0, r.z1);
-    }
   }
 
   private syncTransforms(): void {
@@ -1911,7 +1413,7 @@ export class WorldView {
     if (!d || d.id !== ev.pointerId) return;
     const dx = ev.clientX - d.x, dy = ev.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) > 6) d.moved = true;
-    if (!d.moved || this.reveal) return;
+    if (!d.moved || this.reveal.running) return;
     const per = (2 * this.halfW) / (this.container.clientWidth || 1);
     const perUp = per / Math.sin(ISO_PITCH);
     const t = new THREE.Vector3(d.tx, 0, d.tz).addScaledVector(SCREEN_RIGHT, -dx * per).addScaledVector(SCREEN_UP, dy * perUp);
@@ -1947,7 +1449,7 @@ export class WorldView {
       this.renderer.domElement.style.cursor = this.mode === "pan" ? "grab" : "";
       return;
     }
-    if (this.reveal) return;
+    if (this.reveal.running) return;
     const hit = this.pick(this.ndc(ev));
     if (this.mode === "walk" && !this.walker.root.visible) this.walker.root.visible = true;
     if (hit?.kind === "sheep") { if (this.mode === "walk") this.visitSheep(hit.id); else this.handlers.onSheep(hit.id); return; }
@@ -2009,7 +1511,7 @@ export class WorldView {
     if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
     const k = ev.key.toLowerCase();
     this.dirty = true;
-    if (!this.keysOn || this.reveal) return;
+    if (!this.keysOn || this.reveal.running) return;
     if (k === "tab") {
       const a = document.activeElement;
       if (a && a !== document.body && a !== this.renderer.domElement) return;
@@ -2073,7 +1575,7 @@ export class WorldView {
     // the farmer, brushing and the reveal keep real time even when frames are slow (software GL): small substeps
     const raw = this.lastRaw < 0 ? 0 : Math.min(0.25, (now - this.lastRaw) / 1000);
     this.lastRaw = now;
-    if (this.walkerOn() && !this.reveal) { for (let left = raw; left > 1e-6; left -= 0.05) this.stepFarmer(Math.min(0.05, left)); }
+    if (this.walkerOn() && !this.reveal.running) { for (let left = raw; left > 1e-6; left -= 0.05) this.stepFarmer(Math.min(0.05, left)); }
     else this.walker.pose(0, this.reduced ? 0 : dt, this.time);
     this.stepBrush(raw);
     this.stepReveal(raw);
@@ -2083,11 +1585,11 @@ export class WorldView {
       const f = this.focusAnim;
       const p = clamp((now - f.t0) / f.dur, 0, 1);
       const e = ease(p);
-      const to = !this.camHold && this.mode === "walk" && !this.reveal ? this.followPoint() : f.to;
+      const to = !this.camHold && this.mode === "walk" && !this.reveal.running ? this.followPoint() : f.to;
       this.target.lerpVectors(f.from, to, e);
       this.halfW = f.h0 + (f.h1 - f.h0) * e + Math.sin(p * Math.PI) * f.lift;
       if (p >= 1) this.focusAnim = null;
-    } else if (this.mode === "walk" && !this.camHold && !this.reveal) {
+    } else if (this.mode === "walk" && !this.camHold && !this.reveal.running) {
       const to = this.followPoint();
       const k = this.reduced ? 1 : 1 - Math.exp(-dt * 3.2);
       this.target.x += (to.x - this.target.x) * k;
@@ -2110,7 +1612,7 @@ export class WorldView {
         if (e.spawn >= 0) { e.spawn += dt; if (e.spawn > 0.45) e.spawn = -1; }
         stepSheep(e, dt, this.flockCtx);
       }
-      this.separate(live);
+      separate(live, this.walkerOn() ? this.farmer : null);
       this.puffs.step(dt);
       this.bubble.step(dt);
       for (let i = this.dying.length - 1; i >= 0; i--) {
@@ -2118,7 +1620,7 @@ export class WorldView {
         e.removing += dt;
         if (e.removing > 0.35) { this.destroyEnt(e); this.dying.splice(i, 1); }
       }
-      this.stepParticles(dt);
+      this.falling.step(dt, this.time, this.target.x, this.target.z);
       // chimney smoke: soft puffs that swell, drift downwind and thin out
       const S = this.farm.smoke, at = this.farm.smokeAt;
       for (let i = 0; i < S.length; i++) {
@@ -2129,11 +1631,7 @@ export class WorldView {
       }
       this.ambient.step(dt, this.time, this.target.x, this.target.z, this.halfW);
       this.nativeBirds.update(dt);
-      for (const sp of [...this.sparkles]) {
-        sp.t += dt;
-        if (sp.t >= 1.2) this.removeSparkle(sp);
-        else this.updateSparkle(sp);
-      }
+      this.sparkles.step(dt);
     } else if (this.walkerOn()) {
       // reduced motion: settle the flock round the farmer at once, and only when the flock or the farmer changed
       // (one separation step a frame takes many frames to settle, and each would be a redraw)
@@ -2141,22 +1639,16 @@ export class WorldView {
       if (key !== this.layoutKey) {
         this.layoutKey = key;
         const live = [...this.ents.values()];
-        for (let i = 0; i < 60; i++) this.separate(live);
+        for (let i = 0; i < 60; i++) separate(live, this.walkerOn() ? this.farmer : null);
       }
     }
     this.syncTransforms();
     this.stepDog(dt);
-    this.stepBlobs();
+    this.stepContact();
     // (reduced motion: still hearts keep real time, so a slow machine doesn't redraw them for many frames)
     this.hearts.step(this.reduced ? raw : dt);
     this.placeBubble();
-    if (this.tapMarker.visible) {
-      this.tapT += dt;
-      const s = 1 + Math.sin(this.tapT * 6) * 0.08;
-      this.tapMarker.scale.set(s, 1, s);
-      (this.tapMarker.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - Math.max(0, this.tapT - 0.8) * 2);
-      if (!this.farmer.path.length && this.tapT > 0.4) this.tapMarker.visible = this.tapT < 1.3;
-    }
+    this.tapMarker.step(dt, this.farmer.path.length > 0);
 
     if (this.hoverDirty && this.pointer && !this.drag?.moved) {
       this.hoverDirty = false;
@@ -2195,8 +1687,8 @@ export class WorldView {
   /** Something is animating under reduced motion (a few things still play out: a walk, a fade, a reveal). */
   private busy(): boolean {
     const F = this.farmer;
-    return !!(this.focusAnim || this.nightAnim || this.reveal || this.brushing || this.drag || this.tapMarker.visible
-      || this.hearts.active || this.puffs.active || this.sparkles.length || this.dying.length || this.keys.size
+    return !!(this.focusAnim || this.nightAnim || this.reveal.running || this.brushing || this.drag || this.tapMarker.visible
+      || this.hearts.active || this.puffs.active || this.sparkles.active || this.dying.length || this.keys.size
       || F.path.length || F.chase || Math.abs(F.vx) + Math.abs(F.vz) > 1e-3 || this.panVel.lengthSq() > 1e-4
       || (this.detail === "auto" && !this.lite && !this.autoLite.done));
   }
@@ -2230,24 +1722,13 @@ export class WorldView {
     }
   }
 
-  /** Soft contact shadows under the sheep, the dogs and the farmer (one instanced draw). */
-  private readonly _bm = new THREE.Matrix4();
-  private stepBlobs(): void {
-    let n = 0;
-    const put = (x: number, z: number, r: number, sx = 1) => {
-      if (n >= this.blobs.instanceMatrix.count) return;
-      this._bm.makeScale(r * sx, 1, r);
-      this._bm.setPosition(x, groundY(x, -z) + 0.05, z);
-      this.blobs.setMatrixAt(n++, this._bm);
-    };
-    for (const e of this.ents.values()) {
-      const r = e.geos.dims.L * e.geos.dims.rootScale * 0.62;
-      put(e.x, e.z, r);
-    }
-    if (this.walker.root.visible) put(this.farmer.x, this.farmer.z, 0.62);
-    for (const k of DOG_KINDS) { const d = this.dogs[k]; if (d.visible) put(d.x, d.z, d.kind === "maremma" ? 0.8 : d.kind === "terrier" ? 0.4 : 0.55); }
-    this.blobs.count = n;
-    this.blobs.instanceMatrix.needsUpdate = true;
+  private stepContact(): void {
+    const c = this.contact;
+    c.begin();
+    for (const e of this.ents.values()) c.put(e.x, e.z, e.geos.dims.L * e.geos.dims.rootScale * 0.62);
+    if (this.walker.root.visible) c.put(this.farmer.x, this.farmer.z, 0.62);
+    for (const k of DOG_KINDS) { const d = this.dogs[k]; if (d.visible) c.put(d.x, d.z, d.kind === "maremma" ? 0.8 : d.kind === "terrier" ? 0.4 : 0.55); }
+    c.end();
   }
 
   private stepDog(dt: number): void {

@@ -8,10 +8,11 @@ passing unit tests do not prove the game runs. Spec: `docs/CONTRACTS.md` §7.
 
 | Command | What it does |
 |---|---|
-| `npm run probe` | build, then smoke → play → panels → colour → breeds → breedlooks → woolstore → craft → rare → show → chapters → ui → life → birds → world → hotspots → dressing → look2 → voices → tutorial → lessons → ceremony → video; summary table; exit 1 on any failure |
+| `npm run probe` | build, then every step in `ALL` (`run.mjs`), in that order; summary table; exit 1 on any failure. Over two hours without a GPU |
+| `npm run probe:changed` | build, then smoke and the steps `routes.mjs` gives for your uncommitted changes. `-- origin/complete-game` compares with a branch; `-- --plan` only prints the steps |
 | `npm run probe:quick` | build, then smoke only |
 | `node packages/game/probe/run.mjs play panels` | build, then just the named steps |
-| `node packages/game/probe/<step>.mjs` | one step standalone (smoke, play, panels, life, tutorial, rare, video) |
+| `node packages/game/probe/<step>.mjs` | one step standalone (any step) |
 | `npm run probe:shot -- "?seed=7&panel=vet" vet` | build and screenshot any deep link to `out/vet.png` (`--no-ready` for builds without the controller) |
 | `npm run serve` | build and serve on `0.0.0.0:4173` for a human; prints the LAN URL |
 
@@ -50,6 +51,15 @@ step gives up, for a box that other work keeps busy; it never relaxes a rule.
   `money >= 0`; `flock.length <= flockCap`; `act` never goes down; no accepted
   order is still open past its `deadline`; and if any mating was planned, a lamb
   was born unless illness or loss was reported.
+- **breedlooks.mjs**: one portrait per breed plus a crossbred lamb (`out/breedlooks/`); a bred lamb's snapshot carries its blend
+  (shares sum to 1, the parents' breeds); a forecast with a long shot shows one marker swatch outside the ten.
+- **woolstore.mjs**: a shearing adds one lot per adult (none with auto-sell on); three lots sold by real clicks pay the price on
+  each button and lower that wool type's meter. Shots `woolshed`, `market-wool-before`, `market-wool-after`.
+- **craft.mjs**: socks queued by real clicks are finished after three seasons, never two stages in one, at a quality inside the
+  band the forecast showed; selling them pays the item price and lowers the socks meter by 0.10. Shots `craft-*`.
+- **world.mjs**: walk mode (the farmer follows a path to a clicked sheep, then its card opens), pan mode (minimap, signposts,
+  kept after a reload), and buying the creek flats: the reveal plays, the cap rises by four, the farmer can walk in. Slow (20
+  minutes or more without a GPU). Shots `world-walk-*`, `world-pan-*`, `world-reveal-*`, `world-lite`, `world-1024`.
 - **panels.mjs**: deep-links each panel in `PANELS` (`?panel=<name>`, plus
   `&act=N` for gated panels), waits for `body[data-panel=<name>]`, and
   screenshots `panel-<name>.png`. Fails on console errors.
@@ -111,7 +121,7 @@ step gives up, for a box that other work keeps busy; it never relaxes a rule.
   drops shadows, ambient life and triangles; auto detail with every frame slowed to ~55 ms goes lite and toasts
   once (not again after a reload); `detail=full` never switches. Before/after sheets:
   `node probe/dressing-sheet.mjs <beforeDir>`.
-- **look2.mjs**: the opt-in new look (`?look=2`), into `out/look2/` with `perf.json`. Four seasons over the flock by
+- **look2.mjs**: the default look (look 2), into `out/look2/` with `perf.json`. Four seasons over the flock by
   day and night (≤ 150 draw calls), four seasons in Pan (≤ `PAN_TRIS` triangles), and the four pieces of land bought
   in turn: locked before, open after, revealed once and in order, draw calls not piling up, no console errors. Shots:
   `<season>[-night]`, `<season>-pan`, `land-<area>-{before,during,after}`.
@@ -191,7 +201,8 @@ Defined in `docs/CONTRACTS.md` §6. In short:
    `waitState`, `settle`, `screenshot`, `assertNoErrors`). Use `ctx.artifact(path)` and
    `ctx.note(text)` to add lines to the summary. Throw `ProbeError` to fail.
 2. End the file with `if (isMain(import.meta.url)) runSteps([step]);`.
-3. Register it in `ALL` in `run.mjs`.
+3. Register it in `ALL` in `run.mjs`, add it to the files it covers in `routes.mjs`, and describe it under Steps above
+   (`src/architecture.test.ts` checks all three).
 4. Derive expectations from game rules, such as "a planned mating yields a
    lamb". Don't assert pixel values. Screenshots are for a human, or an agent
    using the Read tool, to look at.
