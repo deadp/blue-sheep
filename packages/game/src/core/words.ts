@@ -20,8 +20,12 @@ export const LONG_SHOT = 0.08;
 /** True when a chance is a long shot (above zero, under `LONG_SHOT`). */
 export const isLongShot = (p: number): boolean => p > 0 && p < LONG_SHOT;
 
-/** Below this chance an outcome is not mentioned at all (no "long shot" at one in a million). */
+/** Below this chance an outcome is left out of the lists of what may come; asked for by name (the goal), it is "faint". */
 export const MENTION_MIN = 0.005;
+/** Below this a chance is as good as none. */
+const FAINT_MIN = 1e-6;
+/** True when a chance is real, but too small to call a long shot. */
+export const isFaint = (p: number): boolean => p >= FAINT_MIN && p < MENTION_MIN;
 /** From here a chance reads "almost certain"; from `CERTAIN` it reads "certain, as far as you know". */
 export const ALMOST = 0.95;
 export const CERTAIN = 0.995;
@@ -50,9 +54,9 @@ export function oddsLabel(p: number): string {
   return bandOf(p)?.label ?? "Next to no chance";
 }
 
-/** The short odds word for a hint chip ("good odds", "long shot"); "no" under `MENTION_MIN`. */
+/** The short odds word for a hint chip ("good odds", "long shot"); "faint" under `MENTION_MIN`, and "no" only where the sentence says none. */
 export function oddsHint(p: number): string {
-  return bandOf(p)?.hint ?? "no";
+  return bandOf(p)?.hint ?? (isFaint(p) ? "faint" : "no");
 }
 
 /** "<1%" and ">99%" rather than a flat 0% or 100% that sounds surer than the odds. */

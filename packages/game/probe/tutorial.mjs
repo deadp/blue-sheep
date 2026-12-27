@@ -93,6 +93,14 @@ export const arrowTip = (g) => g.page.evaluate(() => {
 });
 
 /**
+ * Did the click just made do its work? Waits for `fn`, then reads it once more: on a slow box the wait can give up after the
+ * click has landed, and a second click would then hit whatever stands there now (the ram beside the ewe).
+ * @param {import("./lib/browser.mjs").GamePage} g @param {(arg: any) => boolean} fn @param {unknown} arg
+ */
+export const landed = async (g, fn, arg) =>
+  (await g.page.waitForFunction(fn, arg, { timeout: 1_200 }).then(() => true, () => false)) || (await g.page.evaluate(fn, arg));
+
+/**
  * Click a sheep in the field where the arrow points (a little below its head); fall back to opening its card.
  * @param {import("./lib/browser.mjs").GamePage} g @param {string} id @param {number} nextStep
  * @returns {Promise<"click" | "act">}
@@ -102,7 +110,7 @@ async function clickSheep(g, id, nextStep) {
   if (tip) {
     for (const dy of [22, 34, 12]) {
       await g.page.mouse.click(tip.x, tip.y + dy);
-      const ok = await g.page.waitForFunction((n) => /** @type {any} */ (window).__game.tutorial()?.step === n, nextStep, { timeout: 1_200 }).then(() => true, () => false);
+      const ok = await landed(g, (n) => /** @type {any} */ (window).__game.tutorial()?.step === n, nextStep);
       if (ok) return "click";
     }
   }
@@ -126,7 +134,7 @@ async function openSheep(/** @type {import("./lib/browser.mjs").GamePage} */ g, 
   if (tip) {
     for (const dy of [22, 34, 12]) {
       await g.page.mouse.click(tip.x, tip.y + dy);
-      const ok = await g.page.waitForFunction((i) => document.body.dataset.panel === "sheep" && /** @type {any} */ (window).__game.state() && document.querySelector("#overlay [data-findmate]")?.getAttribute("data-findmate") === i, id, { timeout: 1_200 }).then(() => true, () => false);
+      const ok = await landed(g, (i) => document.body.dataset.panel === "sheep" && /** @type {any} */ (window).__game.state() && document.querySelector("#overlay [data-findmate]")?.getAttribute("data-findmate") === i, id);
       if (ok) return "click";
       if ((await g.panel()) !== "") await g.act({ type: "close" });
     }

@@ -14,7 +14,7 @@ import {
   type Job,
   type GameState, type Goal, type PetId, type SeasonReport, type Sheep, type UpgradeId,
 } from "./core/index.js";
-import { Hold, WorldView, type AreaId, type Hotspot, type LandInfo, type MoveMode, type PetKind, type WorldSheep, type WorldSnapshot, type Zone } from "./world3d/index.js";
+import { Hold, WorldView, type AreaId, type Hotspot, type LandInfo, type LookLight, type MoveMode, type PetKind, type WorldSheep, type WorldSnapshot, type Zone } from "./world3d/index.js";
 import {
   Overlay, panelNamed, defaultView, delegateActions, hudHtml, panelOptions, renderPanel, toast,
   mentorHtml, tutorialStepMet, tutorialTarget, lessonShown, lessonTarget, lessonMentorHtml,
@@ -110,6 +110,7 @@ export class App {
   private readonly overlay: Overlay;
   private reduced: boolean;
   private move: MoveMode;
+  private look: LookLight | null = null;
   /** The Detail setting (or `?detail=` / `?lite=1` for this page), and whether auto has gone lite. */
   private detail: DetailPref;
   private autoWentLite = false;
@@ -143,6 +144,8 @@ export class App {
     if (q.get("fresh") === "1") { try { localStorage.removeItem(SAVE_KEY); } catch { /* private mode */ } }
     this.reduced = q.get("nomotion") === "1" || this.loadMotionPref();
     // ?lite=1 and ?detail=… pin the detail for this page (probes pin it so software GL never flips a screenshot)
+    // ?look=1 is the first look, kept to compare; &light=morning|afternoon is the sun of the default one
+    if (q.get("look") !== "1") this.look = q.get("light") === "morning" ? "morning" : "afternoon";
     const qd = q.get("detail");
     this.detail = q.get("lite") === "1" ? "lite" : qd === "auto" || qd === "full" || qd === "lite" ? qd : this.loadDetailPref();
     this.move = q.get("move") === "pan" || q.get("move") === "walk" ? (q.get("move") as MoveMode) : this.loadMovePref();
@@ -253,7 +256,7 @@ export class App {
         try { told = localStorage.getItem(AUTOLITE_TOLD_KEY) === "1"; localStorage.setItem(AUTOLITE_TOLD_KEY, "1"); } catch { /* private mode */ }
         if (!told) toast("Switched to a lighter look for smoother play — change in Settings", 5200);
       },
-    }, { seed: this.state.seed, reducedMotion: this.reduced, move: this.move, detail: this.worldDetail() });
+    }, { seed: this.state.seed, reducedMotion: this.reduced, move: this.move, detail: this.worldDetail(), ...(this.look ? { look: this.look } : {}) });
     this.autoWentLite = false;
     this.view.detail = { pref: this.detail, now: this.worldDetail() === "lite" ? "lite" : "full" };
     this.world.setSnapshot(this.snapshot());
@@ -295,6 +298,8 @@ export class App {
   private chimeTimers: ReturnType<typeof setTimeout>[] = [];
   /** Probe only: stand-in sheep added to the world snapshot (`__game.debug.crowd`). */
   private debugCrowd = 0;
+  /** Probe only: wool colours laid over the flock in turn (`__game.debug.dye`), to judge every colour family in one light. */
+  private debugDye: string[] = [];
 
   /** Stop any chimes still waiting to play (the Skip button, or a new report). */
   private clearChimes(): void {
@@ -530,6 +535,8 @@ export class App {
     for (let k = 0; k < this.debugCrowd && flockOut.length; k++) {
       out.push({ ...flockOut[k % flockOut.length]!, id: `crowd${k}`, name: `Crowd ${k}`, zone: landZoneFor(s, placed.n), marker: null });
     }
+    const dye = this.debugDye;
+    if (dye.length) out.forEach((w, i) => { out[i] = { ...w, wool: dye[i % dye.length]!, pattern: "solid", fantasy: "" }; });
     for (const id of s.market) {
       const x = s.sheep[id];
       if (x && !s.flock.includes(id)) out.push(this.worldSheep(x, "market", id === selected ? "selected" : null));
@@ -1275,6 +1282,8 @@ export class App {
           } as WorldSheep, px),
         /** What the world would draw now, by kind (meshes, triangles, shadow-pass meshes), for the perf budget. */
         breakdown: () => this.world.debugBreakdown(),
+        /** Lay these wool colours (hex) over the flock in turn (a colour sheet for probes; not saved). */
+        dye: (hexes: string[]) => { this.debugDye = hexes; this.world.setSnapshot(this.snapshot()); },
         /** Lambing chimes: asked for, really sounded (never before the first tap, never when muted), why the last one did not, and how many are still waiting to play. */
         chimes: () => ({ ...this.voices.chimeStats(), pending: this.chimeTimers.length }),
         /** The voice params of the last bleat (played or not: `played`/`reason` say which). */

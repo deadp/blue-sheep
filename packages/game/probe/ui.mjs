@@ -1,6 +1,7 @@
 // UI probe: every panel, the HUD (and its bag tray) at 1280×800 and 1024×768.
 // Rules checked (the felt UI foundation, DESIGN-v3 §15 items 16, 21, 25):
 //  - the HUD's pieces never overlap each other at either size (season, coins, flock, goal tag, bag, next season);
+//  - nor do they cover the world's controls hint (walk) or minimap (pan);
 //  - every visible button in the HUD, the tray and each panel is at least 36 px in both directions (hit target);
 //  - every panel fits the viewport (its frame is on screen; long content scrolls inside it);
 //  - no genotype strings and (before the numbers unlock) no "%" in any visible panel text.
@@ -47,7 +48,7 @@ function measure(page) {
       if (r.bottom < 0 || r.top > innerHeight) continue;
       if (r.width < MIN - 0.5 || r.height < MIN - 0.5) small.push(`${b.tagName.toLowerCase()}.${String(b.className).trim().replace(/\s+/g, ".")} "${(b.textContent ?? "").trim().slice(0, 24)}" ${Math.round(r.width)}×${Math.round(r.height)}`);
     }
-    const pieces = [...document.querySelectorAll("#hud [data-hud-piece]")].filter(vis).map((el) => ({ name: /** @type {HTMLElement} */ (el).dataset.hudPiece, r: el.getBoundingClientRect() }));
+    const pieces = [...document.querySelectorAll("#hud [data-hud-piece], .w3d-hint, .w3d-mm")].filter(vis).map((el) => ({ name: /** @type {HTMLElement} */ (el).dataset.hudPiece ?? (el.matches(".w3d-mm") ? "minimap" : "controls hint"), r: el.getBoundingClientRect() }));
     const overlaps = [];
     for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) {
       const a = pieces[i].r, b = pieces[j].r;
@@ -87,7 +88,7 @@ export const ui = {
       await g.page.setViewportSize(size);
       const w = size.width;
       // ---- the HUD alone, early and late, with the bag tray closed and open
-      for (const [label, q] of [["fresh", "?seed=7&fresh=1&nomotion=1"], ["act3", "?seed=7&fresh=1&nomotion=1&act=3"]]) {
+      for (const [label, q] of [["fresh", "?seed=7&fresh=1&nomotion=1"], ["act3", "?seed=7&fresh=1&nomotion=1&act=3"], ["pan", "?seed=7&fresh=1&nomotion=1&act=3&move=pan"]]) {
         await g.boot(q);
         await g.act({ type: "close" });
         await g.waitPanel("");
@@ -112,6 +113,7 @@ export const ui = {
         try {
           await g.boot(`?seed=7&fresh=1&nomotion=1${p.act !== undefined ? `&act=${p.act}` : ""}${p.rare ? `&rare=${p.rare}` : ""}&panel=${p.name}`);
           await g.waitPanel(p.name);
+          if (p.click) await g.page.click(p.click); // a panel's other tabs
           await g.page.waitForTimeout(200);
           const m = await measure(g.page);
           check(name, m);

@@ -2,6 +2,7 @@
 // item exists with a quality inside the band the forecast showed (10-90 percentile, one retry seed allowed);
 // no job advances two stages in a season; selling the socks pays the item price and lowers the socks meter by
 // exactly 0.10. Screenshots: craft-bench.png (queued job), craft-forecast.png, craft-report.png, craft-items.png, craft-market.png.
+import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
 
 /** @param {any} g @param {any} ctx @param {number} seed */
@@ -98,3 +99,5 @@ export const craft = {
     throw new ProbeError(`finished quality fell outside the forecast band on two seeds (last seed ${used})`);
   },
 };
+
+if (isMain(import.meta.url)) await runSteps([craft]);

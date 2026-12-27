@@ -60,7 +60,7 @@ export function birdCardHtml(state: GameState, id: BirdId): string {
   const list = birdConditions(state, id);
   const checklist = `<ul class="plain bird-needs" data-bird-needs="${id}">${list.map((c) => `<li data-met="${c.met ? 1 : 0}">${icon(c.met ? "check" : "lock", "inl")} ${esc(c.label)}</li>`).join("")}</ul>`;
   return `<div class="sheep-card animal-card bird-card" data-bird="${id}" data-here="${here ? 1 : 0}">
-    <div class="sc-stage pet-stage" style="--bg:#dcebd6">${icon("bird", "xl")}</div>
+    <div class="sc-stage pet-stage" style="--bg:#dcebd6"><span class="bird-art">${icon("bird", "xl")}</span></div>
     <div class="sc-name"><h2 class="nm">${esc(birdName(id, true))}</h2></div>
     <div class="sc-persona"><span class="persona calm">${icon("bird")}${esc(BIRD_KIND[id])}</span></div>
     ${here ? careHtml(state, id) : `<p class="meta">Not on the farm. It comes when all of these hold:</p>${checklist}`}

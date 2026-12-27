@@ -5,26 +5,14 @@ A cozy, turn-based sheep-breeding game built on realistic genetics (TypeScript, 
 Done: the v3 design is fully built, from pigment colours and breeds to the Golden Fleece ending.
 
 ## Now
-- Default branch complete-game. CI (typecheck and unit tests, homelab runner) runs on PRs since 22-10-2026 (#14).
-- v3 phases 1 to 6 are done: genetics library, pigment colours, breeds and wool types,
-  wool store and demand meters, woolshed crafting queue, fantasy wools (15-10-2026).
-- Fleece looks: style e (felted shell with curl shader) is the default; steel wool has ringlets. Cloud wool uses cumulus
-  variant 1 (billows) by default since 08-12-2026; `?cloudv=0|2|3` keep the old look and the other variants.
-- Phase 7 steps A and B are built on branch phase7-port (07-12-2026): the A&P show, item and wool-type orders, Signature knit,
-  Golden Fleece checklist, pōhutukawa summer red (A), and the Golden Fleece as the ending (B), on origin's six-chapter ladder.
-  They were first built on a stale clone (branch phase7-local-30-11, now superseded) and ported; the render speed pass came with them.
-- Lambing ceremony steps 1 and 2 of 3 are built (#23). Preview workflow: a push to `queue/q<id>` deploys `preview/q<id>` (#25).
-- Lambing ceremony step 3 (probe and screenshots, first-of-kind glow fix) is built on phase7-port (08-12-2026).
-- Phase 7 is done (08-12-2026); step C: the sim farmer plays each chapter's goal; the market offers a coloured ewe in Hidden
-  colours and, softly, one of a missing rainbow colour in the last chapter (kept by the user, 08-12-2026).
-  Blind seeds 1-30: chapter arrivals 1, 3, 14, 19, 29 against targets 1, 5, 11, 18, 27; Golden Fleece 83 %, median season 43 (target 80 %, 36).
-- Phase 8 (river valley) merged (#36, 08-12-2026): the terraces and the high country (cap max 48), bush edge I/II, pan to every place.
-- Phase 9 (native birds) built on branch phase9-birds (09-12-2026): six birds, plantings and traps, flystrike, the powers, the bird
-  card, birds in the world, calls. Phase 10 (Blender refresh) is dropped for now (docs/PLAN-v3.md).
-- Balance: measured on held-out seeds 31-60 only (the farmer is tuned on 1-30). Baseline 33 %; with the rainbow judged over the
-  year (11-12-2026) the blind farmer wins the Golden Fleece 44 % (target 80 %). BACKLOG "Retune on held-out seeds".
-- Known follow-ups, not started: forecast paint triangle and rainbow ring, and flock rendering cost at play zoom.
-- Done check is npm test, npm run typecheck and npm run probe (screenshots must be opened and checked).
+- Default branch `complete-game`. CI (typecheck and unit tests, homelab runner) runs on PRs.
+- The v3 design is built: phases 1 to 9 (pigment colours, breeds, wool store, woolshed, rare wools, the show and the Golden Fleece
+  ending, river valley, native birds) and the lambing ceremony. Phase 10 (Blender refresh) is dropped for now.
+- Look 2 is the default look on branch `look2`; `?look=1` draws the first one. Never seen on a real graphics card.
+- Agent-friendly structure (branch `look2`, 26-12-2026): contracts split by section, `probe:changed`, architecture
+  rules in `npm test`, `world3d/index.ts` split into modules.
+- Balance: on held-out seeds 31-60 the blind farmer wins the Golden Fleece 44 % (target 80 %).
+- Open work is in `docs/BACKLOG.md`; past measurements and reasons in `docs/history/BACKLOG-2026.md`.
 
 ## Decisions
 - 26-09-2026: complete game built: 3D farm, five-act story, orders, fair, vet, visiting rams.
@@ -48,8 +36,13 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 08-12-2026: Phase 7 done (Golden Fleece 83 % of 30 blind seeds, median season 43 vs 36 accepted). Phase 8: pan camera for all saves; high country built empty; money sink waits for Phase 9's plantings.
 - 11-12-2026: the Golden Fleece's rainbow is judged over the year (a colour counts if a sheep of it was on the farm since spring).
 - 09-12-2026: Phase 8 merged (#36). Phase 9: the kea ships with the other five birds; the kiwi berry dye is out (colour stays genetic).
+- 25-12-2026: look 2 defaults to afternoon light and velvet fleece; it stays opt-in until the user has seen it on their own machine.
+- 26-12-2026: look 2 becomes the default without waiting for the user's own playtest ("assume it's fine"); `?look=1` keeps the first look.
+- 26-12-2026: contracts live one section per file, "CONTRACTS §N" keeps working through the index; the architecture rules are a test.
 
 ## Next action
-`Retune continues on held-out seeds (44 % now, target 80 %): the last chapter starts late (chapter 5 takes ~14 seasons against 9) and 13 of 27 held-out farms never finish the Golden Fleece; diagnose on seeds 1-30, measure on 31-60.`
+`Every probe step has passed on look2 (27-12-2026, run in batches). The user says whether to open a pull request into complete-game.`
 
-Last updated: 11-12-2026
+Then: `Retune on held-out seeds (44 % now, target 80 %): measure the baseline again on the current sampler, then look at why chapter 5 takes ~14 seasons against 9.`
+
+Last updated: 27-12-2026

@@ -17,7 +17,9 @@ export const CHROME_ARGS = [
   "--enable-unsafe-swiftshader",
 ];
 export const VIEWPORT = { width: 1280, height: 800 };
-export const READY_TIMEOUT_MS = 20_000;
+/** `PROBE_SLOW=<n>`: wait n times longer before giving up, for a box that other work keeps busy. It changes only the waits, never a rule. */
+export const SLOW = Math.max(1, Number(process.env.PROBE_SLOW) || 1);
+export const READY_TIMEOUT_MS = 20_000 * SLOW;
 
 /**
  * SwiftShader splits every draw across one worker thread per CPU and waits for all of them. When the box has
@@ -93,6 +95,11 @@ export class GamePage {
     this.baseUrl = baseUrl;
     /** @type {string[]} */
     this.errors = [];
+    if (SLOW > 1) {
+      page.setDefaultTimeout(30_000 * SLOW);
+      const wait = page.waitForFunction.bind(page);
+      /** @type {any} */ (page).waitForFunction = (/** @type {any} */ fn, /** @type {any} */ arg, /** @type {any} */ o) => wait(fn, arg, o?.timeout ? { ...o, timeout: o.timeout * SLOW } : o);
+    }
     page.on("console", (msg) => {
       logFileOnly(`  [console.${msg.type()}] ${msg.text()}`);
       if (msg.type() === "error") this.errors.push(`console.error: ${msg.text()}`);
@@ -138,7 +145,7 @@ export class GamePage {
       const g = /** @type {any} */ (window).__game;
       if (typeof g?.settled !== "function") return;
       return Promise.race([g.settled(), new Promise((r) => setTimeout(r, ms))]);
-    }, timeout).catch(() => {});
+    }, timeout * SLOW).catch(() => {});
   }
 
   /** Save a full-viewport PNG to probe/out/<name>.png (after the world has settled) and return its path. @param {string} name */
@@ -190,6 +197,7 @@ export class GamePage {
 
   /** Poll until fn(state) is truthy. @param {(s: any) => boolean} fn @param {string} what @param {number} [timeout] */
   async waitState(fn, what, timeout = 15_000) {
+    timeout *= SLOW;
     const end = Date.now() + timeout;
     let s;
     while (Date.now() < end) {

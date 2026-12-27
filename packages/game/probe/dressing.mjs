@@ -5,8 +5,11 @@
 // Rules checked:
 //  - `?detail=lite` (and `?lite=1`) render with no shadows and fewer triangles than full, in every view;
 //  - full detail does not draw ambient life in lite; lite has no ambient life;
+//  - look 2 is the default, `?look=1` keeps the first look, and the look only changes the drawing: same state, same sheep positions, at most 150 draw calls;
+//    so is each other `?wool=`; with `nomotion=1` the breeze and creek stand still, and with motion they run;
 //  - auto-lite: with every frame slowed to ~55 ms, `detail=auto` measures ~5 s (median > 40 ms), switches to lite and
 //    toasts once;
+//    frames of over a second switch it too;
 //    the Detail setting stays "Auto"; a reload does not toast again; `detail=full` never switches.
 // Screenshots: out/dressing/<view>.png (+ <view>-lite.png), perf in out/dressing/perf.json.
 import fs from "node:fs";
@@ -82,6 +85,37 @@ export const dressing = {
     ctx.note(`lite (calls/tris): ${sum("lite")}`);
     if (process.env.DRESS_BEFORE === "1") return; // the old build has no auto-lite
 
+    // the look (`?look=1` against the default) changes how the farm is drawn, never the game: the same farm, the same places on screen, within the draw budget
+    {
+      const seen = [];
+      for (const [name, q] of [["look1", "&look=1"], ["look2-morning", "&light=morning"], ["look2-afternoon", ""], ["wool0", "&wool=0"], ["wool2", "&wool=2"], ["wool3", "&wool=3"]]) {
+        const g = await ctx.newPage();
+        const w = await frameView(g, `?seed=7&fresh=1&nomotion=1&act=3&detail=full${q}`, [-19, 1.5, 11], false);
+        const file = path.join(DIR, `${name}.png`);
+        await g.settle();
+        await g.page.screenshot({ path: file });
+        ctx.artifact(file);
+        const state = await g.page.evaluate(() => JSON.stringify(/** @type {any} */ (window).__game.state()));
+        seen.push({ name, look: w.look, calls: w.calls, tris: w.triangles, state, sheep: JSON.stringify(w.sheepAt), wind: w.wind });
+        g.assertNoErrors(`on ${name}`);
+        await g.close();
+      }
+      const [first, am, pm, ...wools] = seen;
+      if (first.look !== null || am.look !== "morning" || pm.look !== "afternoon") throw new ProbeError(`look 2 should be the default, with its sun from &light=, and ?look=1 the first look: ${seen.map((s) => `${s.name} ${s.look}`).join(", ")}`);
+      for (const s of [am, pm, ...wools]) {
+        if (s.state !== first.state) throw new ProbeError(`${s.name}: the look changed the game state`);
+        if (s.sheep !== first.sheep) throw new ProbeError(`${s.name}: the look moved the sheep`);
+        if (s.calls > 150) throw new ProbeError(`${s.name}: ${s.calls} draw calls in the flock view (budget 150)`);
+        if (s.wind !== 0) throw new ProbeError(`${s.name}: the breeze should stand still with motion reduced, its clock reads ${s.wind}`);
+      }
+      const g = await ctx.newPage();
+      const before = (await frameView(g, "?seed=7&fresh=1&act=3&detail=full", [-19, 1.5, 11], false)).wind;
+      await g.page.waitForFunction((t) => /** @type {any} */ (window).__game.debug.world().wind > t, before, { timeout: 60000 });
+      g.assertNoErrors("on look 2 with motion");
+      await g.close();
+      ctx.note(`looks (calls/tris): ${seen.map((s) => `${s.name} ${s.calls}/${Math.round(s.tris / 1000)}k`).join(", ")}`);
+    }
+
     // ---- auto-lite: slow every frame past 40 ms; auto switches to lite once and toasts once; full never switches
     for (const [mode, expect] of [["auto", true], ["full", false]]) {
       const g = await ctx.newPage();
@@ -94,7 +128,7 @@ export const dressing = {
       await g.boot(`?seed=7&fresh=1&detail=${mode}`);
       await g.page.waitForTimeout(8000);
       // auto decides once it has measured five frames (the window stretches on a slow or busy machine): wait for that
-      for (let k = 0; k < 40 && mode === "auto" && !(await W(g)).autoLite?.done; k++) await g.page.waitForTimeout(500);
+      if (mode === "auto") await g.page.waitForFunction(() => /** @type {any} */ (window).__game.debug.world().autoLite?.done, null, { timeout: 60000, polling: 500 });
       const w = await W(g);
       if (w.detail !== mode) throw new ProbeError(`the world should run with detail=${mode}, runs ${w.detail}`);
       if (mode === "auto" && !(w.autoLite?.done && w.autoLite.samples >= 5)) throw new ProbeError(`auto detail should have measured the first seconds: ${JSON.stringify(w.autoLite)}`);
@@ -115,12 +149,27 @@ export const dressing = {
         // a reload measures again but does not toast a second time
         await g.boot(`?seed=7&detail=auto`);
         await g.page.waitForTimeout(8000);
-        for (let k = 0; k < 40 && !(await W(g)).lite; k++) await g.page.waitForTimeout(500);
+        await g.page.waitForFunction(() => { const w = /** @type {any} */ (window).__game.debug.world(); return w.lite || w.autoLite?.done; }, null, { timeout: 60000, polling: 500 });
         const again = await g.page.evaluate(() => (/** @type {any} */ (window).__toasts ?? []).filter((/** @type {string} */ t) => /lighter look/i.test(t)).length);
         const w2 = await W(g);
         if (!w2.lite || again) throw new ProbeError(`after a reload auto-lite should switch again, silently: ${JSON.stringify({ lite: w2.lite, again })}`);
       }
       g.assertNoErrors(`auto-lite ${mode}`);
+      await g.close();
+    }
+    // a machine that takes over a second a frame needs lite most of all: those frames count too
+    {
+      const g = await ctx.newPage();
+      await g.page.addInitScript(() => {
+        const raf = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = (cb) => raf((t) => { const end = performance.now() + 1100; while (performance.now() < end) { /* a very slow machine */ } cb(t); });
+      });
+      await g.boot("?seed=7&fresh=1&detail=auto");
+      await g.page.waitForFunction(() => /** @type {any} */ (window).__game.debug.world().autoLite?.done, null, { timeout: 120000, polling: 1000 });
+      const w = await W(g);
+      if (!w.lite || !(w.autoLite.median > 1000)) throw new ProbeError(`frames of over a second should switch auto detail to lite: ${JSON.stringify(w.autoLite)}`);
+      ctx.note(`auto-lite on a very slow machine: median frame ${w.autoLite.median} ms over ${w.autoLite.samples} frames → lite`);
+      g.assertNoErrors("auto-lite at over a second a frame");
       await g.close();
     }
   },

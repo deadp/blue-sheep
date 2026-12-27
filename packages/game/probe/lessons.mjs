@@ -12,7 +12,7 @@
 // lesson-dogs-resumed, forecast-1280, forecast-1024, forecast-lesson-1280.
 import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
-import { arrowTip, assertLayout } from "./tutorial.mjs";
+import { arrowTip, assertLayout, landed } from "./tutorial.mjs";
 
 const CALENDAR = { vet: 4, farm: 6, craft: 7, dogs: 8, cat: 10 };
 const LABEL = (/** @type {number} */ s) => `Year ${Math.floor(s / 4) + 1} ${["Spring", "Summer", "Autumn", "Winter"][s % 4]}`;
@@ -78,7 +78,7 @@ async function clickSpot(g, /** @type {string} */ hud, /** @type {string} */ pan
   if (tip && !onHud && tip.dir === "down") {
     for (const dy of [24, 40, 12]) {
       await g.page.mouse.click(tip.x, tip.y + dy);
-      const ok = await g.page.waitForFunction((p) => document.body.dataset.panel === p, panel, { timeout: 1_200 }).then(() => true, () => false);
+      const ok = await landed(g, (p) => document.body.dataset.panel === p, panel);
       if (ok) return "world";
     }
   }
@@ -275,7 +275,7 @@ export const lessons = {
 
 /**
  * All ten litter tiles as a 5 × 2 grid (DESIGN-v3 §15 item 26), every one visible without scrolling (inside the
- * window and the panel's visible box); no candidate's name runs into its hint. @param {import("./lib/browser.mjs").GamePage} g
+ * window and the panel's visible box); no candidate's name or small line runs into its hint or out of its row. @param {import("./lib/browser.mjs").GamePage} g
  */
 async function assertForecastLayout(g, /** @type {string} */ where) {
   const bad = await g.page.evaluate(() => {
@@ -292,6 +292,14 @@ async function assertForecastLayout(g, /** @type {string} */ where) {
     for (const c of document.querySelectorAll("#overlay .cand")) {
       const n = c.querySelector(".cn")?.getBoundingClientRect(), h = c.querySelector(".hint")?.getBoundingClientRect();
       if (n && h && h.width > 0 && n.right > h.left + 1) out.push(`"${c.querySelector(".cn")?.textContent?.trim()}" runs into its hint`);
+      // the small line under a name (visiting, kinship) stays inside its own row and clear of the hint
+      const row = c.getBoundingClientRect();
+      for (const t of c.querySelectorAll(".cn, .csub")) {
+        const range = document.createRange(); range.selectNodeContents(t);
+        const r = t.matches(".cn") ? t.getBoundingClientRect() : range.getBoundingClientRect();
+        if (r.top < row.top - 1 || r.bottom > row.bottom + 1) out.push(`"${t.textContent?.trim()}" spills out of its row`);
+        if (t.matches(".csub") && h && h.width > 0 && r.right > h.left + 1) out.push(`"${t.textContent?.trim()}" runs into its hint`);
+      }
     }
     return out.join("; ");
   });

@@ -10,7 +10,7 @@
 // Geometry is deterministic per sheep (the caller's seeded rng). Cosmetic only; nothing here touches game rules.
 import * as THREE from "three";
 import { GeoBatch, type V3 } from "./builder.js";
-import type { Rng } from "./rng.js";
+import { mulberry32, type Rng } from "./rng.js";
 
 export type FleeceStyle = "0" | "a" | "b" | "c" | "d" | "e";
 const STYLES: readonly FleeceStyle[] = ["0", "a", "b", "c", "d", "e"];
@@ -75,6 +75,21 @@ export const CLOUD_T = { value: 0 };
 export const CLOUD_N = { value: 0 };
 
 /** The breed look numbers the fleece reads (a subset of sheepMesh's BreedLook). */
+/**
+ * `?wool=0..3`: softer takes on style e (1 is the default; `?look=1` draws 0 unless told otherwise).
+ *  0 plain   style e as first built
+ *  1 velvet  the same curls drawn faintly under soft light and a wide pale rim
+ *  2 fluffy  velvet's light, and small tufts all over that break the outline
+ *  3 curly   fewer, bigger, deeper curls on a lumpier coat
+ */
+const WOOLV: number = (() => {
+  try {
+    const q = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? "");
+    const v = Number(q.get("wool") ?? (q.get("look") === "1" ? 0 : 1));
+    return Math.max(0, Math.min(3, Math.floor(v) || 0));
+  } catch { return 0; }
+})();
+
 export interface FleeceLook { locks: number; lockR: number; stretch: number; tail: number; wrinkle: number; hang: number; hairy: number; under: number }
 
 export interface FleeceCtx {
@@ -252,22 +267,27 @@ function rareExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, opts: { springs: num
   return { a: ga.build()!, b: gb.build()! };
 }
 
-/** Drysdale guard hair: spiky cones standing out of the fleece, and a mane along the neck. */
-function hairyExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, k0: number): void {
+/**
+ * Drysdale guard hair: spiky cones standing out of the fleece, and a mane along the neck. `combed` (style e) lays the hair
+ * down the coat instead: on that smooth shell, cones standing out look like thorns.
+ */
+function hairyExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, k0: number, combed = false): void {
   const { rng, L, H, wool, u, look } = c;
   const k = Math.round(k0 * look.hairy);
   for (let i = 0; i < k; i++) {
     const [x, y, z] = fib(i * 3 + 1, k * 3);
     if (y < -0.45) continue;
     const s = surf(x, y, z);
-    const dir = s.n.clone().add(new THREE.Vector3(0, 0.25, 0)).normalize();
+    const dir = combed
+      ? new THREE.Vector3(-0.35, -1, 0).addScaledVector(s.n, 0.35 * s.n.x + s.n.y).normalize().addScaledVector(s.n, 0.22).normalize()
+      : s.n.clone().add(new THREE.Vector3(0, 0.25, 0)).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(_up, dir);
-    const len = (0.13 + rng() * 0.1) * u;
-    bb.add(new THREE.ConeGeometry(0.03 * u, len, 4), new THREE.Color(wool).multiplyScalar(0.8 + rng() * 0.35), qm(s.p.clone().addScaledVector(dir, len * 0.3), q));
+    const len = (combed ? 0.2 + rng() * 0.12 : 0.13 + rng() * 0.1) * u;
+    bb.add(new THREE.ConeGeometry((combed ? 0.042 : 0.03) * u, len, combed ? 5 : 4), new THREE.Color(wool).multiplyScalar(0.8 + rng() * 0.35), qm(s.p.clone().addScaledVector(dir, len * 0.3), q));
   }
   for (let i = 0; i < 6; i++) {
     const t = i / 5;
-    bb.ico(new THREE.Color(wool).multiplyScalar(0.85 + rng() * 0.2).getHex(), 0.07 * u, 0, [L * (0.35 + t * 0.7), H * (1.0 + t * 0.12), 0], [0.9, 1.9, 0.9], [0, 0, 0.5 - t * 0.9]);
+    bb.ico(new THREE.Color(wool).multiplyScalar(0.85 + rng() * 0.2).getHex(), 0.07 * u, 0, [L * (0.35 + t * 0.7), H * (1.0 + t * 0.12), 0], [0.9, 1.9, 0.9], [0, 0, combed ? 1.25 - t * 0.35 : 0.5 - t * 0.9]);
   }
 }
 
@@ -531,6 +551,39 @@ class Shell {
   }
 }
 
+/** Small tufts lying over the shell like shingles with their tips lifted, coloured and shaded as the wool they grow from (`?wool=2`). */
+function tufts(shell: THREE.BufferGeometry, count: number, len: number, wide: number): THREE.BufferGeometry {
+  const rng = mulberry32(0x3001), P = shell.getAttribute("position"), at = ["position", "color", "aWool"].map((n) => shell.getAttribute(n));
+  const faces = P.count / 3, out: number[][] = at.map((a) => [...(a.array as Float32Array)]);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3(), side = new THREE.Vector3();
+  const area: number[] = [];
+  let sum = 0;
+  for (let f = 0; f < faces; f++) {
+    a.fromBufferAttribute(P, f * 3); b.fromBufferAttribute(P, f * 3 + 1).sub(a); c.fromBufferAttribute(P, f * 3 + 2).sub(a);
+    area.push((sum += b.cross(c).length()));
+  }
+  for (let i = 0, f = 0; i < count; i++) {
+    // spread evenly by area
+    while (f < faces - 1 && area[f]! < ((i + rng()) / count) * sum) f++;
+    const v = f * 3;
+    a.fromBufferAttribute(P, v); b.fromBufferAttribute(P, v + 1); c.fromBufferAttribute(P, v + 2);
+    n.copy(b).sub(a).cross(side.copy(c).sub(a)).normalize();
+    a.add(b).add(c).divideScalar(3);
+    if (n.dot(a) < 0) n.negate();
+    d.set(rng() - 0.5, rng() - 0.9, rng() - 0.5).addScaledVector(n, -d.dot(n)).normalize().addScaledVector(n, 0.35 + rng() * 0.35).normalize();
+    side.copy(n).cross(d).normalize();
+    const l = len * (0.7 + rng() * 0.6), w = wide * (0.8 + rng() * 0.4);
+    a.addScaledVector(n, -0.12 * l);
+    // (wound so it faces out)
+    for (const p of [b.copy(a).addScaledVector(side, -w / 2), c.copy(a).addScaledVector(d, l), side.multiplyScalar(w / 2).add(a)]) out[0]!.push(p.x, p.y, p.z);
+    for (const k of [1, 2]) { const s = at[k]!, z = s.itemSize; for (let q = 0; q < 3; q++) for (let e = 0; e < z; e++) out[k]!.push(s.array[v * z + e]!); }
+  }
+  const g = new THREE.BufferGeometry();
+  ["position", "color", "aWool"].forEach((name, k) => g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(out[k]!), at[k]!.itemSize)));
+  shell.dispose();
+  return g;
+}
+
 /** Merge the shell (with aWool) and a batch of extra pieces (aWool zero: no shader wool on them). */
 function withExtras(shell: THREE.BufferGeometry, extras: THREE.BufferGeometry | null, flag = 0): THREE.BufferGeometry {
   if (!extras) return shell;
@@ -594,6 +647,9 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
     o.amp *= 1 - 0.3 * longK; o.rad *= 1 + 0.25 * longK;
     if (lk.under > 0.5) o.amp *= 0.8;
   }
+  const soft = style === "e" && !c.steel && !c.cloud ? WOOLV : 0;
+  if (soft === 1) { o.amp *= 0.8; o.rad *= 1.15; }
+  if (soft === 3) { o.amp *= 1.45; o.rad *= 1.05; o.crease *= 1.2; }
   const shell = new Shell(c, o);
   const aMax = c.lockR * o.amp * 1.1;
   // shader wool (c, d): strength, cells per unit and vertical stretch, by breed
@@ -601,7 +657,7 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
   const fine = 1 + 0.6 * L.wrinkle + 0.4 * c.curl - 0.3 * L.hairy;
   // style e: how much of the surface is long staple locks (Romney, the Icelandic outer coat, Drysdale hair) rather than round curls
   const longK = style === "e" ? clamp(Math.max(L.hang * 1.1 - 0.15, L.hairy * 0.75), 0, 1) : 0;
-  const cells = (style === "d" ? 11.5 : style === "e" ? 12.5 * (1 + 0.15 * longK + 0.25 * L.under) : 48) * fine / c.u;
+  const cells = (style === "d" ? 11.5 : style === "e" ? 12.5 * (soft === 3 ? 0.6 : 1) * (1 + 0.15 * longK + 0.25 * L.under) : 48) * fine / c.u;
   let stretch = c.swept ? -3 : 1 + 1.4 * L.hang + 2 * L.hairy + 0.3 * Math.max(0, L.stretch - 1);
   if (style === "e" && !c.swept) stretch = 1 + 0.25 * L.hang + 0.3 * Math.max(0, L.stretch - 1) + longK * (3.2 + 1.2 * L.hang + 1.5 * L.hairy - 0.9 * L.under);
   const strength = steelSh ? 1 : c.steel ? 0.35 : cloudSh ? 0 : c.cloud ? 0.6 : 1;
@@ -609,9 +665,10 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
   const lockMix = style === "e" && longK > 0.02 && !c.steel && !c.cloud && !c.swept
     ? (p: THREE.Vector3, _n: THREE.Vector3, _h: number, drop: number) => clamp(longK * (L.under > 0.5 ? 0.78 + 0.22 * smooth((0.5 - p.y / c.H) / 0.9) : 0.55 + 0.45 * smooth((0.55 - p.y / c.H) / 1.0) + 0.3 * drop), 0, 1)
     : undefined;
-  const geo = shell.geometry(shellColour(c, aMax, o.crease), [style === "a" && !steelSh ? 0 : strength, steelSh ? 7 * fine / c.u : cells, stretch], lockMix);
+  const base = shell.geometry(shellColour(c, aMax, o.crease), [style === "a" && !steelSh ? 0 : strength, steelSh ? 7 * fine / c.u : cells, stretch], lockMix);
+  const geo = soft === 2 ? tufts(base, c.lite ? 400 : 1100, 0.105 * c.u, 0.085 * c.u) : base;
   const bb = new GeoBatch(0, c.rng);
-  if (L.hairy > 0.05) hairyExtras(bb, c, shell.surf, style === "a" ? (c.lite ? 18 : 30) : (c.lite ? 22 : 36));
+  if (L.hairy > 0.05) hairyExtras(bb, c, shell.surf, style === "a" ? (c.lite ? 18 : 30) : style === "e" ? (c.lite ? 50 : 110) : (c.lite ? 22 : 36), style === "e");
   const glow = rareExtras(bb, c, shell.surf, { springs: c.steel && !steelSh ? Math.round(c.locks * 0.45) : 0, billows: false, wisps: cloudSh });
   return { body: withExtras(geo, bb.empty ? null : bb.build(), cloudSh ? 1 : 0), glow };
 }
@@ -867,6 +924,7 @@ export function patchWoolMaterial(m: THREE.MeshStandardMaterial, style: FleeceSt
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
+    if (WOOLV) sh.uniforms.uCloudN = CLOUD_N; // night
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 aWool;\nvarying vec3 vObj;\nvarying vec4 vWool;\nvarying vec3 vAx;\nvarying vec3 vAy;\nvarying vec3 vAz;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvObj = position; vWool = aWool; vAx = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); vAy = normalize(normalMatrix * vec3(0.0, 1.0, 0.0)); vAz = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));");
@@ -884,16 +942,19 @@ export function patchWoolMaterial(m: THREE.MeshStandardMaterial, style: FleeceSt
           vec4 hs = fl_wool4(q, lm, e);
           h = hs.x;
           vec3 g = (hs.yzw - h) / e;
-          normal = fl_tilt(normal, g * sc, 0.4 * vWool.x * near);
+          normal = fl_tilt(normal, g * sc, ${["0.4", "0.16", "0.2", "0.5"][WOOLV]} * vWool.x * near);
         } else h = fl_wool(q, lm);
         #else
         float h = fl_wool(q, lm);
         #endif
-        float ao = mix(0.9, 0.72 + 0.3 * h, near);
+        float ao = mix(0.9, ${["0.72 + 0.3 * h", "0.84 + 0.13 * h", "0.82 + 0.16 * h", "0.64 + 0.4 * h"][WOOLV]}, near);
         diffuseColor.rgb *= mix(1.0, ao / 0.9, vWool.x);
         // felted toy: a soft pale fuzz at the silhouette
         float fres = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.6);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.06 + vec3(0.05), fres * 0.5 * vWool.x);
+${WOOLV === 1 || WOOLV === 2 ? `        // light soaks into deep wool: a little of its own colour in the shade, and a wider pale edge
+        float edge = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 1.6);
+        totalEmissiveRadiance += diffuseColor.rgb * (0.07 + 0.16 * edge) * vWool.x * (1.0 - 0.85 * uCloudN);` : ""}
       }` : style === "d" ? /* glsl */ `
       if (vWool.x > 0.0) {
         vec3 sc = vWool.z > 0.0 ? vec3(1.0, 1.0 / vWool.z, 1.0) : vec3(-1.0 / vWool.z, 1.0, 1.0);
@@ -925,11 +986,11 @@ export function patchWoolMaterial(m: THREE.MeshStandardMaterial, style: FleeceSt
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.08 + vec3(0.07), fres * 0.75 * vWool.x);
       }`;
     sh.fragmentShader = (lite ? "#define FLEECE_LITE\n" : "") + sh.fragmentShader
-      .replace("#include <common>", "#include <common>\n" + NOISE_GLSL)
+      .replace("#include <common>", "#include <common>\n" + (WOOLV ? "uniform float uCloudN;\n" : "") + NOISE_GLSL)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + body);
   };
   const key = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => `${key()}|fleece-${style}${lite ? "-lite" : ""}`;
+  m.customProgramCacheKey = () => `${key()}|fleece-${style}${WOOLV}${lite ? "-lite" : ""}`;
   m.needsUpdate = true;
 }
 

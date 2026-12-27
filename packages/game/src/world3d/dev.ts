@@ -53,7 +53,7 @@ const world = new WorldView(document.getElementById("world")!, {
   onSheep: (id) => { snap.selected = id; push(); info.textContent = `clicked sheep ${id}`; world.focus(id); },
   onHotspot: (h) => { info.textContent = `clicked hotspot ${h}`; world.focus(h); },
   onHover: (t) => { if (t) info.textContent = `hover ${t.kind} ${t.id}`; },
-}, { seed: Number(q.get("seed") ?? 7), reducedMotion: flag("nomotion", false) });
+}, { seed: Number(q.get("seed") ?? 7), reducedMotion: flag("nomotion", false), ...(q.get("look") === "1" ? {} : { look: "afternoon" as const }) });
 
 function push(): void {
   world.setSnapshot({ ...snap, sheep: snap.sheep.map((s) => ({ ...s })) });

@@ -60,6 +60,12 @@ export class WorldChrome {
   private landKey = "";
   private promptKey = "";
   private readonly placeEls = new Map<Hotspot, HTMLElement>();
+  /** Where the signposts sit, measured when they change size or the window does. */
+  private signsBox = { left: 0, right: 0, bottom: 0 };
+  private readonly signsObs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+    const r = this.signs.getBoundingClientRect(), c = this.el.getBoundingClientRect();
+    this.signsBox = { left: r.left - c.left, right: r.right - c.left, bottom: r.height ? r.bottom - c.top : 0 };
+  });
   private readonly tagEls = new Map<AreaId, HTMLElement>();
 
   constructor(container: HTMLElement, private readonly h: ChromeHandlers) {
@@ -95,6 +101,8 @@ export class WorldChrome {
     this.el.addEventListener("click", this.onClick);
     this.el.addEventListener("pointerdown", this.onDown);
     window.addEventListener("pointerup", this.onUp);
+    this.signsObs?.observe(this.signs);
+    this.signsObs?.observe(this.el);
     this.setMode("walk", true);
   }
 
@@ -181,8 +189,10 @@ export class WorldChrome {
     }
     for (const [id, e] of this.tagEls) {
       const a = AREAS[id];
-      const s = o.screen(a.tag[0], a.tag[1], 3.6);
-      place(e, s, s.inView);
+      const s = o.screen(a.tag[0], a.tag[1], 3.6), top = s.y - (e.querySelector(".open") ? 130 : 90), b = this.signsBox;
+      // under the signposts it would only be a scrap of felt, and the signpost says the same price
+      const under = this.mode === "pan" && top < b.bottom && s.x + 105 > b.left && s.x - 105 < b.right;
+      place(e, s, s.inView && !under);
     }
     const spec = o.prompt.spec;
     const key = spec ? `${spec.key}|${spec.label}|${spec.hold?.label ?? ""}` : "";
@@ -256,6 +266,7 @@ export class WorldChrome {
   }
 
   dispose(): void {
+    this.signsObs?.disconnect();
     this.el.removeEventListener("click", this.onClick);
     this.el.removeEventListener("pointerdown", this.onDown);
     window.removeEventListener("pointerup", this.onUp);

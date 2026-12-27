@@ -56,7 +56,15 @@ describe("forecast wording is tied to its odds range", () => {
       expect(oddsLabel(p)).toBe("A long shot");
       expect(oddsHint(p)).toBe("long shot");
     }
-    expect(oddsHint(0.0049)).toBe("no");
+    expect(oddsHint(0.0049)).toBe("faint");
+  });
+
+  it("the mate list's word and the forecast's sentence agree: faint with faint, no with none", () => {
+    for (const p of [0, 1e-9, 1e-6, 1e-4, 0.0049, 0.005, 0.079, 0.3, 1]) {
+      const hint = oddsHint(p), text = blueText(p);
+      expect(hint === "no", `${p}`).toBe(/^No /.test(text));
+      expect(hint === "faint", `${p}`).toBe(/^A faint chance/.test(text));
+    }
   });
 
   it("share words split most / nearly all / almost every / every", () => {
