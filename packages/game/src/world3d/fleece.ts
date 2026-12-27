@@ -267,22 +267,27 @@ function rareExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, opts: { springs: num
   return { a: ga.build()!, b: gb.build()! };
 }
 
-/** Drysdale guard hair: spiky cones standing out of the fleece, and a mane along the neck. */
-function hairyExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, k0: number): void {
+/**
+ * Drysdale guard hair: spiky cones standing out of the fleece, and a mane along the neck. `combed` (style e) lays the hair
+ * down the coat instead: on that smooth shell, cones standing out look like thorns.
+ */
+function hairyExtras(bb: GeoBatch, c: FleeceCtx, surf: Surf, k0: number, combed = false): void {
   const { rng, L, H, wool, u, look } = c;
   const k = Math.round(k0 * look.hairy);
   for (let i = 0; i < k; i++) {
     const [x, y, z] = fib(i * 3 + 1, k * 3);
     if (y < -0.45) continue;
     const s = surf(x, y, z);
-    const dir = s.n.clone().add(new THREE.Vector3(0, 0.25, 0)).normalize();
+    const dir = combed
+      ? new THREE.Vector3(-0.35, -1, 0).addScaledVector(s.n, 0.35 * s.n.x + s.n.y).normalize().addScaledVector(s.n, 0.22).normalize()
+      : s.n.clone().add(new THREE.Vector3(0, 0.25, 0)).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(_up, dir);
-    const len = (0.13 + rng() * 0.1) * u;
-    bb.add(new THREE.ConeGeometry(0.03 * u, len, 4), new THREE.Color(wool).multiplyScalar(0.8 + rng() * 0.35), qm(s.p.clone().addScaledVector(dir, len * 0.3), q));
+    const len = (combed ? 0.2 + rng() * 0.12 : 0.13 + rng() * 0.1) * u;
+    bb.add(new THREE.ConeGeometry((combed ? 0.042 : 0.03) * u, len, combed ? 5 : 4), new THREE.Color(wool).multiplyScalar(0.8 + rng() * 0.35), qm(s.p.clone().addScaledVector(dir, len * 0.3), q));
   }
   for (let i = 0; i < 6; i++) {
     const t = i / 5;
-    bb.ico(new THREE.Color(wool).multiplyScalar(0.85 + rng() * 0.2).getHex(), 0.07 * u, 0, [L * (0.35 + t * 0.7), H * (1.0 + t * 0.12), 0], [0.9, 1.9, 0.9], [0, 0, 0.5 - t * 0.9]);
+    bb.ico(new THREE.Color(wool).multiplyScalar(0.85 + rng() * 0.2).getHex(), 0.07 * u, 0, [L * (0.35 + t * 0.7), H * (1.0 + t * 0.12), 0], [0.9, 1.9, 0.9], [0, 0, combed ? 1.25 - t * 0.35 : 0.5 - t * 0.9]);
   }
 }
 
@@ -663,7 +668,7 @@ function shellStyle(c: FleeceCtx, style: "a" | "c" | "d" | "e"): FleeceOut {
   const base = shell.geometry(shellColour(c, aMax, o.crease), [style === "a" && !steelSh ? 0 : strength, steelSh ? 7 * fine / c.u : cells, stretch], lockMix);
   const geo = soft === 2 ? tufts(base, c.lite ? 400 : 1100, 0.105 * c.u, 0.085 * c.u) : base;
   const bb = new GeoBatch(0, c.rng);
-  if (L.hairy > 0.05) hairyExtras(bb, c, shell.surf, style === "a" ? (c.lite ? 18 : 30) : (c.lite ? 22 : 36));
+  if (L.hairy > 0.05) hairyExtras(bb, c, shell.surf, style === "a" ? (c.lite ? 18 : 30) : style === "e" ? (c.lite ? 50 : 110) : (c.lite ? 22 : 36), style === "e");
   const glow = rareExtras(bb, c, shell.surf, { springs: c.steel && !steelSh ? Math.round(c.locks * 0.45) : 0, billows: false, wisps: cloudSh });
   return { body: withExtras(geo, bb.empty ? null : bb.build(), cloudSh ? 1 : 0), glow };
 }

@@ -474,8 +474,9 @@ export function buildSheepGeos(w: WorldSheep): SheepGeos {
   }
   if (look.hairy > 0.05) {
     hico(new THREE.Color(wool).multiplyScalar(0.82), 0.08, 0, [0.15, 0.14, 0], [1.4, 1.2, 0.6], [0, 0, -0.5]);
-    hico(new THREE.Color(wool).multiplyScalar(0.9), 0.07, 0, [0.0, 0.17, 0.05], [0.8, 1.8, 0.7], [0, 0, 0.3]);
-    hico(new THREE.Color(wool).multiplyScalar(0.9), 0.07, 0, [0.0, 0.17, -0.05], [0.8, 1.8, 0.7], [0, 0, 0.3]);
+    // the back locks stand up in the first look and lie back over the poll with the new fleece
+    const [ly, lz] = fleeceStyle() === "e" ? [0.13, 1.2] : [0.17, 0.3];
+    for (const side of [1, -1]) hico(new THREE.Color(wool).multiplyScalar(0.9), 0.07, 0, [0.0, ly, side * 0.05], [0.8, 1.8, 0.7], [0, 0, lz]);
   }
   // a faint pale patch round each soft eye
   const patch = faceC.clone().lerp(new THREE.Color("#f4e8da"), 0.22);

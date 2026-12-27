@@ -41,7 +41,7 @@ Done: the v3 design is fully built, from pigment colours and breeds to the Golde
 - 26-12-2026: contracts live one section per file, "CONTRACTS §N" keeps working through the index; the architecture rules are a test.
 
 ## Next action
-`Finish the probe steps on look2 (life fails on timing a short press), then the user says whether to open a pull request into complete-game.`
+`Every probe step has passed on look2 (27-12-2026, run in batches). The user says whether to open a pull request into complete-game.`
 
 Then: `Retune on held-out seeds (44 % now, target 80 %): measure the baseline again on the current sampler, then look at why chapter 5 takes ~14 seasons against 9.`
 

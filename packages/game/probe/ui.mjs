@@ -113,6 +113,7 @@ export const ui = {
         try {
           await g.boot(`?seed=7&fresh=1&nomotion=1${p.act !== undefined ? `&act=${p.act}` : ""}${p.rare ? `&rare=${p.rare}` : ""}&panel=${p.name}`);
           await g.waitPanel(p.name);
+          if (p.click) await g.page.click(p.click); // a panel's other tabs
           await g.page.waitForTimeout(200);
           const m = await measure(g.page);
           check(name, m);

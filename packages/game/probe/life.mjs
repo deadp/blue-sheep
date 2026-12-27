@@ -213,14 +213,15 @@ export const life = {
       if (!b) throw new ProbeError("no live portrait to brush");
       const cx = b.x + b.width * 0.5, cy = b.y + b.height * 0.56;
       // A short press: the ring shows, filled by as much as the press has lasted, then goes away on release; nothing
-      // else happens. The page times it itself: a probe round trip can outlast the whole hold on a slow box.
+      // else happens. The page times it itself, without letting go of its thread: a probe round trip, or one frame
+      // drawn in software (1 to 2 s with motion on), can outlast the whole hold. The hold runs on a clock, not on frames.
       await g.page.mouse.move(cx, cy);
       const shortMid = await g.page.evaluate(async ({ x, y }) => {
         const c = /** @type {HTMLCanvasElement} */ (document.querySelector("#overlay canvas[data-live-portrait]"));
         const ev = (/** @type {string} */ type) => c.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 6, bubbles: true, button: 0, buttons: type === "pointerdown" ? 1 : 0, pointerType: "mouse" }));
         const t0 = performance.now();
         ev("pointerdown");
-        await new Promise((res) => setTimeout(res, 200));
+        while (performance.now() - t0 < 200);
         const p = /** @type {any} */ (window).__game.debug.world().portrait;
         const ms = performance.now() - t0;
         ev("pointerup");
@@ -234,10 +235,15 @@ export const life = {
       if (shortAfter.ring || shortAfter.holding) throw new ProbeError(`letting go early should take the ring away: ${JSON.stringify(shortAfter)}`);
       if (fShort !== f0) throw new ProbeError(`a short press should not brush: fondness ${f0} -> ${fShort}`);
       // A full hold: the ring fills (screenshots on the way), tufts and hearts, then +6 once.
-      // (The page keeps a log of the hold, so a slow reply can't miss the part-filled ring.)
+      // (The page keeps a log of the hold, its first entry 400 ms into the press before any frame can get in the way,
+      // so a slow reply can't miss the part-filled ring.)
       await g.page.evaluate(() => {
         const w = /** @type {any} */ (window);
         w.__hold = [];
+        window.addEventListener("pointerdown", () => {
+          for (const t0 = performance.now(); performance.now() - t0 < 400;);
+          w.__hold.push(w.__game.debug.world().portrait);
+        }, { once: true });
         w.__holdTimer = setInterval(() => w.__hold.push(w.__game.debug.world().portrait), 40);
       });
       await g.page.mouse.down();
@@ -268,7 +274,7 @@ export const life = {
         c.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 7, bubbles: true, button: 0, buttons: 1, pointerType: "touch" }));
         // The ring shows while the hold fills: watch for it over the first second (frames can be slow or bunched here, so a
         // single read at a fixed moment can land before the first frame or after the hold completes).
-        let ring = false;
+        let ring = !!(/** @type {any} */ (window).__game.debug.world().portrait.ring);
         for (let k = 0; k < 20 && !ring; k++) { await new Promise((res) => setTimeout(res, 50)); ring = !!(/** @type {any} */ (window).__game.debug.world().portrait.ring); }
         await new Promise((res) => setTimeout(res, 300));
         await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
@@ -285,7 +291,7 @@ export const life = {
         const r = c.getBoundingClientRect();
         const x = r.left + r.width * 0.42, y = r.top + r.height * 0.62;
         c.dispatchEvent(new PointerEvent("pointerdown", { clientX: x, clientY: y, pointerId: 8, bubbles: true, button: 0, buttons: 1, pointerType: "touch" }));
-        await new Promise((res) => setTimeout(res, 620));
+        for (const t0 = performance.now(); performance.now() - t0 < 620;);
         const ring = document.querySelector("#overlay .hold-ring");
         if (ring) { const copy = /** @type {HTMLElement} */ (ring.cloneNode(true)); copy.classList.add("probe-copy"); copy.style.animation = "none"; ring.parentElement?.appendChild(copy); }
         c.dispatchEvent(new PointerEvent("pointercancel", { clientX: x, clientY: y, pointerId: 8, bubbles: true, button: 0, pointerType: "touch" }));

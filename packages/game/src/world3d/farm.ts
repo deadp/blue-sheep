@@ -1288,7 +1288,7 @@ export function buildFarm(seed: number, opts: FarmOpts): FarmBuild {
     contactShadow(shade, SPOTS.ute[0], SPOTS.ute[1], 2.2, 0.32, 1, 1.3);
     // the kids' old tyre swing under the kōwhai by the homestead
     softPatch(wear, rng, -46.4, 5.3, 1.0, "#e2d6c2");
-    st.cyl("#3a3636", 0.42, 0.42, 0.2, 12, [-46.4, groundY(-46.4, 5.3) + 0.95, -5.3], [Math.PI / 2 - 0.1, 0, 0]);
+    st.add(new THREE.TorusGeometry(0.31, 0.12, 7, 16), "#55504e", new THREE.Matrix4().makeRotationX(-0.1).setPosition(-46.4, groundY(-46.4, 5.3) + 0.95, -5.3));
     st.cyl("#d9cfb8", 0.015, 0.015, 2.2, 3, [-46.4, groundY(-46.4, 5.3) + 2.2, -5.3]);
   }
 

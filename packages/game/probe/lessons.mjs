@@ -12,7 +12,7 @@
 // lesson-dogs-resumed, forecast-1280, forecast-1024, forecast-lesson-1280.
 import { isMain, runSteps } from "./lib/harness.mjs";
 import { ProbeError } from "./lib/browser.mjs";
-import { arrowTip, assertLayout } from "./tutorial.mjs";
+import { arrowTip, assertLayout, landed } from "./tutorial.mjs";
 
 const CALENDAR = { vet: 4, farm: 6, craft: 7, dogs: 8, cat: 10 };
 const LABEL = (/** @type {number} */ s) => `Year ${Math.floor(s / 4) + 1} ${["Spring", "Summer", "Autumn", "Winter"][s % 4]}`;
@@ -78,7 +78,7 @@ async function clickSpot(g, /** @type {string} */ hud, /** @type {string} */ pan
   if (tip && !onHud && tip.dir === "down") {
     for (const dy of [24, 40, 12]) {
       await g.page.mouse.click(tip.x, tip.y + dy);
-      const ok = await g.page.waitForFunction((p) => document.body.dataset.panel === p, panel, { timeout: 1_200 }).then(() => true, () => false);
+      const ok = await landed(g, (p) => document.body.dataset.panel === p, panel);
       if (ok) return "world";
     }
   }
